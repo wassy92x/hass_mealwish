@@ -1179,6 +1179,7 @@ class WunschtellerCard extends HTMLElement {
     if (!kid || !dish) return;
     const status = this._dishStatus(dish, kid);
     if (status.own) {
+      if (!confirm(`Deinen Wunsch ${dish.name} wirklich zurücknehmen?`)) return;
       this._run(`Wunsch ${dish.name} zurückgenommen`, () =>
         this._hass.callService("todo", "remove_item", { item: status.own.uid }, { entity_id: kid.liste }),
       );
