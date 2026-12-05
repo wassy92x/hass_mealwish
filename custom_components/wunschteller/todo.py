@@ -25,7 +25,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .access import as_service_error, resolve_actor
-from .const import CONF_KIDS, DOMAIN
+from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
 from .coordinator import MealieCoordinator
 from .data import WunschtellerConfigEntry
 from .models import Origin, PlanningState, WishStatus
@@ -151,7 +151,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_fenster"
-        self.entity_id = "todo.speiseplan"
+        self.entity_id = WINDOW_ENTITY_ID
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:

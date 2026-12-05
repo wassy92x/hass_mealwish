@@ -52,7 +52,7 @@
           "max_wishes": "Open wishes per kid",
           "max_elaborate": "Of which elaborate dishes",
           "block_days": "Block after cooking (days)",
-          "window_days": "Menu length (days)",
+          "window_days": "Planned dishes period (days)",
           "history_days": "Period for “popular” (days)",
           "max_quick": "Of which easy dishes",
           "quick_criteria": "Recognise easy dishes by",
@@ -66,7 +66,7 @@
           "tag_quick": "Only needed when “Tag” is picked.",
           "tag_side": "Recipes with this tag are side dishes.",
           "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
-          "quick_criteria": "Pick at least one. If both are picked, both must match. Easy dishes may go on the menu on weekdays.",
+          "quick_criteria": "Pick at least one. If both are picked, both must match. Easy dishes may be planned on weekdays.",
           "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
           "max_quick": "How many open wishes may be easy dishes.",
           "max_elaborate": "How many open wishes may be elaborate dishes.",
@@ -132,7 +132,7 @@
         "name": "Wishes {name}"
       },
       "fenster": {
-        "name": "Menu"
+        "name": "Planned dishes"
       }
     }
   },
@@ -203,7 +203,7 @@
       "message": "Fulfilled wishes are kept for “Popular” and disappear by themselves after the learning period."
     },
     "wish_locked": {
-      "message": "This wish is already on the menu and cannot be withdrawn."
+      "message": "This wish is already among the planned dishes and cannot be withdrawn."
     },
     "adults_only": {
       "message": "Only adults can do this."
@@ -221,10 +221,10 @@
       "message": "Nothing is planned for {day}."
     },
     "entry_not_found": {
-      "message": "This entry is not (or no longer) on the menu."
+      "message": "This entry is not (or no longer) among the planned dishes."
     },
     "window_readonly": {
-      "message": "Dish and origin on the menu come from the rules and cannot be renamed."
+      "message": "Dish and origin of planned dishes come from the rules and cannot be renamed."
     },
     "mealie_failed": {
       "message": "Mealie did not accept the change ({error}). Nothing was changed in Home Assistant."
@@ -272,7 +272,7 @@
     },
     "festlegen": {
       "name": "Fix a dish",
-      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date as “fixed without day” on the menu. Matching wishes count as fulfilled. Adults only.",
+      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date among the planned dishes. Matching wishes count as fulfilled. Adults only.",
       "fields": {
         "rezept_id": {
           "name": "Recipe ID",
@@ -290,7 +290,7 @@
     },
     "heute_kochen": {
       "name": "Cook today",
-      "description": "Adds a dish for today to Mealie, also outside the menu. Adults only.",
+      "description": "Adds a dish for today to Mealie, even if it is not among the planned dishes. Adults only.",
       "fields": {
         "rezept_id": {
           "name": "Recipe ID",
@@ -314,7 +314,7 @@
     },
     "verschieben": {
       "name": "Move",
-      "description": "Moves a day's fixed dish with its side to another day, or without a day to “coming for sure, day open”. Fulfilled wishes stay fulfilled. Adults only.",
+      "description": "Moves a day's fixed dish with its side to another day, or without a day to the planned dishes. Fulfilled wishes stay fulfilled. Adults only.",
       "fields": {
         "datum": {
           "name": "Date",
@@ -329,7 +329,7 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Dish is added to the menu",
+      "ins_fenster": "Dish is added to the planned dishes",
       "wunsch_erfuellt": "Wish fulfilled",
       "heute_gekocht": "Cooked today"
     }

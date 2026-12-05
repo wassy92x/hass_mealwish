@@ -31,7 +31,7 @@ from custom_components.wunschteller.models import Origin, WishStatus
 
 from .conftest import ADULT_1, KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
 
-WINDOW = "todo.speiseplan"
+WINDOW = "todo.geplante_gerichte"
 BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "wunschteller"
 
 
@@ -256,7 +256,7 @@ async def test_move_to_other_day_and_back_to_list(
             await _call(hass, f"{DOMAIN}.verschieben", **data)
         assert err.value.translation_key == key
 
-    # Ohne neuen Tag: kommt sicher, Tag noch offen; der Wunsch bleibt erfüllt.
+    # Ohne neuen Tag: zu den geplanten Gerichten; der Wunsch bleibt erfüllt.
     await _call(hass, f"{DOMAIN}.verschieben", datum=target.isoformat())
     await hass.async_block_till_done()
     assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
@@ -268,7 +268,7 @@ async def test_move_to_other_day_and_back_to_list(
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
     assert not [link for link in state.plan_links if link.recipe_id == SCHNITZEL]
 
-    # Löschen aus dem Speiseplan gibt den Wunsch zurück wie beim festen Gericht ohne Tag.
+    # Löschen aus den geplanten Gerichten gibt den Wunsch zurück wie beim festen Gericht ohne Tag.
     await _call(hass, "todo.remove_item", entity_id=WINDOW, item=entry.uid)
     assert _wish_state(loaded_entry, uid) is WishStatus.OPEN
 
@@ -324,6 +324,25 @@ async def test_fix_without_day(hass: HomeAssistant, loaded_entry: MockConfigEntr
     # Der Wunsch ist wieder offen und rückt als Wunsch ins Fenster nach.
     (entry,) = loaded_entry.runtime_data.store.state.window
     assert entry.origin is Origin.WISH
+
+
+async def test_fixed_without_day_gets_a_day(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Ein geplantes Gericht ohne Tag bekommt einen Tag; Beilage und Wunsch ziehen mit."""
+    uid = await _wish(hass, KID_1, SCHNITZEL, POMMES)
+    await _call(hass, f"{DOMAIN}.festlegen", rezept_id=SCHNITZEL, beilage_id=POMMES)
+    day = today + timedelta(days=2)
+    await _call(
+        hass, f"{DOMAIN}.festlegen", rezept_id=SCHNITZEL, beilage_id=POMMES, datum=day.isoformat()
+    )
+    await hass.async_block_till_done()
+    assert sorted(_lunches(fake_mealie)) == [(day, "lunch", SCHNITZEL), (day, "side", POMMES)]
+    state = loaded_entry.runtime_data.store.state
+    assert not [e for e in state.window if e.recipe_id == SCHNITZEL]
+    assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
+    (link,) = state.plan_links
+    assert uid in link.wish_uids
 
 
 async def test_strike_wish_in_window(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
@@ -418,7 +437,7 @@ async def test_device_trigger(hass: HomeAssistant, loaded_entry: MockConfigEntry
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("name", ["gericht_im_speiseplan", "erinnerung", "ansage"])
+@pytest.mark.parametrize("name", ["gericht_geplant", "erinnerung", "ansage"])
 def test_blueprints_are_valid(name: str) -> None:
     """Die mitgelieferten Blaupausen lassen sich laden."""
     blueprint = Blueprint(

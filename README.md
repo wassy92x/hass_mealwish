@@ -6,23 +6,26 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 ## Was dabei ist
 
 - **Integration** `custom_components/wunschteller`
-  - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und der Speiseplan (`todo.speiseplan`)
+  - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und die geplanten Gerichte (`todo.geplante_gerichte`)
   - `sensor.wunschteller_essen_heute` mit Bild
   - `sensor.wuensche_uebrig_<vorname>` je Kind: freie Wünsche, davon einfach und aufwendig
   - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `verschieben`, `katalog_abrufen`
-  - Geräte-Auslöser „Gericht kommt in den Speiseplan“, „Wunsch erfüllt“, „Heute gekocht“
+  - Geräte-Auslöser „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“, „Heute gekocht“
   - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
 - **Karten**, die die Integration selbst im Frontend anmeldet:
   - `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`
   - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
     (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
     `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
-    Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag nach
-    „Kommt sicher, Tag noch offen“ verschieben oder streichen. Die Leiste beginnt mit heute;
-    der Knopf „Früher“ am linken Rand blendet die letzten 7 Tage ein. Auch deren Gerichte
-    können Erwachsene noch verschieben.
+    Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag zu den
+    geplanten Gerichten verschieben oder streichen. Die Leiste beginnt mit heute; der Knopf
+    „Früher“ am linken Rand blendet die letzten 7 Tage ein. Auch deren Gerichte können
+    Erwachsene noch verschieben. Darunter stehen die geplanten Gerichte ohne Tag: ein Tipp
+    ordnet ein Gericht einem Tag zu, die Icon-Knöpfe haken es als heute gekocht ab oder
+    entfernen es. Mit `ansicht: ansehen` (in den Karteneinstellungen „Nur ansehen“) zeigt die
+    Karte auch Erwachsenen keine Knöpfe zum Ändern; Standard ist `bearbeiten`.
   - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
-- **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
+- **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neu geplantem Gericht,
   Erinnerung, Ansage
 - **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,
   Anleitung in [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md)
@@ -56,7 +59,7 @@ Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „Wun
 Unter „Konfigurieren“ lassen sich ändern:
 
 - Personen, Abwesenheits-Helfer, Mealie-Adresse
-- Länge des Speiseplans, offene Wünsche je Kind, davon höchstens einfache und aufwendige
+- Zeitraum der geplanten Gerichte, offene Wünsche je Kind, davon höchstens einfache und aufwendige
 - Woran ein einfaches Gericht erkannt wird: an der Dauer (Höchstdauer in Minuten), am Tag
   oder an beidem; mindestens eins muss gewählt sein, bei beiden müssen beide passen.
   Rezepte ohne lesbare Dauer in Mealie gelten als aufwendig.
@@ -66,7 +69,7 @@ Unter „Konfigurieren“ lassen sich ändern:
 Danach das Dashboard nach [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) anlegen und
 die Blaupausen importieren:
 
-- [Push, wenn ein Gericht in den Speiseplan kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_im_speiseplan.yaml)
+- [Push, wenn ein Gericht zu den geplanten Gerichten kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_geplant.yaml)
 - [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Ferinnerung.yaml)
 - [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fansage.yaml)
 

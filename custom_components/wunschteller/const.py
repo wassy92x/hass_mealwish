@@ -85,6 +85,9 @@ RECIPE_LIMIT: Final = 500
 PLAN_DAYS_AHEAD: Final = 30
 # So viele Tage kann die Speiseplan-Karte höchstens zeigen.
 CARD_DAYS_MAX: Final = 14
+
+# Liste der geplanten Gerichte.
+WINDOW_ENTITY_ID: Final = "todo.geplante_gerichte"
 # Vergangene Tage, die die Speiseplan-Karte links zeigt.
 CARD_PAST_DAYS: Final = 7
 PLAN_UPDATE_INTERVAL: Final = timedelta(minutes=15)

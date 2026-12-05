@@ -3,11 +3,14 @@
  *
  * wunschteller-card mit „modus“:
  *   kinder      Personenwahl, Vorschläge, Bildraster, Beilagen, Wünschen
- *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen,
- *               Speiseplan und offene Wünsche
+ *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
  * wunschteller-speiseplan-card:
+ *   ansicht: bearbeiten (Standard) oder ansehen; beim Ansehen gibt es auch für
+ *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
  *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
- *   (Erwachsene: Verschieben, ab heute auch Streichen).
+ *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
+ *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
+ *   oder entfernen sie.
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
  *   allen Texten werden {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}
  *   und {{ beilage }} des angetippten Tages eingesetzt. Ohne tap_action öffnet ein
@@ -131,6 +134,9 @@ class WunschtellerCard extends HTMLElement {
     }
     if (config?.tage !== undefined && !(Number.isInteger(config.tage) && config.tage >= 1 && config.tage <= MAX_DAYS)) {
       throw new Error(`tage muss eine ganze Zahl von 1 bis ${MAX_DAYS} sein`);
+    }
+    if (config?.ansicht !== undefined && !["ansehen", "bearbeiten"].includes(config.ansicht)) {
+      throw new Error("ansicht muss „ansehen“ oder „bearbeiten“ sein");
     }
     this._config = { ...config, modus };
     if (this._data) this._render();
@@ -312,7 +318,7 @@ class WunschtellerCard extends HTMLElement {
       const ago = daysBetween(dish.zuletzt_gekocht, today);
       status.reason = ago === 0 ? "gibt es heute" : `gab es vor ${ago} ${ago === 1 ? "Tag" : "Tagen"}`;
     } else if (window?.herkunft === "fixed") {
-      status.reason = "kommt sicher";
+      status.reason = "ist geplant";
     } else if (kid && !status.own && !dish.schnell && kid.aufwendig_frei === 0 && kid.frei > 0) {
       const max = this._data.grenzen.aufwendig;
       status.reason = `${max} von ${max} aufwendig`;
@@ -442,7 +448,8 @@ class WunschtellerCard extends HTMLElement {
   }
 
   _overviewHtml() {
-    const adult = !this._isKidsMode && this._data.ich.rolle === "adult";
+    // Ändern nur für Erwachsene und nur, wenn die Karte nicht auf „ansehen“ steht.
+    const adult = !this._isKidsMode && this._data.ich.rolle === "adult" && this._config.ansicht !== "ansehen";
     const pastDays = this._data.vergangen ?? [];
     const days = [...(this._showPast ? pastDays : []), ...this._shownDays]
       .map((day) => {
@@ -476,14 +483,20 @@ class WunschtellerCard extends HTMLElement {
         return `<div class="day${day.datum === this._data.heute ? " today" : ""}${past ? " past" : ""}${active}" data-day-tile="${day.datum}"${active ? ` role="button" tabindex="0"` : ""}><div class="daylabel">${label}</div>${body}${hintHtml}</div>`;
       })
       .join("");
-    const fixed = this._data.fenster.filter((e) => e.herkunft === "fixed");
-    const fixedRow = fixed.length
-      ? `<div class="sub">Kommt sicher, Tag noch offen</div><div class="row">${fixed
-          .map((e) =>
-            this._dish(e.gericht)?.rezept
-              ? `<button class="tilebtn" data-action="recipe" data-dish="${esc(e.gericht)}" title="Rezept ansehen">${this._miniTile(e.gericht, e.beilage)}</button>`
-              : this._miniTile(e.gericht, e.beilage),
-          )
+    // Geplante Gerichte ohne Tag: fest gesetzte, Wünsche und Ideen.
+    const planned = this._data.fenster;
+    const plannedRow = planned.length
+      ? `<div class="sub">Geplante Gerichte</div><div class="row">${planned
+          .map((e) => {
+            const side = this._entrySide(e);
+            const tile = this._miniTile(e.gericht, side, `<div class="muted small">${esc(e.beschreibung)}</div>`);
+            if (!adult) {
+              return this._dish(e.gericht)?.rezept
+                ? `<button class="tilebtn" data-action="recipe" data-dish="${esc(e.gericht)}" title="Rezept ansehen">${tile}</button>`
+                : tile;
+            }
+            return `<div class="planned"><button class="tilebtn" data-action="assign" data-uid="${esc(e.uid)}" title="Einem Tag zuordnen">${tile}</button><div class="dayactions"><button class="iconbtn" data-action="cook-entry" data-uid="${esc(e.uid)}" title="Heute gekocht" aria-label="Heute gekocht"><ha-icon icon="mdi:pot-steam-outline"></ha-icon></button><button class="iconbtn" data-action="remove-entry" data-uid="${esc(e.uid)}" title="Entfernen" aria-label="Entfernen"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div></div>`;
+          })
           .join("")}</div>`
       : "";
     // Vergangene Tage nur auf Wunsch: ein schmaler Knopf am linken Rand der Leiste.
@@ -492,7 +505,12 @@ class WunschtellerCard extends HTMLElement {
       : this._showPast
         ? `<button class="pasttoggle" data-action="past" title="Vergangene Tage ausblenden" aria-label="Vergangene Tage ausblenden"><ha-icon icon="mdi:chevron-double-right"></ha-icon><span>Ab heute</span></button>`
         : `<button class="pasttoggle" data-action="past" title="Die letzten ${pastDays.length} Tage zeigen" aria-label="Die letzten ${pastDays.length} Tage zeigen"><ha-icon icon="mdi:chevron-left"></ha-icon><span>Früher</span></button>`;
-    return `<div class="days${toggle ? " withpast" : ""}">${toggle}${days}</div>${fixedRow}`;
+    return `<div class="days${toggle ? " withpast" : ""}">${toggle}${days}</div>${plannedRow}`;
+  }
+
+  // Beilage eines Eintrags ohne Tag: die festgelegte, sonst die zuerst gewünschte.
+  _entrySide(entry) {
+    return entry.beilage ?? entry.beilagen?.find((s) => s.beilage)?.beilage ?? null;
   }
 
   _miniTile(dishId, sideId, extra = "") {
@@ -566,7 +584,7 @@ class WunschtellerCard extends HTMLElement {
               `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.gericht, w.beilage)}</button>`,
           )
           .join("")}</div>
-        ${open.length ? "" : `<div class="muted">Alle deine Wünsche stehen schon im Speiseplan.</div>`}
+        ${open.length ? "" : `<div class="muted">Alle deine Wünsche stehen schon bei den geplanten Gerichten.</div>`}
         <button class="secondary" data-action="cancel">Abbrechen</button></div>`;
     }
     const preselect = pending.side;
@@ -638,7 +656,7 @@ class WunschtellerCard extends HTMLElement {
     if (status.own) classes.push("own");
     if (selected) classes.push("selected");
     const badges = status.wishedBy.map(({ kid: k }) => this._avatar(k, "badge")).join("");
-    const lock = status.locked ? `<span class="lock" title="Steht im Speiseplan">🔒</span>` : "";
+    const lock = status.locked ? `<span class="lock" title="Ist geplant">🔒</span>` : "";
     const elaborate = dish.schnell ? "" : `<span class="flag" title="Aufwendig – eher am Wochenende">Sa/So</span>`;
     const info = dish.rezept ? `<span class="info" data-action="recipe" data-dish="${esc(dish.id)}" role="button" title="Rezept ansehen">i</span>` : "";
     const time = dish.dauer ? `<span class="time">${esc(minutesText(dish.dauer))}</span>` : "";
@@ -660,7 +678,6 @@ class WunschtellerCard extends HTMLElement {
     // Fenster und Wünsche vor dem Bildraster: Das Raster lädt beim Scrollen nach und
     // würde bei 100 Gerichten alles darunter weit nach unten schieben.
     return `
-      <section id="window">${this._windowHtml(adult)}</section>
       <section id="wishes">${this._openWishesHtml(adult)}</section>
       ${adult ? `<div class="hint">Tippe einen Wunsch oder unten ein Gericht an, um es festzulegen oder heute zu kochen.</div>` : `<div class="msg">Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.</div>`}
       ${this._controlsHtml()}
@@ -695,24 +712,6 @@ class WunschtellerCard extends HTMLElement {
           <button class="secondary" data-action="unselect">Abbrechen</button>
         </div>
       </div></div>`;
-  }
-
-  _windowHtml(adult) {
-    const entries = this._data.fenster;
-    if (!entries.length) return `<div class="sub">Speiseplan</div><div class="muted">Der Speiseplan ist leer.</div>`;
-    const rows = entries
-      .map((entry) => {
-        const dish = this._dish(entry.gericht);
-        const weekend = entry.art === "weekend" && dish && !dish.schnell ? `<span class="flag inline">Sa/So</span>` : "";
-        const buttons = adult
-          ? `<div class="rowactions"><button class="secondary" data-action="cook-entry" data-uid="${esc(entry.uid)}">Heute gekocht</button><button class="link" data-action="remove-entry" data-uid="${esc(entry.uid)}">Entfernen</button></div>`
-          : "";
-        const image = this._img(dish?.bild, dish?.name ?? "?", "winimg");
-        const imageHtml = dish?.rezept ? `<button data-action="recipe" data-dish="${esc(dish.id)}" title="Rezept ansehen">${image}</button>` : image;
-        return `<div class="winrow">${imageHtml}<div class="wintext"><b>${esc(dish?.name ?? "Unbekanntes Gericht")}</b> ${weekend}<div class="muted">${esc(entry.beschreibung)}</div></div>${buttons}</div>`;
-      })
-      .join("");
-    return `<div class="sub">Speiseplan</div>${rows}`;
   }
 
   _openWishesHtml(adult) {
@@ -852,10 +851,23 @@ class WunschtellerCard extends HTMLElement {
         this._move.to = el.dataset.day;
         this._showPick(this._moveHtml());
         break;
+      case "assign":
+        // Geplantes Gericht ohne Tag einem Tag zuordnen.
+        this._move = { entry: el.dataset.uid, to: null };
+        this._showPick(this._moveHtml());
+        break;
       case "confirm-move": {
+        const entry = this._move.entry && this._data.fenster.find((e) => e.uid === this._move.entry);
+        if (entry) {
+          const fix = { rezept_id: entry.gericht, datum: this._move.to };
+          const side = this._entrySide(entry);
+          if (side) fix.beilage_id = side;
+          this._run(`Festgelegt für ${shortDay(this._move.to)}`, () => this._hass.callService(DOMAIN, "festlegen", fix), () => this._closePick());
+          break;
+        }
         const data = { datum: this._move.from };
         if (this._move.to) data.nach = this._move.to;
-        const done = this._move.to ? `Verschoben auf ${shortDay(this._move.to)}` : "Kommt sicher, Tag noch offen";
+        const done = this._move.to ? `Verschoben auf ${shortDay(this._move.to)}` : "Bei den geplanten Gerichten, Tag noch offen";
         this._run(done, () => this._hass.callService(DOMAIN, "verschieben", data), () => this._closePick());
         break;
       }
@@ -870,16 +882,22 @@ class WunschtellerCard extends HTMLElement {
           this._run("Gestrichen", () => this._hass.callService(DOMAIN, "streichen", { datum: el.dataset.day }));
         }
         break;
-      case "cook-entry":
+      case "cook-entry": {
+        const name = this._dish(this._data.fenster.find((x) => x.uid === el.dataset.uid)?.gericht)?.name ?? "Gericht";
+        if (!confirm(`${name} heute gekocht?`)) break;
         this._run("Für heute eingetragen", () =>
           this._hass.callService("todo", "update_item", { item: el.dataset.uid, status: "completed" }, { entity_id: this._windowEntity() }),
         );
         break;
-      case "remove-entry":
-        this._run("Aus dem Speiseplan entfernt", () =>
+      }
+      case "remove-entry": {
+        const name = this._dish(this._data.fenster.find((x) => x.uid === el.dataset.uid)?.gericht)?.name ?? "Gericht";
+        if (!confirm(`${name} aus den geplanten Gerichten entfernen?`)) break;
+        this._run("Entfernt", () =>
           this._hass.callService("todo", "remove_item", { item: el.dataset.uid }, { entity_id: this._windowEntity() }),
         );
         break;
+      }
       default:
         break;
     }
@@ -969,15 +987,21 @@ class WunschtellerCard extends HTMLElement {
     this.dispatchEvent(new CustomEvent("hass-action", { detail: { config, action: kind }, bubbles: true, composed: true }));
   }
 
-  // Verschieben: anderer freier Tag oder ohne Tag nach „Kommt sicher, Tag noch offen“.
+  // Verschieben: anderer freier Tag oder ohne Tag zu den geplanten Gerichten.
   // to: null = noch nichts gewählt, "" = ohne Tag, sonst das Datum.
   _moveHtml() {
     const move = this._move;
     if (!move) return "";
-    const from = this._findDay(move.from);
-    const dish = from?.gericht ? this._dish(from.gericht) : null;
+    // Entweder ein Tag (verschieben) oder ein geplantes Gericht ohne Tag (Tag zuordnen).
+    const entry = move.entry ? this._data.fenster.find((e) => e.uid === move.entry) : null;
+    if (move.entry && !entry) return "";
+    const from = entry ? null : this._findDay(move.from);
+    const dishId = entry ? entry.gericht : from?.gericht;
+    const dish = dishId ? this._dish(dishId) : null;
     const name = from?.name ?? dish?.name ?? "Gericht";
-    const side = from?.beilage_name ? ` mit ${from.beilage_name}` : "";
+    const sideId = entry ? this._entrySide(entry) : null;
+    const sideName = entry ? (sideId ? this._side(sideId)?.name : null) : from?.beilage_name;
+    const side = sideName ? ` mit ${sideName}` : "";
     const chips = this._data.tage
       .filter((d) => d.datum !== move.from)
       .map((d) => {
@@ -989,19 +1013,21 @@ class WunschtellerCard extends HTMLElement {
     const inChips = this._data.tage.some((d) => d.datum === move.to);
     const later = move.to && !inChips ? move.to : "";
     const target =
-      move.to === null ? "" : move.to === "" ? "ohne Tag – kommt sicher, Tag noch offen" : `auf ${shortDay(move.to)}`;
+      move.to === null ? "" : move.to === "" ? "ohne Tag zu den geplanten Gerichten" : `${entry ? "für" : "auf"} ${shortDay(move.to)}`;
+    const since = entry ? "geplant, Tag noch offen" : from ? (from.datum === this._data.heute ? "heute" : shortDay(from.datum)) : "";
     return `<div class="panel">
-      <div class="paneltitle">${esc(name)}${esc(side)} verschieben</div>
-      <div class="muted">Bisher: ${from ? (from.datum === this._data.heute ? "heute" : shortDay(from.datum)) : ""}</div>
+      <div class="paneltitle">${esc(name)}${esc(side)} ${entry ? "einem Tag zuordnen" : "verschieben"}</div>
+      <div class="muted">Bisher: ${esc(since)}</div>
       ${dish ? `<div class="moveimg">${this._img(dish.bild, name, "bigimg")}</div>` : ""}
+      ${dish ? this._recipeButton(dish) : ""}
       <div class="sub">Auf einen freien Tag</div>
       <div class="chips">${chips}</div>
       <label class="daypick">Später <input id="movedate" type="date" min="${this._data.heute}" value="${esc(later)}"></label>
-      <div class="sub">Oder ohne Tag</div>
-      <div class="chips"><button class="chip ${move.to === "" ? "active" : ""}" data-action="move-to" data-day="">Kommt sicher, Tag noch offen</button></div>
+      ${entry ? "" : `<div class="sub">Oder ohne Tag</div>
+      <div class="chips"><button class="chip ${move.to === "" ? "active" : ""}" data-action="move-to" data-day="">Geplante Gerichte, Tag noch offen</button></div>`}
       <div class="muted">Erfüllte Wünsche bleiben erfüllt; die Beilage zieht mit.</div>
       <div class="actions">
-        <button class="primary" data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}>Verschieben${target ? ` ${esc(target)}` : ""}</button>
+        <button class="primary" data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}>${entry ? "Festlegen" : "Verschieben"}${target ? ` ${esc(target)}` : ""}</button>
         <button class="secondary" data-action="cancel">Abbrechen</button>
       </div></div>`;
   }
@@ -1080,7 +1106,7 @@ class WunschtellerCard extends HTMLElement {
   }
 
   _windowEntity() {
-    return this._data.fenster_liste ?? "todo.speiseplan";
+    return this._data.fenster_liste ?? "todo.geplante_gerichte";
   }
 
   _serviceData(day) {
@@ -1104,7 +1130,7 @@ class WunschtellerCard extends HTMLElement {
     const status = this._dishStatus(dish, kid);
     if (status.own) {
       if (status.own.gesperrt) {
-        this._toast(`${dish.name} steht schon im Speiseplan und lässt sich nicht mehr zurücknehmen.`);
+        this._toast(`${dish.name} ist schon geplant und lässt sich nicht mehr zurücknehmen.`);
         return;
       }
       this._run(`Wunsch ${dish.name} zurückgenommen`, () =>
@@ -1196,6 +1222,18 @@ class WunschtellerCard extends HTMLElement {
 const PLAN_EDITOR_SCHEMA = [
   { name: "titel", selector: { text: {} } },
   { name: "tage", selector: { number: { min: 1, max: MAX_DAYS, step: 1, mode: "box" } } },
+  {
+    name: "ansicht",
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "bearbeiten", label: "Bearbeiten" },
+          { value: "ansehen", label: "Nur ansehen" },
+        ],
+      },
+    },
+  },
   { name: "tap_action", selector: { ui_action: {} } },
   { name: "hold_action", selector: { ui_action: {} } },
   { name: "double_tap_action", selector: { ui_action: {} } },
@@ -1203,11 +1241,13 @@ const PLAN_EDITOR_SCHEMA = [
 const PLAN_EDITOR_LABELS = {
   titel: "Überschrift (optional, sonst „Speiseplan“)",
   tage: `Anzahl Tage (1–${MAX_DAYS}, leer = so lang wie der Speiseplan)`,
+  ansicht: "Ansicht",
   tap_action: "Aktion beim Tippen (leer = Rezept öffnen)",
   hold_action: "Aktion beim Halten",
   double_tap_action: "Aktion beim Doppeltippen",
 };
 const PLAN_EDITOR_HELP = {
+  ansicht: "Bearbeiten: Erwachsene verschieben, streichen und ordnen Tage zu. Nur ansehen: keine Knöpfe zum Ändern.",
   tap_action: "Platzhalter: {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}, {{ beilage }}",
 };
 
@@ -1304,7 +1344,7 @@ const STYLE = `
   .dayname { font-size: 0.85em; line-height: 1.2; }
   .dayempty { color: var(--secondary-text-color); font-size: 0.85em; margin: auto; }
   .link { color: var(--primary-color); font-size: 0.85em; text-decoration: underline; }
-  .row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+  .row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; align-items: flex-start; }
   .row.wrap { flex-wrap: wrap; overflow: visible; }
   .mini { width: 120px; flex: none; display: flex; flex-direction: column; gap: 4px; }
   .miniimg { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; }
@@ -1358,11 +1398,10 @@ const STYLE = `
   .bigimg { width: 220px; max-width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; }
   .selbody { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .daypick input { padding: 6px; border-radius: 8px; border: 1px solid var(--divider-color); font: inherit; }
-  .winrow { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--divider-color); }
-  .winimg { width: 72px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
-  .wintext { flex: 1; min-width: 0; }
-  .rowactions { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
-  .tilebtn { display: block; }
+  .tilebtn { display: block; align-self: flex-start; }
+  .planned { display: flex; flex-direction: column; gap: 2px; flex: none; }
+  .planned .dayactions { justify-content: center; }
+  .small { font-size: 0.8em; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--divider-color); }
   .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }

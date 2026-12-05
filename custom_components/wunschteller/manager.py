@@ -339,7 +339,7 @@ class PlanningManager:
                 _LOGGER.debug("Eintrag %s war in Mealie schon weg", plan_entry.mealplan_id)
 
     async def async_move(self, actor: Actor, day: date, to_day: date | None) -> None:
-        """Festes Gericht eines Tages auf einen anderen Tag oder ohne Tag in den Speiseplan."""
+        """Festes Gericht eines Tages auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten."""
         self.require_adult(actor)
         now = dt_util.now()
 

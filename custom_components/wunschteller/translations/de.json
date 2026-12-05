@@ -52,7 +52,7 @@
           "max_wishes": "Offene Wünsche je Kind",
           "max_elaborate": "Davon aufwendige Gerichte",
           "block_days": "Sperre nach dem Kochen (Tage)",
-          "window_days": "Länge des Speiseplans (Tage)",
+          "window_days": "Zeitraum der geplanten Gerichte (Tage)",
           "history_days": "Zeitraum für „Beliebt“ (Tage)",
           "max_quick": "Davon einfache Gerichte",
           "quick_criteria": "Einfaches Gericht erkennen an",
@@ -66,7 +66,7 @@
           "tag_quick": "Nur nötig, wenn „Tag“ gewählt ist.",
           "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
           "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“.",
-          "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen. Einfache Gerichte dürfen unter der Woche in den Speiseplan.",
+          "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen. Einfache Gerichte dürfen unter der Woche zu den geplanten Gerichten.",
           "quick_minutes": "Gesamtdauer laut Mealie. Rezepte ohne lesbare Dauer gelten als aufwendig.",
           "max_quick": "Wie viele der offenen Wünsche einfache Gerichte sein dürfen.",
           "max_elaborate": "Wie viele der offenen Wünsche aufwendige Gerichte sein dürfen.",
@@ -132,7 +132,7 @@
         "name": "Wünsche {name}"
       },
       "fenster": {
-        "name": "Speiseplan"
+        "name": "Geplante Gerichte"
       }
     }
   },
@@ -203,7 +203,7 @@
       "message": "Erfüllte Wünsche bleiben für „Beliebt“ erhalten und verschwinden nach dem Lernzeitraum von selbst."
     },
     "wish_locked": {
-      "message": "Dieser Wunsch steht schon im Speiseplan und kann nicht zurückgenommen werden."
+      "message": "Dieser Wunsch steht schon bei den geplanten Gerichten und kann nicht zurückgenommen werden."
     },
     "adults_only": {
       "message": "Das dürfen nur Erwachsene."
@@ -221,10 +221,10 @@
       "message": "Für den {day} ist nichts eingetragen."
     },
     "entry_not_found": {
-      "message": "Diesen Eintrag gibt es im Speiseplan nicht (mehr)."
+      "message": "Diesen Eintrag gibt es bei den geplanten Gerichten nicht (mehr)."
     },
     "window_readonly": {
-      "message": "Gericht und Herkunft im Speiseplan kommen aus den Regeln und lassen sich nicht umbenennen."
+      "message": "Gericht und Herkunft bei den geplanten Gerichten kommen aus den Regeln und lassen sich nicht umbenennen."
     },
     "mealie_failed": {
       "message": "Mealie hat die Änderung nicht übernommen ({error}). In Home Assistant bleibt alles, wie es war."
@@ -272,7 +272,7 @@
     },
     "festlegen": {
       "name": "Festlegen",
-      "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum als „Fest ohne Tag“ im Speiseplan. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
+      "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum bei den geplanten Gerichten. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
       "fields": {
         "rezept_id": {
           "name": "Rezept-ID",
@@ -290,7 +290,7 @@
     },
     "heute_kochen": {
       "name": "Heute kochen",
-      "description": "Trägt ein Gericht für heute in Mealie ein, auch außerhalb des Speiseplans. Nur für Erwachsene.",
+      "description": "Trägt ein Gericht für heute in Mealie ein, auch wenn es nicht bei den geplanten Gerichten steht. Nur für Erwachsene.",
       "fields": {
         "rezept_id": {
           "name": "Rezept-ID",
@@ -314,7 +314,7 @@
     },
     "verschieben": {
       "name": "Verschieben",
-      "description": "Verschiebt das feste Gericht eines Tages mit seiner Beilage auf einen anderen Tag oder ohne Tag nach „Kommt sicher, Tag noch offen“. Erfüllte Wünsche bleiben erfüllt. Nur für Erwachsene.",
+      "description": "Verschiebt das feste Gericht eines Tages mit seiner Beilage auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten. Erfüllte Wünsche bleiben erfüllt. Nur für Erwachsene.",
       "fields": {
         "datum": {
           "name": "Datum",
@@ -329,7 +329,7 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Gericht kommt in den Speiseplan",
+      "ins_fenster": "Gericht kommt zu den geplanten Gerichten",
       "wunsch_erfuellt": "Wunsch erfüllt",
       "heute_gekocht": "Heute gekocht"
     }

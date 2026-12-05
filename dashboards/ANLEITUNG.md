@@ -81,7 +81,7 @@ ein Lesezeichen auf `/essen/plan` direkt dorthin.
 
 - Tablet: startet direkt in „Essen“ → „Wünschen“, ohne Kopfzeile und Seitenleiste.
   Kinder tippen ihr Bild an und wünschen.
-- Handy (euer Konto): „Essen“ → „Planen“ zeigt Speiseplan, Status, offene Wünsche,
+- Handy (euer Konto): „Essen“ → „Planen“ zeigt Speiseplan mit geplanten Gerichten, offene Wünsche,
   Auswahl und Bildraster. Wer zusätzlich den Mealie-Plan als Kalender möchte, fügt die
   Standard-Karte „Kalender“ mit `calendar.mealie_mittagessen` hinzu.
 - Ein Kind mit eigenem Konto sieht „Wünschen“ ohne Personenwahl.

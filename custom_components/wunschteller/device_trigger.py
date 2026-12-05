@@ -1,6 +1,6 @@
 """Auslöser des Geräts „Wunschteller“ für den Automations-Editor.
 
-„Gericht kommt in den Speiseplan“, „Wunsch erfüllt“ und „Heute gekocht“. Intern sind es
+„Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“ und „Heute gekocht“. Intern sind es
 Ereignisse vom Typ wunschteller_ereignis; die Blaupausen nutzen diese direkt.
 """
 

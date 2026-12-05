@@ -143,7 +143,7 @@ def fix_without_day(
     uid: str,
     now: datetime,
 ) -> Outcome:
-    """Fest ohne Tag: Gericht kommt sicher, Wünsche dazu sind sofort erfüllt."""
+    """Fest ohne Tag: Gericht ist geplant, Wünsche dazu sind sofort erfüllt."""
     _check_dish(ctx, recipe_id, side_id)
     if planned := planned_after(ctx.plan, ctx.today - timedelta(days=1)).get(recipe_id):
         raise RuleError(
@@ -227,7 +227,7 @@ def unschedule_planned(
     uid: str,
     now: datetime,
 ) -> Outcome:
-    """Mealie-Eintrag ohne Tag weiter: festes Gericht im Speiseplan, Wünsche bleiben erfüllt."""
+    """Mealie-Eintrag ohne Tag weiter: festes Gericht bei den geplanten Gerichten, Wünsche bleiben erfüllt."""
     existing = next((e for e in state.window if e.recipe_id == recipe_id), None)
     if existing is not None and existing.origin is Origin.FIXED:
         raise RuleError("already_fixed", dish=ctx.catalog.name_of(recipe_id) or recipe_id)

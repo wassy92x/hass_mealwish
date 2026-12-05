@@ -50,7 +50,7 @@ HEUTE_KOCHEN_SCHEMA = vol.Schema(
     }
 )
 STREICHEN_SCHEMA = vol.Schema({vol.Required(ATTR_DATUM): cv.date})
-# Ohne „nach“ kommt das Gericht in „Kommt sicher, Tag noch offen“.
+# Ohne „nach“ kommt das Gericht zu den geplanten Gerichten ohne Tag.
 VERSCHIEBEN_SCHEMA = vol.Schema(
     {vol.Required(ATTR_DATUM): cv.date, vol.Optional(ATTR_NACH): vol.Any(None, "", cv.date)}
 )

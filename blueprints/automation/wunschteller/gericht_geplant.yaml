@@ -1,12 +1,12 @@
 blueprint:
-  name: Wunschteller – Gericht kommt in den Speiseplan
+  name: Wunschteller – Gericht kommt zu den geplanten Gerichten
   description: >
-    Benachrichtigt euch, sobald ein Gericht neu in den Speiseplan kommt.
+    Benachrichtigt euch, sobald ein Gericht neu zu den geplanten Gerichten kommt.
     Unter „Benachrichtigung“ z. B. „Benachrichtigung über die Companion-App senden“
     für jedes Handy hinzufügen. In Texten stehen {{ gericht }} und {{ beschreibung }} zur Verfügung,
-    z. B. „Neu im Speiseplan: {{ gericht }} – {{ beschreibung }}“.
+    z. B. „Neu geplant: {{ gericht }} – {{ beschreibung }}“.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/gericht_im_speiseplan.yaml
+  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/gericht_geplant.yaml
   input:
     benachrichtigung:
       name: Benachrichtigung
