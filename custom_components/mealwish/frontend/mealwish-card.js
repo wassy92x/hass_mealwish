@@ -68,6 +68,8 @@ const TEXTS = {
     fixedByAdults: "Fixed (adults)",
     cookedToday: "Cooked today",
     remove: "Remove",
+    yes: "Yes",
+    takeBackButton: "Take back",
     hidePast: "Hide past days",
     fromToday: "Today",
     showPast: "Show the last {n} days",
@@ -203,6 +205,8 @@ const TEXTS = {
     fixedByAdults: "Fest (Erwachsene)",
     cookedToday: "Heute gekocht",
     remove: "Entfernen",
+    yes: "Ja",
+    takeBackButton: "Zurücknehmen",
     hidePast: "Vergangene Tage ausblenden",
     fromToday: "Heute",
     showPast: "Die letzten {n} Tage zeigen",
@@ -393,14 +397,19 @@ const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Knöpfe wie sonst in Home Assistant (ha-button); fehlt es, ein schlichter Knopf.
-// kind: "primary" (Hauptaktion) oder "secondary" (Abbrechen, Schließen, Links).
+// kind: "primary" (Hauptaktion), "danger" (Entfernen) oder "secondary" (Abbrechen, Schließen, Links).
 const haButton = (kind, attrs, label) => {
   if (!customElements.get("ha-button")) {
     return attrs.includes("href=")
       ? `<a class="${kind}" ${attrs}>${label}</a>`
       : `<button class="${kind}" ${attrs}>${label}</button>`;
   }
-  const look = kind === "primary" ? `variant="brand" appearance="accent"` : `variant="brand" appearance="plain"`;
+  const look =
+    kind === "primary"
+      ? `variant="brand" appearance="accent"`
+      : kind === "danger"
+        ? `variant="danger" appearance="accent"`
+        : `variant="brand" appearance="plain"`;
   return `<ha-button class="habtn ${kind}" ${look} ${attrs}>${label}</ha-button>`;
 };
 
@@ -789,7 +798,7 @@ class MealWishCard extends HTMLElement {
   // Fester Rahmen mit Popup daneben, damit ein offenes Rezept beim Neuzeichnen bleibt.
   _ensureFrame() {
     if (this._main) return;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="main"></div>${dialogTag("pick")}${dialogTag("recipe")}`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="main"></div>${dialogTag("pick")}${dialogTag("recipe")}${dialogTag("ask")}`;
     this._main = this.shadowRoot.getElementById("main");
     const pick = this.shadowRoot.getElementById("pick");
     pick.innerHTML = `<div id="pickbody"></div>`;
@@ -819,6 +828,14 @@ class MealWishCard extends HTMLElement {
       this.shadowRoot.querySelectorAll(".tile.selected").forEach((tile) => tile.classList.remove("selected"));
     };
     pick.addEventListener(isHaDialog(pick) ? "closed" : "close", onPickClosed);
+    const ask = this.shadowRoot.getElementById("ask");
+    ask.addEventListener("click", (ev) => {
+      const answer = ev.target.closest("[data-answer]");
+      if (answer) this._answer(answer.dataset.answer === "yes");
+    });
+    ask.addEventListener(isHaDialog(ask) ? "closed" : "close", (ev) => {
+      if (ev.target === ask) this._answer(false);
+    });
     const dialog = this.shadowRoot.getElementById("recipe");
     dialog.addEventListener("click", (ev) => {
       if ((ev.target === dialog && !isHaDialog(dialog)) || ev.target.closest("[data-close]")) closeDialog(dialog);
@@ -1398,24 +1415,30 @@ class MealWishCard extends HTMLElement {
         this._render();
         break;
       case "strike":
-        if (confirm(t("strikeConfirm", { day: shortDay(el.dataset.day) }))) {
-          this._run(t("struck"), () => this._hass.callService(DOMAIN, "clear_day", { date: el.dataset.day }));
-        }
+        this._ask(t("strikeConfirm", { day: shortDay(el.dataset.day) }), t("remove"), true).then((yes) => {
+          if (yes) this._run(t("struck"), () => this._hass.callService(DOMAIN, "clear_day", { date: el.dataset.day }));
+        });
         break;
       case "cook-entry": {
         const name = this._meal(this._data.window.find((x) => x.uid === el.dataset.uid)?.meal)?.name ?? t("meal");
-        if (!confirm(t("cookedConfirm", { name }))) break;
-        this._run(t("cookDone"), () =>
-          this._hass.callService("todo", "update_item", { item: el.dataset.uid, status: "completed" }, { entity_id: this._windowEntity() }),
-        );
+        const uid = el.dataset.uid;
+        this._ask(t("cookedConfirm", { name }), t("yes")).then((yes) => {
+          if (!yes) return;
+          this._run(t("cookDone"), () =>
+            this._hass.callService("todo", "update_item", { item: uid, status: "completed" }, { entity_id: this._windowEntity() }),
+          );
+        });
         break;
       }
       case "remove-entry": {
         const name = this._meal(this._data.window.find((x) => x.uid === el.dataset.uid)?.meal)?.name ?? t("meal");
-        if (!confirm(t("removeConfirm", { name }))) break;
-        this._run(t("removed"), () =>
-          this._hass.callService("todo", "remove_item", { item: el.dataset.uid }, { entity_id: this._windowEntity() }),
-        );
+        const uid = el.dataset.uid;
+        this._ask(t("removeConfirm", { name }), t("remove"), true).then((yes) => {
+          if (!yes) return;
+          this._run(t("removed"), () =>
+            this._hass.callService("todo", "remove_item", { item: uid }, { entity_id: this._windowEntity() }),
+          );
+        });
         break;
       }
       default:
@@ -1595,6 +1618,29 @@ class MealWishCard extends HTMLElement {
     });
   }
 
+  // Rückfrage als Dialog wie in Home Assistant; ohne ha-dialog die des Browsers.
+  _ask(text, yesLabel, danger = false) {
+    const dialog = this.shadowRoot.getElementById("ask");
+    if (!isHaDialog(dialog)) return Promise.resolve(confirm(text));
+    this._answer(false);
+    dialog.withoutHeader = true;
+    dialog.width = "small";
+    dialog.innerHTML = `<div class="asktext">${esc(text)}</div><div class="actions" slot="footer">${haButton("secondary", `data-answer="no"`, t("cancel"))}${haButton(danger ? "danger" : "primary", `data-answer="yes"`, yesLabel)}</div>`;
+    openDialog(dialog);
+    return new Promise((resolve) => {
+      this._asking = resolve;
+    });
+  }
+
+  _answer(yes) {
+    const resolve = this._asking;
+    this._asking = null;
+    if (!resolve) return;
+    resolve(yes);
+    const dialog = this.shadowRoot.getElementById("ask");
+    if (dialog?.open) closeDialog(dialog);
+  }
+
   _closePick() {
     const dialog = this.shadowRoot.getElementById("pick");
     if (dialog?.open) closeDialog(dialog);
@@ -1698,10 +1744,13 @@ class MealWishCard extends HTMLElement {
     if (!kid || !meal) return;
     const status = this._mealStatus(meal, kid);
     if (status.own) {
-      if (!confirm(t("takeBackConfirm", { meal: meal.name }))) return;
-      this._run(t("takenBack", { meal: meal.name }), () =>
-        this._hass.callService("todo", "remove_item", { item: status.own.uid }, { entity_id: kid.list }),
-      );
+      const uid = status.own.uid;
+      this._ask(t("takeBackConfirm", { meal: meal.name }), t("takeBackButton"), true).then((yes) => {
+        if (!yes) return;
+        this._run(t("takenBack", { meal: meal.name }), () =>
+          this._hass.callService("todo", "remove_item", { item: uid }, { entity_id: kid.list }),
+        );
+      });
       return;
     }
     if (!status.selectable) {
@@ -1965,6 +2014,7 @@ const STYLE = `
   .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .filters input[type=search], .filters select { padding: 8px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
   .filters input[type=search], .filters .hasearch { flex: 1 1 180px; }
+  .filters .hasearch { --ha-input-padding-bottom: 0; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   .tile { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 4px; border: 2px solid transparent; }
@@ -2024,6 +2074,7 @@ const STYLE = `
   #pickbody .paneltitle { padding-right: 40px; }
   .pickclose { position: absolute; right: 10px; top: 10px; }
   ha-dialog.pick #pickbody { padding: 0; }
+  ha-dialog.ask .asktext { padding-top: var(--ha-space-6, 24px); font-size: 1.1em; }
   ha-dialog.pick .paneltitle { padding: 0; font: inherit; display: flex; align-items: center; gap: 8px; min-width: 0; }
   ha-dialog .actions, ha-dialog .ractions { justify-content: flex-end; flex-wrap: wrap; gap: var(--ha-space-3, 12px); padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-4, 16px); border: none; }
   ha-dialog.recipe .rdesc { padding: 0 0 8px; }
