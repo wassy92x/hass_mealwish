@@ -9,7 +9,7 @@
  *   view: edit (Standard) oder read_only; bei read_only gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
  *   Speiseplan als Tagesleiste ab heute; „Früher“ wechselt zu ebenso vielen vergangenen
- *   Tagen (nach rechts bis gestern gescrollt), „Ab heute“ rechts davon wieder zurück
+ *   Tagen (nach rechts bis gestern gescrollt), „Heute“ rechts davon wieder zurück
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
  *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
@@ -68,7 +68,7 @@ const TEXTS = {
     cookedToday: "Cooked today",
     remove: "Remove",
     hidePast: "Hide past days",
-    fromToday: "From today",
+    fromToday: "Today",
     showPast: "Show the last {n} days",
     earlier: "Earlier",
     unknownDish: "Unknown dish",
@@ -202,7 +202,7 @@ const TEXTS = {
     cookedToday: "Heute gekocht",
     remove: "Entfernen",
     hidePast: "Vergangene Tage ausblenden",
-    fromToday: "Ab heute",
+    fromToday: "Heute",
     showPast: "Die letzten {n} Tage zeigen",
     earlier: "Früher",
     unknownDish: "Unbekanntes Gericht",
@@ -749,7 +749,7 @@ class MealWishCard extends HTMLElement {
   _placeStrip() {
     const strip = this._main.querySelector(".days");
     if (!strip) return;
-    // Nach dem Wechsel Früher/Ab heute an den passenden Rand, sonst den alten Stand halten.
+    // Nach dem Wechsel Früher/Heute an den passenden Rand, sonst den alten Stand halten.
     if (this._stripJump) {
       strip.scrollLeft = this._stripJump === "end" ? strip.scrollWidth : 0;
       this._stripJump = undefined;
@@ -837,9 +837,9 @@ class MealWishCard extends HTMLElement {
         ],
       );
     // Vergangene Tage nur auf Wunsch: ein schmaler Knopf links („Früher“) bzw. in der
-    // Vergangenheit rechts nach den Tagen („Ab heute“).
+    // Vergangenheit rechts nach den Tagen („Heute“).
     if (showPast) {
-      const back = `<button class="pasttoggle" data-action="past" title="${t("hidePast")}" aria-label="${t("hidePast")}"><ha-icon icon="mdi:chevron-double-right"></ha-icon><span>${t("fromToday")}</span></button>`;
+      const back = `<button class="pasttoggle" data-action="past" title="${t("hidePast")}" aria-label="${t("hidePast")}"><ha-icon icon="mdi:chevron-right"></ha-icon><span>${t("fromToday")}</span></button>`;
       return `<div class="days pastview" style="grid-template-columns: repeat(${pastShown.length}, minmax(120px, 1fr)) 44px">${days}${back}</div>${plannedRow}`;
     }
     const toggle = pastShown.length
@@ -1710,7 +1710,9 @@ const STYLE = `
   .noimg { display: flex; align-items: center; justify-content: center; background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); font-weight: 600; }
   .day.past { opacity: 0.75; }
   .days.withpast { grid-template-columns: 44px; }
-  .pasttoggle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; border: 1px dashed var(--divider-color, #ccc); border-radius: 12px; background: none; color: var(--secondary-text-color); font: inherit; font-size: 0.7em; cursor: pointer; }
+  .pasttoggle { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px 2px; border: 1px dashed var(--divider-color, #ccc); border-radius: 12px; background: none; color: var(--secondary-text-color); font: inherit; font-size: 0.7em; cursor: pointer; }
+  /* Symbol genau mittig, Text darunter, ohne das Symbol zu verschieben. */
+  .pasttoggle span { position: absolute; top: calc(50% + 16px); left: 2px; right: 2px; }
   .pasttoggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
   .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .day { border-radius: 12px; background: var(--secondary-background-color, #f3f3f3); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
