@@ -1,0 +1,293 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up meal planning",
+        "description": "Kids wish for dishes from Mealie, adults decide. Everything else can be changed later under “Configure”.",
+        "data": {
+          "mealie_entry_id": "Mealie integration",
+          "kids": "Kids",
+          "adults": "Adults"
+        },
+        "data_description": {
+          "mealie_entry_id": "Recipes are read and the meal plan is written through this integration.",
+          "kids": "People who may wish for dishes.",
+          "adults": "People who may fix dishes and log cooking. Each needs a Home Assistant user."
+        }
+      },
+      "reconfigure": {
+        "title": "Change Mealie integration",
+        "data": {
+          "mealie_entry_id": "Mealie integration"
+        }
+      }
+    },
+    "error": {
+      "mealie_not_found": "The selected Mealie integration no longer exists.",
+      "mealie_not_loaded": "The selected Mealie integration is not loaded. Please check it under Devices & services first.",
+      "no_kids": "Please select at least one kid.",
+      "no_adults": "Please select at least one adult.",
+      "kid_and_adult": "A person cannot be both a kid and an adult.",
+      "adult_without_user": "Every adult needs a Home Assistant user so that fixing and cooking can be checked."
+    },
+    "abort": {
+      "no_mealie": "Please set up the Mealie integration first.",
+      "single_instance_allowed": "Meal planning is already set up.",
+      "reconfigure_successful": "The Mealie integration was changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure meal planning",
+        "data": {
+          "kids": "Kids",
+          "adults": "Adults",
+          "mealie_url": "Internal Mealie address for images",
+          "absence_from": "Away from",
+          "absence_to": "Away until",
+          "tag_quick": "Tag for quick dishes",
+          "tag_side": "Tag for side dishes",
+          "tag_side_prefix": "Prefix for matching side dishes",
+          "max_wishes": "Open wishes per kid",
+          "max_elaborate": "Of which elaborate dishes",
+          "block_days": "Block after cooking (days)",
+          "window_days": "Window length (days)",
+          "history_days": "Learning period for “Popular” (days)"
+        },
+        "data_description": {
+          "kids": "Removing a kid also deletes their wishes.",
+          "mealie_url": "Optional. Images are fetched by Home Assistant and passed on to browsers and the app. Leave empty to use the address of the Mealie integration; only needed if Home Assistant reaches Mealie under a different address, e.g. http://mealie:9000.",
+          "absence_from": "Optional: existing date helper. Days within the absence do not count as meal slots.",
+          "absence_to": "Only together with “Away from”.",
+          "tag_quick": "Dishes with this tag count as quick and may enter the window on weekdays.",
+          "tag_side": "Recipes with this tag are side dishes.",
+          "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”."
+        }
+      }
+    },
+    "error": {
+      "no_kids": "Please select at least one kid.",
+      "no_adults": "Please select at least one adult.",
+      "kid_and_adult": "A person cannot be both a kid and an adult.",
+      "adult_without_user": "Every adult needs a Home Assistant user so that fixing and cooking can be checked.",
+      "invalid_url": "Please enter a full address starting with http:// or https://.",
+      "absence_incomplete": "Please select both absence helpers or leave both empty.",
+      "empty_tag": "The tag must not be empty.",
+      "elaborate_above_max": "Elaborate wishes cannot exceed the total number of wishes."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "essen_heute": {
+        "name": "Meal today",
+        "state_attributes": {
+          "geplant": {
+            "name": "Planned"
+          },
+          "gericht": {
+            "name": "Dish"
+          },
+          "rezept_id": {
+            "name": "Recipe ID"
+          },
+          "beilage": {
+            "name": "Side dish"
+          },
+          "beilage_rezept_id": {
+            "name": "Side dish recipe ID"
+          }
+        }
+      }
+    },
+    "todo": {
+      "wuensche": {
+        "name": "Wishes {name}"
+      },
+      "fenster": {
+        "name": "Meal window"
+      }
+    }
+  },
+  "issues": {
+    "mealie_unavailable": {
+      "title": "Mealie cannot be reached",
+      "description": "Meal planning could not read recipes or the meal plan through the Mealie integration ({error}). Please check the Mealie integration under Devices & services. This notice disappears by itself once Mealie responds again."
+    },
+    "unknown_side_tags": {
+      "title": "Side dish tags without a side dish recipe",
+      "description": "These tags name a side dish for which there is no recipe tagged as a side dish in Mealie: {tags}. Please create the side dish recipe in Mealie or correct the tag. The notice is checked again with the next catalog update (daily at 03:00 or when reloading the integration)."
+    },
+    "recipe_limit": {
+      "title": "More than {limit} recipes",
+      "description": "Mealie returned the maximum of {limit} recipes. Additional recipes are missing from meal planning."
+    }
+  },
+  "exceptions": {
+    "mealie_not_ready": {
+      "message": "The Mealie integration is not ready yet. Home Assistant will retry automatically."
+    },
+    "mealie_unavailable": {
+      "message": "Mealie cannot be reached: {error}"
+    },
+    "not_loaded": {
+      "message": "Meal planning is not set up or not loaded."
+    },
+    "no_data": {
+      "message": "No data has been read from Mealie yet."
+    },
+    "unknown_kid": {
+      "message": "This person is not set up as a kid."
+    },
+    "only_for_self": {
+      "message": "You can only make wishes for yourself."
+    },
+    "not_own_wish": {
+      "message": "This is not your wish."
+    },
+    "unknown_dish": {
+      "message": "This dish is not (or no longer) in the catalog."
+    },
+    "invalid_side": {
+      "message": "This side dish does not go with {dish}."
+    },
+    "already_wished": {
+      "message": "{dish} is already on your wish list."
+    },
+    "too_many_wishes": {
+      "message": "You already have {max} open wishes. Withdraw one first."
+    },
+    "too_many_elaborate": {
+      "message": "You already have {max} elaborate wishes. Pick a quick dish or withdraw an elaborate wish."
+    },
+    "recently_cooked": {
+      "message": "{dish} was cooked recently. It can be wished for again from {until}."
+    },
+    "already_planned": {
+      "message": "{dish} is already planned for {day}."
+    },
+    "already_fixed": {
+      "message": "{dish} is already confirmed."
+    },
+    "wish_not_found": {
+      "message": "This wish does not exist."
+    },
+    "wish_fulfilled": {
+      "message": "Fulfilled wishes are kept for “Popular” and disappear by themselves after the learning period."
+    },
+    "wish_locked": {
+      "message": "This wish is already in the window and cannot be withdrawn."
+    },
+    "adults_only": {
+      "message": "Only adults can do this."
+    },
+    "past_day": {
+      "message": "This day is in the past."
+    },
+    "day_taken": {
+      "message": "There is already a dish in Mealie for {day}. Please remove it first."
+    },
+    "today_taken": {
+      "message": "There is already a dish in Mealie for today. Please remove it first."
+    },
+    "nothing_planned": {
+      "message": "Nothing is planned for {day}."
+    },
+    "entry_not_found": {
+      "message": "This entry is not (or no longer) in the window."
+    },
+    "window_readonly": {
+      "message": "Dish and origin in the window come from the rules and cannot be renamed."
+    },
+    "mealie_failed": {
+      "message": "Mealie did not accept the change ({error}). Nothing was changed in Home Assistant."
+    },
+    "invalid_wish_day": {
+      "message": "A wish day must be between {first} and {last}."
+    },
+    "wish_day_taken": {
+      "message": "{dish} is already wished for {day}. Each kid can wish for only one dish per day."
+    }
+  },
+  "services": {
+    "katalog_abrufen": {
+      "name": "Get catalog",
+      "description": "Returns all dishes and side dishes with image addresses, categories, last cooked date and blocks. Used by the dashboard card."
+    },
+    "wuenschen": {
+      "name": "Wish",
+      "description": "Adds a kid's wish and checks all rules.",
+      "fields": {
+        "person": {
+          "name": "Kid",
+          "description": "Person the wish is for."
+        },
+        "rezept_id": {
+          "name": "Recipe ID",
+          "description": "ID of the dish in Mealie."
+        },
+        "beilage_id": {
+          "name": "Side dish ID",
+          "description": "Optional: ID of the side dish in Mealie; empty means “any”."
+        },
+        "ersetzt": {
+          "name": "Replaces wish",
+          "description": "Optional: ID of an open wish to replace."
+        },
+        "wunschtag": {
+          "name": "Wish day",
+          "description": "Optional: day the kid would like the dish. Only a hint for the adults; one wish per kid and day."
+        }
+      }
+    },
+    "festlegen": {
+      "name": "Fix a dish",
+      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date as “fixed without day” in the window. Matching wishes count as fulfilled. Adults only.",
+      "fields": {
+        "rezept_id": {
+          "name": "Recipe ID",
+          "description": "ID of the dish in Mealie."
+        },
+        "beilage_id": {
+          "name": "Side dish ID",
+          "description": "Optional: ID of the side dish in Mealie."
+        },
+        "datum": {
+          "name": "Date",
+          "description": "Optional: day in the meal plan; empty means “fixed without day”."
+        }
+      }
+    },
+    "heute_kochen": {
+      "name": "Cook today",
+      "description": "Adds a dish for today to Mealie, also outside the window. Adults only.",
+      "fields": {
+        "rezept_id": {
+          "name": "Recipe ID",
+          "description": "ID of the dish in Mealie."
+        },
+        "beilage_id": {
+          "name": "Side dish ID",
+          "description": "Optional: ID of the side dish in Mealie."
+        }
+      }
+    },
+    "streichen": {
+      "name": "Remove",
+      "description": "Removes the fixed dish of a day from Mealie; fulfilled wishes come back with their old waiting time. Adults only.",
+      "fields": {
+        "datum": {
+          "name": "Date",
+          "description": "Day whose dish is removed."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "ins_fenster": "Dish enters the window",
+      "wunsch_erfuellt": "Wish fulfilled",
+      "heute_gekocht": "Cooked today"
+    }
+  }
+}

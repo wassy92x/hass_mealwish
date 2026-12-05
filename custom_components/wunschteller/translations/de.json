@@ -1,0 +1,293 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wunschteller einrichten",
+        "description": "Kinder wünschen sich Gerichte aus Mealie, Erwachsene legen fest. Alles Weitere lässt sich später unter „Konfigurieren“ ändern.",
+        "data": {
+          "mealie_entry_id": "Mealie-Integration",
+          "kids": "Kinder",
+          "adults": "Erwachsene"
+        },
+        "data_description": {
+          "mealie_entry_id": "Über diese Integration werden Rezepte gelesen und der Essensplan geschrieben.",
+          "kids": "Personen, die sich Gerichte wünschen dürfen.",
+          "adults": "Personen, die festlegen und kochen eintragen dürfen. Jede braucht einen Home-Assistant-Benutzer."
+        }
+      },
+      "reconfigure": {
+        "title": "Mealie-Integration wechseln",
+        "data": {
+          "mealie_entry_id": "Mealie-Integration"
+        }
+      }
+    },
+    "error": {
+      "mealie_not_found": "Die gewählte Mealie-Integration gibt es nicht mehr.",
+      "mealie_not_loaded": "Die gewählte Mealie-Integration ist nicht geladen. Bitte zuerst unter Geräte & Dienste prüfen.",
+      "no_kids": "Bitte mindestens ein Kind wählen.",
+      "no_adults": "Bitte mindestens einen Erwachsenen wählen.",
+      "kid_and_adult": "Eine Person kann nicht gleichzeitig Kind und Erwachsener sein.",
+      "adult_without_user": "Jeder Erwachsene braucht einen Home-Assistant-Benutzer, damit Festlegen und Kochen geprüft werden können."
+    },
+    "abort": {
+      "no_mealie": "Bitte zuerst die Mealie-Integration einrichten.",
+      "single_instance_allowed": "Der Wunschteller ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Mealie-Integration wurde gewechselt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Wunschteller konfigurieren",
+        "data": {
+          "kids": "Kinder",
+          "adults": "Erwachsene",
+          "mealie_url": "Interne Mealie-Adresse für Bilder",
+          "absence_from": "Abwesend von",
+          "absence_to": "Abwesend bis",
+          "tag_quick": "Tag für schnelle Gerichte",
+          "tag_side": "Tag für Beilagen",
+          "tag_side_prefix": "Präfix für passende Beilagen",
+          "max_wishes": "Offene Wünsche je Kind",
+          "max_elaborate": "Davon aufwendige Gerichte",
+          "block_days": "Sperre nach dem Kochen (Tage)",
+          "window_days": "Länge des Fensters (Tage)",
+          "history_days": "Lernzeitraum für „Beliebt“ (Tage)"
+        },
+        "data_description": {
+          "kids": "Wird ein Kind entfernt, werden auch seine Wünsche gelöscht.",
+          "mealie_url": "Optional. Home Assistant holt die Bilder selbst und gibt sie an Browser und App weiter. Leer lassen, dann gilt die Adresse der Mealie-Integration; nur nötig, wenn Home Assistant Mealie unter einer anderen Adresse erreicht, z. B. http://mealie:9000.",
+          "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zählen nicht als Essens-Plätze.",
+          "absence_to": "Nur zusammen mit „Abwesend von“.",
+          "tag_quick": "Gerichte mit diesem Tag gelten als schnell und dürfen unter der Woche ins Fenster.",
+          "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
+          "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“."
+        }
+      }
+    },
+    "error": {
+      "no_kids": "Bitte mindestens ein Kind wählen.",
+      "no_adults": "Bitte mindestens einen Erwachsenen wählen.",
+      "kid_and_adult": "Eine Person kann nicht gleichzeitig Kind und Erwachsener sein.",
+      "adult_without_user": "Jeder Erwachsene braucht einen Home-Assistant-Benutzer, damit Festlegen und Kochen geprüft werden können.",
+      "invalid_url": "Bitte eine vollständige Adresse mit http:// oder https:// angeben.",
+      "absence_incomplete": "Bitte beide Abwesenheits-Helfer wählen oder beide leer lassen.",
+      "empty_tag": "Der Tag darf nicht leer sein.",
+      "elaborate_above_max": "Es können nicht mehr aufwendige Wünsche erlaubt sein als Wünsche insgesamt."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "essen_heute": {
+        "name": "Essen heute",
+        "state_attributes": {
+          "geplant": {
+            "name": "Geplant"
+          },
+          "gericht": {
+            "name": "Gericht"
+          },
+          "rezept_id": {
+            "name": "Rezept-ID"
+          },
+          "beilage": {
+            "name": "Beilage"
+          },
+          "beilage_rezept_id": {
+            "name": "Rezept-ID der Beilage"
+          }
+        }
+      }
+    },
+    "todo": {
+      "wuensche": {
+        "name": "Wünsche {name}"
+      },
+      "fenster": {
+        "name": "Essen-Fenster"
+      }
+    }
+  },
+  "issues": {
+    "mealie_unavailable": {
+      "title": "Mealie nicht erreichbar",
+      "description": "Der Wunschteller konnte über die Mealie-Integration keine Rezepte oder keinen Essensplan lesen ({error}). Bitte die Mealie-Integration unter Geräte & Dienste prüfen. Der Hinweis verschwindet von selbst, sobald Mealie wieder antwortet."
+    },
+    "unknown_side_tags": {
+      "title": "Beilagen-Tags ohne Beilagen-Rezept",
+      "description": "Diese Tags nennen eine Beilage, zu der es in Mealie kein als Beilage markiertes Rezept gibt: {tags}. Bitte das Beilagen-Rezept in Mealie anlegen oder den Tag korrigieren. Geprüft wird wieder beim nächsten Katalog-Abruf (täglich um 03:00 oder beim Neuladen der Integration)."
+    },
+    "recipe_limit": {
+      "title": "Mehr als {limit} Rezepte",
+      "description": "Mealie hat die Höchstzahl von {limit} Rezepten geliefert. Weitere Rezepte fehlen im Wunschteller."
+    }
+  },
+  "exceptions": {
+    "mealie_not_ready": {
+      "message": "Die Mealie-Integration ist noch nicht bereit. Neuer Versuch folgt automatisch."
+    },
+    "mealie_unavailable": {
+      "message": "Mealie ist nicht erreichbar: {error}"
+    },
+    "not_loaded": {
+      "message": "Der Wunschteller ist nicht eingerichtet oder nicht geladen."
+    },
+    "no_data": {
+      "message": "Aus Mealie wurden noch keine Daten gelesen."
+    },
+    "unknown_kid": {
+      "message": "Diese Person ist nicht als Kind eingerichtet."
+    },
+    "only_for_self": {
+      "message": "Du kannst dir nur selbst etwas wünschen."
+    },
+    "not_own_wish": {
+      "message": "Das ist nicht dein Wunsch."
+    },
+    "unknown_dish": {
+      "message": "Dieses Gericht gibt es nicht (mehr) im Katalog."
+    },
+    "invalid_side": {
+      "message": "Diese Beilage passt nicht zu {dish}."
+    },
+    "already_wished": {
+      "message": "{dish} steht schon auf deiner Wunschliste."
+    },
+    "too_many_wishes": {
+      "message": "Du hast schon {max} offene Wünsche. Nimm erst einen zurück."
+    },
+    "too_many_elaborate": {
+      "message": "Du hast schon {max} aufwendige Wünsche. Wähle ein schnelles Gericht oder nimm einen aufwendigen Wunsch zurück."
+    },
+    "recently_cooked": {
+      "message": "{dish} gab es gerade erst. Wünschen geht wieder ab {until}."
+    },
+    "already_planned": {
+      "message": "{dish} ist schon fest für den {day} geplant."
+    },
+    "already_fixed": {
+      "message": "{dish} kommt schon sicher."
+    },
+    "wish_not_found": {
+      "message": "Diesen Wunsch gibt es nicht."
+    },
+    "wish_fulfilled": {
+      "message": "Erfüllte Wünsche bleiben für „Beliebt“ erhalten und verschwinden nach dem Lernzeitraum von selbst."
+    },
+    "wish_locked": {
+      "message": "Dieser Wunsch steht schon im Fenster und kann nicht zurückgenommen werden."
+    },
+    "adults_only": {
+      "message": "Das dürfen nur Erwachsene."
+    },
+    "past_day": {
+      "message": "Dieser Tag liegt in der Vergangenheit."
+    },
+    "day_taken": {
+      "message": "Für den {day} steht schon ein Gericht in Mealie. Bitte erst streichen."
+    },
+    "today_taken": {
+      "message": "Für heute steht schon ein Gericht in Mealie. Bitte erst streichen."
+    },
+    "nothing_planned": {
+      "message": "Für den {day} ist nichts eingetragen."
+    },
+    "entry_not_found": {
+      "message": "Diesen Eintrag gibt es im Fenster nicht (mehr)."
+    },
+    "window_readonly": {
+      "message": "Gericht und Herkunft im Fenster kommen aus den Regeln und lassen sich nicht umbenennen."
+    },
+    "mealie_failed": {
+      "message": "Mealie hat die Änderung nicht übernommen ({error}). In Home Assistant bleibt alles, wie es war."
+    },
+    "invalid_wish_day": {
+      "message": "Ein Wunschtag muss zwischen {first} und {last} liegen."
+    },
+    "wish_day_taken": {
+      "message": "Für den {day} ist schon {dish} gewünscht. Jedes Kind kann sich pro Tag nur ein Gericht wünschen."
+    }
+  },
+  "services": {
+    "katalog_abrufen": {
+      "name": "Katalog abrufen",
+      "description": "Liefert alle Gerichte und Beilagen mit Bildadressen, Kategorien, zuletzt gekocht und Sperren. Wird von der Dashboard-Karte genutzt."
+    },
+    "wuenschen": {
+      "name": "Wünschen",
+      "description": "Trägt einen Wunsch eines Kindes ein und prüft dabei alle Spielregeln.",
+      "fields": {
+        "person": {
+          "name": "Kind",
+          "description": "Person, für die gewünscht wird."
+        },
+        "rezept_id": {
+          "name": "Rezept-ID",
+          "description": "ID des Gerichts in Mealie."
+        },
+        "beilage_id": {
+          "name": "Beilagen-ID",
+          "description": "Optional: ID der Beilage in Mealie; leer heißt „egal“."
+        },
+        "ersetzt": {
+          "name": "Ersetzt Wunsch",
+          "description": "Optional: ID eines offenen Wunsches, der dabei ersetzt wird."
+        },
+        "wunschtag": {
+          "name": "Wunschtag",
+          "description": "Optional: Tag, an dem sich das Kind das Gericht wünscht. Nur ein Hinweis für die Erwachsenen; pro Kind ein Wunsch je Tag."
+        }
+      }
+    },
+    "festlegen": {
+      "name": "Festlegen",
+      "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum als „Fest ohne Tag“ im Fenster. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
+      "fields": {
+        "rezept_id": {
+          "name": "Rezept-ID",
+          "description": "ID des Gerichts in Mealie."
+        },
+        "beilage_id": {
+          "name": "Beilagen-ID",
+          "description": "Optional: ID der Beilage in Mealie."
+        },
+        "datum": {
+          "name": "Datum",
+          "description": "Optional: Tag im Essensplan; leer heißt „Fest ohne Tag“."
+        }
+      }
+    },
+    "heute_kochen": {
+      "name": "Heute kochen",
+      "description": "Trägt ein Gericht für heute in Mealie ein, auch außerhalb des Fensters. Nur für Erwachsene.",
+      "fields": {
+        "rezept_id": {
+          "name": "Rezept-ID",
+          "description": "ID des Gerichts in Mealie."
+        },
+        "beilage_id": {
+          "name": "Beilagen-ID",
+          "description": "Optional: ID der Beilage in Mealie."
+        }
+      }
+    },
+    "streichen": {
+      "name": "Streichen",
+      "description": "Entfernt das feste Gericht eines Tages aus Mealie; erfüllte Wünsche kommen mit der alten Wartezeit zurück. Nur für Erwachsene.",
+      "fields": {
+        "datum": {
+          "name": "Datum",
+          "description": "Tag, dessen Gericht gestrichen wird."
+        }
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "ins_fenster": "Gericht rückt ins Fenster",
+      "wunsch_erfuellt": "Wunsch erfüllt",
+      "heute_gekocht": "Heute gekocht"
+    }
+  }
+}

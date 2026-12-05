@@ -1,0 +1,48 @@
+wuenschen:
+  fields:
+    person:
+      required: true
+      selector:
+        entity:
+          domain: person
+    rezept_id:
+      required: true
+      selector:
+        text:
+    beilage_id:
+      selector:
+        text:
+    ersetzt:
+      selector:
+        text:
+    wunschtag:
+      selector:
+        date:
+katalog_abrufen:
+festlegen:
+  fields:
+    rezept_id:
+      required: true
+      selector:
+        text:
+    beilage_id:
+      selector:
+        text:
+    datum:
+      selector:
+        date:
+heute_kochen:
+  fields:
+    rezept_id:
+      required: true
+      selector:
+        text:
+    beilage_id:
+      selector:
+        text:
+streichen:
+  fields:
+    datum:
+      required: true
+      selector:
+        date:

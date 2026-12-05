@@ -1,0 +1,23 @@
+{
+  "domain": "wunschteller",
+  "name": "Wunschteller",
+  "after_dependencies": [
+    "mealie"
+  ],
+  "codeowners": [
+    "@wassy92x"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "person"
+  ],
+  "documentation": "https://github.com/wassy92x/hass_wunschteller",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/wassy92x/hass_wunschteller/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

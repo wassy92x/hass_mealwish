@@ -1,0 +1,242 @@
+"""Tests für Wunschlisten, die Aktion wuenschen und wer was darf. Alle Daten sind erfunden."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import date, timedelta
+from typing import Any
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.todo import TodoListEntityFeature
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.wunschteller.const import CONF_MAX_WISHES, DOMAIN
+from custom_components.wunschteller.models import (
+    Origin,
+    PlanningState,
+    SlotType,
+    WindowEntry,
+    Wish,
+    WishStatus,
+)
+
+from .conftest import KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
+
+LIST_1 = "todo.wuensche_kind_eins"
+LIST_2 = "todo.wuensche_kind_zwei"
+
+
+@pytest.fixture(autouse=True)
+def plan_without_blocks(fake_mealie: FakeMealie) -> None:
+    """Im Plan nur die Nudeln von vor 3 Tagen, damit Schnitzel und Suppe wünschbar sind."""
+    fake_mealie.plan = fake_mealie.plan[:1]
+
+
+async def _wish(hass: HomeAssistant, context: Context | None = None, **data: Any) -> str:
+    response = await hass.services.async_call(
+        DOMAIN, "wuenschen", data, blocking=True, return_response=True, context=context
+    )
+    return response["wunsch"]
+
+
+async def _items(hass: HomeAssistant, entity_id: str) -> list[dict]:
+    response = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": entity_id}, blocking=True, return_response=True
+    )
+    return response[entity_id]["items"]
+
+
+async def _user_for(hass: HomeAssistant, person: str) -> Context:
+    """Benutzer anlegen und mit der Person verknüpfen."""
+    user = await hass.auth.async_create_user(person)
+    state = hass.states.get(person)
+    hass.states.async_set(person, state.state, {**state.attributes, "user_id": user.id})
+    return Context(user_id=user.id)
+
+
+async def test_lists_per_kid(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Je Kind eine Liste, die nur Löschen anbietet."""
+    for entity_id in (LIST_1, LIST_2):
+        state = hass.states.get(entity_id)
+        assert state is not None
+        assert state.state == "0"
+        assert state.attributes["supported_features"] == TodoListEntityFeature.DELETE_TODO_ITEM
+
+
+async def test_wish_appears_in_list(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Ein Wunsch erscheint als offener Eintrag mit Beilage in der Beschreibung."""
+    uid = await _wish(hass, person=KID_1, rezept_id=SCHNITZEL, beilage_id=POMMES)
+    await hass.async_block_till_done()
+    assert hass.states.get(LIST_1).state == "1"
+    assert hass.states.get(LIST_2).state == "0"
+    assert await _items(hass, LIST_1) == [
+        {
+            "uid": uid,
+            "summary": "Schnitzel",
+            "description": "mit Pommes",
+            "status": "needs_action",
+        }
+    ]
+
+
+async def test_rule_errors_are_translated(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    """Regelverstöße kommen als verständliche Meldung, nicht als Absturz."""
+    with pytest.raises(ServiceValidationError) as err:
+        await _wish(hass, person=KID_1, rezept_id=NUDELN)  # vor 3 Tagen gekocht
+    assert err.value.translation_key == "recently_cooked"
+    assert err.value.translation_placeholders["dish"] == "Nudeln mit Soße"
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _wish(hass, person="person.erwachsener_eins", rezept_id=SCHNITZEL)
+    assert err.value.translation_key == "unknown_kid"
+
+
+@pytest.fixture
+def full_window(fake_mealie: FakeMealie, today: date) -> None:
+    """Alle Tage im Fenster haben schon einen Eintrag in Mealie; neue Wünsche bleiben draußen."""
+    fake_mealie.plan += [
+        plan_item(900 + i, today + timedelta(days=i), "lunch", None, "Auswärts") for i in range(7)
+    ]
+
+
+@pytest.mark.usefixtures("full_window")
+async def test_withdraw_via_todo(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Löschen eines offenen Eintrags nimmt den Wunsch zurück."""
+    uid = await _wish(hass, person=KID_1, rezept_id=SCHNITZEL)
+    await hass.services.async_call(
+        "todo", "remove_item", {"entity_id": LIST_1, "item": uid}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(LIST_1).state == "0"
+    assert loaded_entry.runtime_data.store.state.wishes == []
+
+
+@pytest.fixture
+def stored_state(hass_storage: dict) -> PlanningState:
+    """Ein erfüllter Wunsch und ein Wunsch, der schon im Fenster steht."""
+    now = dt_util.now()
+    state = PlanningState(
+        wishes=[
+            Wish("im-fenster", KID_1, SUPPE, None, now - timedelta(days=2)),
+            Wish(
+                "erfuellt",
+                KID_1,
+                SCHNITZEL,
+                POMMES,
+                now - timedelta(days=20),
+                WishStatus.FULFILLED,
+                fulfilled_at=now - timedelta(days=10),
+            ),
+        ],
+        window=[
+            WindowEntry("e1", SUPPE, Origin.WISH, SlotType.WEEKEND, now, wish_uids=["im-fenster"])
+        ],
+    )
+    hass_storage[DOMAIN] = {"version": 1, "key": DOMAIN, "data": state.to_dict()}
+    return state
+
+
+@pytest.mark.usefixtures("stored_state")
+async def test_locked_and_fulfilled_cannot_be_deleted(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    """Wunsch im Fenster und erfüllte Wünsche lassen sich im To-do-Bereich nicht löschen."""
+    items = await _items(hass, LIST_1)
+    assert [(i["uid"], i["status"]) for i in items] == [
+        ("im-fenster", "needs_action"),
+        ("erfuellt", "completed"),
+    ]
+    assert items[1]["description"] == "mit Pommes"
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            "todo", "remove_item", {"entity_id": LIST_1, "item": "im-fenster"}, blocking=True
+        )
+    assert err.value.translation_key == "wish_locked"
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            "todo", "remove_completed_items", {"entity_id": LIST_1}, blocking=True
+        )
+    assert err.value.translation_key == "wish_fulfilled"
+    assert len(loaded_entry.runtime_data.store.state.wishes) == 2
+
+
+async def test_kid_account_only_for_self(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    """Ein Kind mit eigenem Konto wünscht und löscht nur für sich selbst."""
+    kid = await _user_for(hass, KID_1)
+    await _wish(hass, kid, person=KID_1, rezept_id=SCHNITZEL)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _wish(hass, kid, person=KID_2, rezept_id=SCHNITZEL)
+    assert err.value.translation_key == "only_for_self"
+
+    other = await _wish(hass, person=KID_2, rezept_id=SUPPE)
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            "todo",
+            "remove_item",
+            {"entity_id": LIST_2, "item": other},
+            blocking=True,
+            context=kid,
+        )
+    assert err.value.translation_key == "not_own_wish"
+
+
+async def test_shared_and_adult_users(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Der Küchen-Benutzer (ohne Person) und Erwachsene dürfen für jedes Kind wünschen."""
+    kitchen = await hass.auth.async_create_user("Küche")
+    adult = await _user_for(hass, "person.erwachsener_eins")
+    await _wish(hass, Context(user_id=kitchen.id), person=KID_2, rezept_id=SCHNITZEL)
+    await _wish(hass, adult, person=KID_2, rezept_id=SUPPE)
+    assert len(loaded_entry.runtime_data.store.state.wishes) == 2
+
+
+async def test_two_wishes_at_once(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Zwei gleichzeitige Wünsche überschreiben sich nicht und halten die Grenze ein."""
+    hass.config_entries.async_update_entry(
+        loaded_entry, options={**loaded_entry.options, CONF_MAX_WISHES: 1}
+    )
+    await hass.async_block_till_done()
+
+    results = await asyncio.gather(
+        _wish(hass, person=KID_1, rezept_id=SCHNITZEL),
+        _wish(hass, person=KID_1, rezept_id=SUPPE),
+        return_exceptions=True,
+    )
+    errors = [r for r in results if isinstance(r, ServiceValidationError)]
+    assert len(errors) == 1
+    assert errors[0].translation_key == "too_many_wishes"
+    assert len(loaded_entry.runtime_data.store.state.wishes) == 1
+
+
+async def test_nightly_clean_up(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Um 03:15 verschwinden erfüllte Wünsche, die älter als der Lernzeitraum sind."""
+    old = dt_util.now() - timedelta(days=200)
+
+    def add_old(draft: PlanningState) -> None:
+        draft.wishes.append(
+            Wish("alt", KID_1, SUPPE, None, old, WishStatus.FULFILLED, fulfilled_at=old)
+        )
+
+    await loaded_entry.runtime_data.store.async_update(add_old)
+    now = dt_util.now()
+    target = now.replace(hour=3, minute=15, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    freezer.move_to(target + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert loaded_entry.runtime_data.store.state.wishes == []

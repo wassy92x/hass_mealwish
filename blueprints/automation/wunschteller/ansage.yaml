@@ -1,0 +1,54 @@
+blueprint:
+  name: Wunschteller – Ansage „Heute gibt es …“
+  description: >
+    Sagt zur gewählten Uhrzeit über einen Lautsprecher an, was es heute gibt.
+    Bleibt still, wenn für heute nichts eingetragen ist.
+  domain: automation
+  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/ansage.yaml
+  input:
+    uhrzeit:
+      name: Uhrzeit
+      default: "11:45:00"
+      selector:
+        time: {}
+    sensor:
+      name: Sensor „Essen heute“
+      default: sensor.wunschteller_essen_heute
+      selector:
+        entity:
+          filter:
+            integration: wunschteller
+            domain: sensor
+    tts:
+      name: Sprachausgabe
+      selector:
+        entity:
+          filter:
+            domain: tts
+    lautsprecher:
+      name: Lautsprecher
+      selector:
+        entity:
+          filter:
+            domain: media_player
+
+mode: single
+
+variables:
+  sensor: !input sensor
+
+triggers:
+  - trigger: time
+    at: !input uhrzeit
+
+conditions:
+  - condition: template
+    value_template: "{{ states(sensor) not in ['unknown', 'unavailable'] }}"
+
+actions:
+  - action: tts.speak
+    target:
+      entity_id: !input tts
+    data:
+      media_player_entity_id: !input lautsprecher
+      message: "Heute gibt es {{ states(sensor) }}."
