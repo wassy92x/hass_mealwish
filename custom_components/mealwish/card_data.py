@@ -1,6 +1,6 @@
 """Lage für die Karte: Kinder, Wünsche, Fenster und die nächsten Tage.
 
-Die Karte bekommt alles mit einer Antwort von mealwish.katalog_abrufen,
+Die Karte bekommt alles mit einer Antwort von mealwish.get_catalog,
 damit sie nichts selbst nachrechnen muss, was die Regeln schon wissen.
 """
 
@@ -81,7 +81,7 @@ def build_situation(
                 "person": person,
                 "name": manager.person_name(person),
                 "bild": person_state.attributes.get("entity_picture") if person_state else None,
-                "liste": _entity_id(hass, f"{entry.entry_id}_wuensche_{person}", "todo"),
+                "liste": _entity_id(hass, f"{entry.entry_id}_wishes_{person}", "todo"),
                 "wartet_tage": (today - dt_util.as_local(start).date()).days if start else None,
                 "wuensche": [
                     {
@@ -117,7 +117,7 @@ def build_situation(
         for item in sorted(state.window, key=lambda e: (e.origin.value != "fixed", e.created))
     ]
 
-    window_list = _entity_id(hass, f"{entry.entry_id}_fenster", "todo")
+    window_list = _entity_id(hass, f"{entry.entry_id}_planned_dishes", "todo")
     window_days = int(entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
     absent = manager.absent_days()
 
@@ -164,7 +164,7 @@ def build_situation(
             entity_id
             for entity_id in (
                 window_list,
-                _entity_id(hass, f"{entry.entry_id}_essen_heute", "sensor"),
+                _entity_id(hass, f"{entry.entry_id}_meal_today", "sensor"),
                 *(kid["liste"] for kid in kids),
             )
             if entity_id

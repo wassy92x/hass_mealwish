@@ -28,7 +28,7 @@ from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, FakeMealie
 
 def _sensor_id(hass: HomeAssistant, entry: MockConfigEntry) -> str:
     entity_id = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{entry.entry_id}_essen_heute"
+        "sensor", DOMAIN, f"{entry.entry_id}_meal_today"
     )
     assert entity_id
     return entity_id
@@ -38,14 +38,14 @@ async def test_sensor_today(hass: HomeAssistant, loaded_entry: MockConfigEntry) 
     """Der Sensor zeigt das heutige Mittagessen mit Beilage und Bild."""
     state = hass.states.get(_sensor_id(hass, loaded_entry))
     assert state.state == "Schnitzel mit Pommes"
-    assert state.attributes["geplant"] is True
-    assert state.attributes["gericht"] == "Schnitzel"
-    assert state.attributes["rezept_id"] == SCHNITZEL
-    assert state.attributes["beilage"] == "Pommes"
-    assert state.attributes["beilage_rezept_ids"] == [POMMES]
+    assert state.attributes["planned"] is True
+    assert state.attributes["dish"] == "Schnitzel"
+    assert state.attributes["recipe_id"] == SCHNITZEL
+    assert state.attributes["sides"] == "Pommes"
+    assert state.attributes["side_recipe_ids"] == [POMMES]
     token = loaded_entry.runtime_data.image_tokens.current
     assert state.attributes["entity_picture"] == (
-        f"/api/mealwish/bild/{SCHNITZEL}/gross?v=img2222&token={token}"
+        f"/api/mealwish/image/{SCHNITZEL}/large?v=img2222&token={token}"
     )
 
 
@@ -58,7 +58,7 @@ async def test_sensor_nothing_planned(
     await hass.async_block_till_done()
     state = hass.states.get(_sensor_id(hass, config_entry))
     assert state.state == STATE_UNKNOWN
-    assert state.attributes["geplant"] is False
+    assert state.attributes["planned"] is False
     assert "entity_picture" not in state.attributes
 
 
@@ -176,12 +176,10 @@ async def test_catalog_fetched_daily(
     assert count("get_recipes") == recipes + 1
 
 
-async def test_katalog_abrufen(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, today: date
-) -> None:
+async def test_get_catalog(hass: HomeAssistant, loaded_entry: MockConfigEntry, today: date) -> None:
     """Die Aktion liefert Gerichte mit Sperren, Planung, Bildern und Beilagen."""
     response = await hass.services.async_call(
-        DOMAIN, "katalog_abrufen", blocking=True, return_response=True
+        DOMAIN, "get_catalog", blocking=True, return_response=True
     )
     assert response["heute"] == today.isoformat()
     assert response["kategorien"] == ["Fleisch", "Pasta", "Suppe", "Vegetarisch"]
@@ -197,8 +195,8 @@ async def test_katalog_abrufen(
     assert nudeln["zuletzt_gekocht"] == (today - timedelta(days=3)).isoformat()
     assert nudeln["gesperrt_bis"] == (today + timedelta(days=11)).isoformat()
     assert nudeln["geplant_am"] is None
-    assert nudeln["bild"] == f"/api/mealwish/bild/{NUDELN}/klein?v=img1111"
-    assert nudeln["bild_gross"] == f"/api/mealwish/bild/{NUDELN}/gross?v=img1111"
+    assert nudeln["bild"] == f"/api/mealwish/image/{NUDELN}/small?v=img1111"
+    assert nudeln["bild_gross"] == f"/api/mealwish/image/{NUDELN}/large?v=img1111"
 
     assert dishes[SCHNITZEL]["beilagen"] == [POMMES, REIS]
     assert dishes[SCHNITZEL]["gesperrt_bis"] == (today + timedelta(days=14)).isoformat()
@@ -209,13 +207,9 @@ async def test_katalog_abrufen(
     assert [side["name"] for side in response["beilagen"]] == ["Pommes", "Reis"]
 
 
-async def test_katalog_abrufen_not_loaded(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry
-) -> None:
+async def test_get_catalog_not_loaded(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Ist die Integration entladen, gibt es eine verständliche Fehlermeldung."""
     assert await hass.config_entries.async_unload(loaded_entry.entry_id)
     with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
-            DOMAIN, "katalog_abrufen", blocking=True, return_response=True
-        )
+        await hass.services.async_call(DOMAIN, "get_catalog", blocking=True, return_response=True)
     assert err.value.translation_key == "not_loaded"

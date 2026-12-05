@@ -32,7 +32,7 @@ CONF_MAX_QUICK: Final = "max_quick"
 # Woran ein einfaches Gericht erkannt wird: Dauer, Tag oder beides (dann müssen beide passen).
 CONF_QUICK_CRITERIA: Final = "quick_criteria"
 CONF_QUICK_MINUTES: Final = "quick_minutes"
-QUICK_BY_DURATION: Final = "dauer"
+QUICK_BY_DURATION: Final = "duration"
 QUICK_BY_TAG: Final = "tag"
 QUICK_CRITERIA: Final = (QUICK_BY_DURATION, QUICK_BY_TAG)
 CONF_BLOCK_DAYS: Final = "block_days"
@@ -104,9 +104,9 @@ ISSUE_UNKNOWN_SIDE_TAGS: Final = "unknown_side_tags"
 ISSUE_RECIPE_LIMIT: Final = "recipe_limit"
 
 # Bild-Durchleitung
-IMAGE_URL_BASE: Final = "/api/mealwish/bild"
+IMAGE_URL_BASE: Final = "/api/mealwish/image"
 # Rezept als PDF aus Mealie (gibt es ab Mealie 3.31)
-RECIPE_URL_BASE: Final = "/api/mealwish/rezept"
-IMAGE_SIZES: Final[dict[str, str]] = {"klein": "min-original.webp", "gross": "original.webp"}
+RECIPE_URL_BASE: Final = "/api/mealwish/recipe"
+IMAGE_SIZES: Final[dict[str, str]] = {"small": "min-original.webp", "large": "original.webp"}
 IMAGE_CACHE_SIZE: Final = 300
 IMAGE_TOKEN_INTERVAL: Final = timedelta(minutes=5)

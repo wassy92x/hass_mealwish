@@ -39,7 +39,7 @@ async def async_attach_trigger(
         {
             CONF_PLATFORM: "event",
             event_trigger.CONF_EVENT_TYPE: EVENT_TYPE,
-            "event_data": {"typ": config[CONF_TYPE]},
+            "event_data": {"type": config[CONF_TYPE]},
         }
     )
     return await event_trigger.async_attach_trigger(

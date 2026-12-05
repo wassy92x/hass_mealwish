@@ -89,49 +89,49 @@
   },
   "entity": {
     "sensor": {
-      "essen_heute": {
+      "meal_today": {
         "name": "Essen heute",
         "state_attributes": {
-          "geplant": {
+          "planned": {
             "name": "Geplant"
           },
-          "gericht": {
+          "dish": {
             "name": "Gericht"
           },
-          "rezept_id": {
+          "recipe_id": {
             "name": "Rezept-ID"
           },
-          "beilage": {
+          "sides": {
             "name": "Beilage"
           },
-          "beilage_rezept_ids": {
+          "side_recipe_ids": {
             "name": "Rezept-IDs der Beilagen"
           }
         }
       },
-      "wuensche_uebrig": {
+      "wishes_left": {
         "name": "Wünsche übrig {name}",
         "state_attributes": {
-          "einfach": {
+          "easy": {
             "name": "Davon einfach"
           },
-          "aufwendig": {
+          "elaborate": {
             "name": "Davon aufwendig"
           },
-          "offen": {
+          "open": {
             "name": "Offene Wünsche"
           },
-          "maximal": {
+          "maximum": {
             "name": "Höchstens"
           }
         }
       }
     },
     "todo": {
-      "wuensche": {
+      "wishes": {
         "name": "Wünsche {name}"
       },
-      "fenster": {
+      "planned_dishes": {
         "name": "Geplante Gerichte"
       }
     }
@@ -237,11 +237,11 @@
     }
   },
   "services": {
-    "katalog_abrufen": {
+    "get_catalog": {
       "name": "Katalog abrufen",
       "description": "Liefert alle Gerichte und Beilagen mit Bildadressen, Kategorien, zuletzt gekocht und Sperren. Wird von der Dashboard-Karte genutzt."
     },
-    "wuenschen": {
+    "wish": {
       "name": "Wünschen",
       "description": "Trägt einen Wunsch eines Kindes ein und prüft dabei alle Spielregeln.",
       "fields": {
@@ -249,75 +249,75 @@
           "name": "Kind",
           "description": "Person, für die gewünscht wird."
         },
-        "rezept_id": {
+        "recipe_id": {
           "name": "Rezept-ID",
           "description": "ID des Gerichts in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Beilagen-ID",
           "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele; leer heißt „egal“."
         },
-        "ersetzt": {
+        "replaces": {
           "name": "Ersetzt Wunsch",
           "description": "Optional: ID eines offenen Wunsches, der dabei ersetzt wird."
         },
-        "wunschtag": {
+        "wish_day": {
           "name": "Wunschtag",
           "description": "Optional: Tag, an dem sich das Kind das Gericht wünscht. Nur ein Hinweis für die Erwachsenen; pro Kind ein Wunsch je Tag."
         }
       }
     },
-    "festlegen": {
+    "plan_dish": {
       "name": "Festlegen",
       "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum bei den geplanten Gerichten. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
       "fields": {
-        "rezept_id": {
+        "recipe_id": {
           "name": "Rezept-ID",
           "description": "ID des Gerichts in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Beilagen-ID",
           "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele."
         },
-        "datum": {
+        "date": {
           "name": "Datum",
           "description": "Optional: Tag im Essensplan; leer heißt „Fest ohne Tag“."
         }
       }
     },
-    "heute_kochen": {
+    "cook_today": {
       "name": "Heute kochen",
       "description": "Trägt ein Gericht für heute in Mealie ein, auch wenn es nicht bei den geplanten Gerichten steht. Nur für Erwachsene.",
       "fields": {
-        "rezept_id": {
+        "recipe_id": {
           "name": "Rezept-ID",
           "description": "ID des Gerichts in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Beilagen-ID",
           "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele."
         }
       }
     },
-    "streichen": {
+    "clear_day": {
       "name": "Streichen",
       "description": "Entfernt das feste Gericht eines Tages aus Mealie; erfüllte Wünsche kommen mit der alten Wartezeit zurück. Nur für Erwachsene.",
       "fields": {
-        "datum": {
+        "date": {
           "name": "Datum",
           "description": "Tag, dessen Gericht gestrichen wird."
         }
       }
     },
-    "verschieben": {
+    "move_dish": {
       "name": "Verschieben",
       "description": "Verschiebt das feste Gericht eines Tages mit seiner Beilage auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten. Erfüllte Wünsche bleiben erfüllt. Nur für Erwachsene.",
       "fields": {
-        "datum": {
+        "date": {
           "name": "Datum",
           "description": "Tag, dessen Gericht verschoben wird."
         },
-        "nach": {
+        "new_date": {
           "name": "Neuer Tag",
           "description": "Leer lassen, damit das Gericht ohne Tag sicher kommt."
         }
@@ -326,15 +326,15 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Gericht kommt zu den geplanten Gerichten",
-      "wunsch_erfuellt": "Wunsch erfüllt",
-      "heute_gekocht": "Heute gekocht"
+      "dish_planned": "Gericht kommt zu den geplanten Gerichten",
+      "wish_fulfilled": "Wunsch erfüllt",
+      "cooked_today": "Heute gekocht"
     }
   },
   "selector": {
     "quick_criteria": {
       "options": {
-        "dauer": "Dauer",
+        "duration": "Dauer",
         "tag": "Tag"
       }
     }

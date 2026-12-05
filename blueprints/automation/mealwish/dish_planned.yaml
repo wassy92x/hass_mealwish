@@ -3,12 +3,12 @@ blueprint:
   description: >
     Benachrichtigt euch, sobald ein Gericht neu zu den geplanten Gerichten kommt.
     Unter „Benachrichtigung“ z. B. „Benachrichtigung über die Companion-App senden“
-    für jedes Handy hinzufügen. In Texten stehen {{ gericht }} und {{ beschreibung }} zur Verfügung,
-    z. B. „Neu geplant: {{ gericht }} – {{ beschreibung }}“.
+    für jedes Handy hinzufügen. In Texten stehen {{ dish }} und {{ description }} zur Verfügung,
+    z. B. „Neu geplant: {{ dish }} – {{ description }}“.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/gericht_geplant.yaml
+  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/dish_planned.yaml
   input:
-    benachrichtigung:
+    notification:
       name: Benachrichtigung
       description: Was passieren soll, z. B. eine Push-Nachricht an beide Erwachsene.
       selector:
@@ -21,11 +21,11 @@ triggers:
   - trigger: event
     event_type: mealwish_event
     event_data:
-      typ: ins_fenster
+      type: dish_planned
 
 variables:
-  gericht: "{{ trigger.event.data.gericht }}"
-  beschreibung: "{{ trigger.event.data.beschreibung }}"
-  herkunft: "{{ trigger.event.data.herkunft }}"
+  dish: "{{ trigger.event.data.dish }}"
+  description: "{{ trigger.event.data.description }}"
+  origin: "{{ trigger.event.data.origin }}"
 
-actions: !input benachrichtigung
+actions: !input notification

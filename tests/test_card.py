@@ -1,4 +1,4 @@
-"""Tests für die Karte: Anmeldung im Frontend und die Lage aus katalog_abrufen.
+"""Tests für die Karte: Anmeldung im Frontend und die Lage aus get_catalog.
 
 Alle Daten sind frei erfunden.
 """
@@ -40,7 +40,7 @@ def plan_soup(fake_mealie: FakeMealie, today: date) -> None:
 
 async def _catalog(hass: HomeAssistant, context: Context | None = None) -> dict[str, Any]:
     return await hass.services.async_call(
-        DOMAIN, "katalog_abrufen", blocking=True, return_response=True, context=context
+        DOMAIN, "get_catalog", blocking=True, return_response=True, context=context
     )
 
 
@@ -70,10 +70,10 @@ async def test_situation_for_the_card(
 ) -> None:
     """Kinder, Wünsche, Fenster und Tage stehen in der Antwort."""
     for person, recipe_id, side in ((KID_1, NUDELN, None), (KID_1, SCHNITZEL, POMMES)):
-        data = {"person": person, "rezept_id": recipe_id}
+        data = {"person": person, "recipe_id": recipe_id}
         if side:
-            data["beilage_id"] = side
-        await hass.services.async_call(DOMAIN, "wuenschen", data, blocking=True)
+            data["side_ids"] = side
+        await hass.services.async_call(DOMAIN, "wish", data, blocking=True)
     await hass.async_block_till_done()
 
     response = await _catalog(hass)
@@ -149,8 +149,8 @@ async def test_wish_day_is_a_hint(
     for person in (KID_1, KID_2):
         await hass.services.async_call(
             DOMAIN,
-            "wuenschen",
-            {"person": person, "rezept_id": NUDELN, "wunschtag": day.isoformat()},
+            "wish",
+            {"person": person, "recipe_id": NUDELN, "wish_day": day.isoformat()},
             blocking=True,
         )
     await hass.async_block_till_done()

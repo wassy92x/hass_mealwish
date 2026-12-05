@@ -72,8 +72,8 @@ async def test_english_wish_text(
     """Die Beschreibung in der To-do-Liste ist englisch."""
     await hass.services.async_call(
         DOMAIN,
-        "wuenschen",
-        {"person": KID_1, "rezept_id": SCHNITZEL, "beilage_id": [POMMES, REIS]},
+        "wish",
+        {"person": KID_1, "recipe_id": SCHNITZEL, "side_ids": [POMMES, REIS]},
         blocking=True,
     )
     await hass.async_block_till_done()

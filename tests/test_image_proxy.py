@@ -16,7 +16,7 @@ from custom_components.mealwish.image_proxy import ImageCache
 from .conftest import MEALIE_HOST, MEALIE_TOKEN, NUDELN
 
 IMAGE = b"RIFF\x00\x00\x00\x00WEBPVP8 erfunden"
-SMALL = f"/api/mealwish/bild/{NUDELN}/klein?v=img1111"
+SMALL = f"/api/mealwish/image/{NUDELN}/small?v=img1111"
 MEALIE_SMALL = f"{MEALIE_HOST}/api/media/recipes/{NUDELN}/images/min-original.webp"
 MEALIE_BIG = f"{MEALIE_HOST}/api/media/recipes/{NUDELN}/images/original.webp"
 WEBP = {"Content-Type": "image/webp"}
@@ -74,7 +74,7 @@ async def test_big_images_are_not_cached(
     aioclient_mock.get(MEALIE_BIG, content=IMAGE, headers=WEBP)
     client = await hass_client()
     for _ in range(2):
-        response = await client.get(f"/api/mealwish/bild/{NUDELN}/gross")
+        response = await client.get(f"/api/mealwish/image/{NUDELN}/large")
         assert response.status == HTTPStatus.OK
         assert response.headers["Cache-Control"] == "private, no-cache"
     assert aioclient_mock.call_count == 2
@@ -88,9 +88,9 @@ async def test_bad_requests(
 ) -> None:
     """Falsche Größe, unbekannte Rezepte und fremde Pfade werden nicht weitergereicht."""
     client = await hass_client()
-    assert (await client.get(f"/api/mealwish/bild/{NUDELN}/riesig")).status == 400
-    assert (await client.get(f"/api/mealwish/bild/{NUDELN}/klein?v=a/b")).status == 400
-    assert (await client.get("/api/mealwish/bild/unbekannt/klein")).status == 404
+    assert (await client.get(f"/api/mealwish/image/{NUDELN}/riesig")).status == 400
+    assert (await client.get(f"/api/mealwish/image/{NUDELN}/small?v=a/b")).status == 400
+    assert (await client.get("/api/mealwish/image/unbekannt/small")).status == 404
     assert aioclient_mock.call_count == 0
 
 
@@ -153,9 +153,9 @@ async def test_unloaded(
 def test_cache_drops_oldest() -> None:
     """Der Zwischenspeicher behält die zuletzt benutzten Bilder."""
     cache = ImageCache(max_items=2)
-    cache.put(("a", "klein", "1"), b"a", "image/webp")
-    cache.put(("b", "klein", "1"), b"b", "image/webp")
-    assert cache.get(("a", "klein", "1"))
-    cache.put(("c", "klein", "1"), b"c", "image/webp")
-    assert cache.get(("b", "klein", "1")) is None
-    assert cache.get(("a", "klein", "1")) and cache.get(("c", "klein", "1"))
+    cache.put(("a", "small", "1"), b"a", "image/webp")
+    cache.put(("b", "small", "1"), b"b", "image/webp")
+    assert cache.get(("a", "small", "1"))
+    cache.put(("c", "small", "1"), b"c", "image/webp")
+    assert cache.get(("b", "small", "1")) is None
+    assert cache.get(("a", "small", "1")) and cache.get(("c", "small", "1"))

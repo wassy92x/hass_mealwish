@@ -38,9 +38,9 @@ def plan_without_blocks(fake_mealie: FakeMealie) -> None:
 
 async def _wish(hass: HomeAssistant, context: Context | None = None, **data: Any) -> str:
     response = await hass.services.async_call(
-        DOMAIN, "wuenschen", data, blocking=True, return_response=True, context=context
+        DOMAIN, "wish", data, blocking=True, return_response=True, context=context
     )
-    return response["wunsch"]
+    return response["wish"]
 
 
 async def _items(hass: HomeAssistant, entity_id: str) -> list[dict]:
@@ -69,7 +69,7 @@ async def test_lists_per_kid(hass: HomeAssistant, loaded_entry: MockConfigEntry)
 
 async def test_wish_appears_in_list(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Ein Wunsch erscheint als offener Eintrag mit Beilage in der Beschreibung."""
-    uid = await _wish(hass, person=KID_1, rezept_id=SCHNITZEL, beilage_id=POMMES)
+    uid = await _wish(hass, person=KID_1, recipe_id=SCHNITZEL, side_ids=POMMES)
     await hass.async_block_till_done()
     assert hass.states.get(LIST_1).state == "1"
     assert hass.states.get(LIST_2).state == "0"
@@ -88,12 +88,12 @@ async def test_rule_errors_are_translated(
 ) -> None:
     """Regelverstöße kommen als verständliche Meldung, nicht als Absturz."""
     with pytest.raises(ServiceValidationError) as err:
-        await _wish(hass, person=KID_1, rezept_id=NUDELN)  # vor 3 Tagen gekocht
+        await _wish(hass, person=KID_1, recipe_id=NUDELN)  # vor 3 Tagen gekocht
     assert err.value.translation_key == "recently_cooked"
     assert err.value.translation_placeholders["dish"] == "Nudeln mit Soße"
 
     with pytest.raises(ServiceValidationError) as err:
-        await _wish(hass, person="person.erwachsener_eins", rezept_id=SCHNITZEL)
+        await _wish(hass, person="person.erwachsener_eins", recipe_id=SCHNITZEL)
     assert err.value.translation_key == "unknown_kid"
 
 
@@ -108,7 +108,7 @@ def full_window(fake_mealie: FakeMealie, today: date) -> None:
 @pytest.mark.usefixtures("full_window")
 async def test_withdraw_via_todo(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Löschen eines offenen Eintrags nimmt den Wunsch zurück."""
-    uid = await _wish(hass, person=KID_1, rezept_id=SCHNITZEL)
+    uid = await _wish(hass, person=KID_1, recipe_id=SCHNITZEL)
     await hass.services.async_call(
         "todo", "remove_item", {"entity_id": LIST_1, "item": uid}, blocking=True
     )
@@ -175,13 +175,13 @@ async def test_kid_account_only_for_self(
 ) -> None:
     """Ein Kind mit eigenem Konto wünscht und löscht nur für sich selbst."""
     kid = await _user_for(hass, KID_1)
-    await _wish(hass, kid, person=KID_1, rezept_id=SCHNITZEL)
+    await _wish(hass, kid, person=KID_1, recipe_id=SCHNITZEL)
 
     with pytest.raises(ServiceValidationError) as err:
-        await _wish(hass, kid, person=KID_2, rezept_id=SCHNITZEL)
+        await _wish(hass, kid, person=KID_2, recipe_id=SCHNITZEL)
     assert err.value.translation_key == "only_for_self"
 
-    other = await _wish(hass, person=KID_2, rezept_id=SUPPE)
+    other = await _wish(hass, person=KID_2, recipe_id=SUPPE)
     with pytest.raises(ServiceValidationError) as err:
         await hass.services.async_call(
             "todo",
@@ -197,8 +197,8 @@ async def test_shared_and_adult_users(hass: HomeAssistant, loaded_entry: MockCon
     """Der Küchen-Benutzer (ohne Person) und Erwachsene dürfen für jedes Kind wünschen."""
     kitchen = await hass.auth.async_create_user("Küche")
     adult = await _user_for(hass, "person.erwachsener_eins")
-    await _wish(hass, Context(user_id=kitchen.id), person=KID_2, rezept_id=SCHNITZEL)
-    await _wish(hass, adult, person=KID_2, rezept_id=SUPPE)
+    await _wish(hass, Context(user_id=kitchen.id), person=KID_2, recipe_id=SCHNITZEL)
+    await _wish(hass, adult, person=KID_2, recipe_id=SUPPE)
     assert len(loaded_entry.runtime_data.store.state.wishes) == 2
 
 
@@ -210,8 +210,8 @@ async def test_two_wishes_at_once(hass: HomeAssistant, loaded_entry: MockConfigE
     await hass.async_block_till_done()
 
     results = await asyncio.gather(
-        _wish(hass, person=KID_1, rezept_id=SCHNITZEL),
-        _wish(hass, person=KID_1, rezept_id=SUPPE),
+        _wish(hass, person=KID_1, recipe_id=SCHNITZEL),
+        _wish(hass, person=KID_1, recipe_id=SUPPE),
         return_exceptions=True,
     )
     errors = [r for r in results if isinstance(r, ServiceValidationError)]
@@ -248,13 +248,13 @@ async def test_wishes_left_sensor(hass: HomeAssistant, loaded_entry: MockConfigE
     """Je Kind ein Sensor mit freien Wünschen, davon einfach und aufwendig."""
     state = hass.states.get("sensor.wishes_left_kind_eins")
     assert state.state == "7"
-    assert state.attributes["einfach"] == 7
-    assert state.attributes["aufwendig"] == 2
-    assert state.attributes["offen"] == 0
+    assert state.attributes["easy"] == 7
+    assert state.attributes["elaborate"] == 2
+    assert state.attributes["open"] == 0
 
-    await _wish(hass, person=KID_1, rezept_id=SUPPE)
+    await _wish(hass, person=KID_1, recipe_id=SUPPE)
     state = hass.states.get("sensor.wishes_left_kind_eins")
     assert state.state == "6"
-    assert state.attributes["aufwendig"] == 1
-    assert state.attributes["einfach"] == 6
+    assert state.attributes["elaborate"] == 1
+    assert state.attributes["easy"] == 6
     assert hass.states.get("sensor.wishes_left_kind_zwei").state == "7"

@@ -89,49 +89,49 @@
   },
   "entity": {
     "sensor": {
-      "essen_heute": {
+      "meal_today": {
         "name": "Meal today",
         "state_attributes": {
-          "geplant": {
+          "planned": {
             "name": "Planned"
           },
-          "gericht": {
+          "dish": {
             "name": "Dish"
           },
-          "rezept_id": {
+          "recipe_id": {
             "name": "Recipe ID"
           },
-          "beilage": {
+          "sides": {
             "name": "Side dish"
           },
-          "beilage_rezept_ids": {
+          "side_recipe_ids": {
             "name": "Side dish recipe IDs"
           }
         }
       },
-      "wuensche_uebrig": {
+      "wishes_left": {
         "name": "Wishes left {name}",
         "state_attributes": {
-          "einfach": {
+          "easy": {
             "name": "Of which easy"
           },
-          "aufwendig": {
+          "elaborate": {
             "name": "Of which elaborate"
           },
-          "offen": {
+          "open": {
             "name": "Open wishes"
           },
-          "maximal": {
+          "maximum": {
             "name": "Maximum"
           }
         }
       }
     },
     "todo": {
-      "wuensche": {
+      "wishes": {
         "name": "Wishes {name}"
       },
-      "fenster": {
+      "planned_dishes": {
         "name": "Planned dishes"
       }
     }
@@ -237,11 +237,11 @@
     }
   },
   "services": {
-    "katalog_abrufen": {
+    "get_catalog": {
       "name": "Get catalog",
       "description": "Returns all dishes and side dishes with image addresses, categories, last cooked date and blocks. Used by the dashboard card."
     },
-    "wuenschen": {
+    "wish": {
       "name": "Wish",
       "description": "Adds a kid's wish and checks all rules.",
       "fields": {
@@ -249,75 +249,75 @@
           "name": "Kid",
           "description": "Person the wish is for."
         },
-        "rezept_id": {
+        "recipe_id": {
           "name": "Recipe ID",
           "description": "ID of the dish in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Side dish ID",
           "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like; empty means “any”."
         },
-        "ersetzt": {
+        "replaces": {
           "name": "Replaces wish",
           "description": "Optional: ID of an open wish to replace."
         },
-        "wunschtag": {
+        "wish_day": {
           "name": "Wish day",
           "description": "Optional: day the kid would like the dish. Only a hint for the adults; one wish per kid and day."
         }
       }
     },
-    "festlegen": {
+    "plan_dish": {
       "name": "Fix a dish",
       "description": "Fixes a dish: with a date in the Mealie meal plan, without a date among the planned dishes. Matching wishes count as fulfilled. Adults only.",
       "fields": {
-        "rezept_id": {
+        "recipe_id": {
           "name": "Recipe ID",
           "description": "ID of the dish in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Side dish ID",
           "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like."
         },
-        "datum": {
+        "date": {
           "name": "Date",
           "description": "Optional: day in the meal plan; empty means “fixed without day”."
         }
       }
     },
-    "heute_kochen": {
+    "cook_today": {
       "name": "Cook today",
       "description": "Adds a dish for today to Mealie, even if it is not among the planned dishes. Adults only.",
       "fields": {
-        "rezept_id": {
+        "recipe_id": {
           "name": "Recipe ID",
           "description": "ID of the dish in Mealie."
         },
-        "beilage_id": {
+        "side_ids": {
           "name": "Side dish ID",
           "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like."
         }
       }
     },
-    "streichen": {
+    "clear_day": {
       "name": "Remove",
       "description": "Removes the fixed dish of a day from Mealie; fulfilled wishes come back with their old waiting time. Adults only.",
       "fields": {
-        "datum": {
+        "date": {
           "name": "Date",
           "description": "Day whose dish is removed."
         }
       }
     },
-    "verschieben": {
+    "move_dish": {
       "name": "Move",
       "description": "Moves a day's fixed dish with its side to another day, or without a day to the planned dishes. Fulfilled wishes stay fulfilled. Adults only.",
       "fields": {
-        "datum": {
+        "date": {
           "name": "Date",
           "description": "Day whose dish is moved."
         },
-        "nach": {
+        "new_date": {
           "name": "New day",
           "description": "Leave empty to keep the dish without a day."
         }
@@ -326,15 +326,15 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Dish is added to the planned dishes",
-      "wunsch_erfuellt": "Wish fulfilled",
-      "heute_gekocht": "Cooked today"
+      "dish_planned": "Dish is added to the planned dishes",
+      "wish_fulfilled": "Wish fulfilled",
+      "cooked_today": "Cooked today"
     }
   },
   "selector": {
     "quick_criteria": {
       "options": {
-        "dauer": "Time",
+        "duration": "Time",
         "tag": "Tag"
       }
     }

@@ -59,7 +59,7 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
     """Offene und erfüllte Wünsche eines Kindes."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "wuensche"
+    _attr_translation_key = "wishes"
     _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = TodoListEntityFeature.DELETE_TODO_ITEM
 
@@ -72,7 +72,7 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         state = hass.states.get(kid)
         name = state.attributes.get("friendly_name") if state else None
         self._attr_translation_placeholders = {"name": str(name or object_id)}
-        self._attr_unique_id = f"{entry.entry_id}_wuensche_{kid}"
+        self._attr_unique_id = f"{entry.entry_id}_wishes_{kid}"
         # Feste, englische Adresse: todo.wishes_<vorname>
         self.entity_id = f"todo.wishes_{object_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
@@ -145,7 +145,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
     """Inhalt des Fensters mit Herkunft; der Zustand ist die Belegung."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "fenster"
+    _attr_translation_key = "planned_dishes"
     _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = (
         TodoListEntityFeature.DELETE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
@@ -155,7 +155,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         """Fenster-Liste anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_fenster"
+        self._attr_unique_id = f"{entry.entry_id}_planned_dishes"
         self.entity_id = WINDOW_ENTITY_ID
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 

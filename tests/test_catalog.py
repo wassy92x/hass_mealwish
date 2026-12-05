@@ -121,9 +121,9 @@ QUICK_RECIPES = [
 @pytest.mark.parametrize(
     ("criteria", "quick"),
     [
-        (["dauer"], {"a", "c"}),
+        (["duration"], {"a", "c"}),
         (["tag"], {"a", "b", "d"}),
-        (["dauer", "tag"], {"a"}),
+        (["duration", "tag"], {"a"}),
         ([], set()),
     ],
 )

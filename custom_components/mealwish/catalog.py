@@ -248,7 +248,7 @@ def parse_catalog(
         checks: list[bool] = []
         if "tag" in criteria:
             checks.append(is_quick)
-        if "dauer" in criteria:
+        if "duration" in criteria:
             checks.append(minutes is not None and minutes <= quick_minutes)
         description = str(item.get("description") or "").strip()
         dishes[recipe_id] = Dish(

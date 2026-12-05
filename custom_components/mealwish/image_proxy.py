@@ -1,6 +1,6 @@
 """Bild-Durchleitung: Rezeptbilder aus Mealie über Home Assistant ausliefern.
 
-Adresse: /api/mealwish/bild/<Rezept-ID>/<klein|gross>?v=<Bildschlüssel>
+Adresse: /api/mealwish/image/<Rezept-ID>/<small|large>?v=<Bildschlüssel>
 
 Ausgeliefert wird nur, wenn
 * die Anfrage angemeldet ist (Token oder eine mit auth/sign_path signierte Adresse), oder
@@ -149,7 +149,7 @@ class RecipeImageView(HomeAssistantView):
     """Liefert Rezeptbilder aus."""
 
     url = IMAGE_URL_BASE + "/{recipe_id}/{size}"
-    name = "api:mealwish:bild"
+    name = "api:mealwish:image"
     # Die Prüfung macht die Ansicht selbst, weil auch der Zugriffsschlüssel gilt.
     requires_auth = False
 
@@ -209,6 +209,6 @@ class RecipeImageView(HomeAssistantView):
 
         if not content_type.startswith("image/"):
             return web.Response(status=HTTPStatus.BAD_GATEWAY)
-        if size == "klein":
+        if size == "small":
             runtime.image_cache.put(key, body, content_type)
         return web.Response(body=body, content_type=content_type, headers=headers)

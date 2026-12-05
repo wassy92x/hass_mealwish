@@ -159,7 +159,7 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
                 CONF_MAX_WISHES: 5.0,
                 CONF_MAX_QUICK: 4,
                 CONF_TAG_QUICK: " Schnell ",
-                CONF_QUICK_CRITERIA: ["tag", "dauer"],
+                CONF_QUICK_CRITERIA: ["tag", "duration"],
                 CONF_QUICK_MINUTES: 25.0,
             }
         ),
@@ -169,7 +169,7 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
     assert config_entry.options[CONF_MAX_WISHES] == 5
     assert isinstance(config_entry.options[CONF_MAX_WISHES], int)
     assert config_entry.options[CONF_TAG_QUICK] == "Schnell"
-    assert config_entry.options[CONF_QUICK_CRITERIA] == ["dauer", "tag"]
+    assert config_entry.options[CONF_QUICK_CRITERIA] == ["duration", "tag"]
     assert config_entry.options[CONF_QUICK_MINUTES] == 25
     assert config_entry.options[CONF_MAX_QUICK] == 4
     assert CONF_ABSENCE_FROM not in config_entry.options
@@ -212,10 +212,10 @@ async def test_options_tag_not_needed_for_duration(
     """Wird nur nach Dauer erkannt, darf der Tag leer bleiben."""
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], _options_input(**{CONF_TAG_QUICK: "", CONF_QUICK_CRITERIA: ["dauer"]})
+        result["flow_id"], _options_input(**{CONF_TAG_QUICK: "", CONF_QUICK_CRITERIA: ["duration"]})
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert config_entry.options[CONF_QUICK_CRITERIA] == ["dauer"]
+    assert config_entry.options[CONF_QUICK_CRITERIA] == ["duration"]
 
 
 async def test_options_absence(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:

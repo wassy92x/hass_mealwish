@@ -1,27 +1,27 @@
 /*
  * MealWish – Dashboard-Karten der Integration „MealWish“.
  *
- * mealwish-card mit „modus“:
- *   kinder      Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
+ * mealwish-card mit „mode“:
+ *   kids        Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
  *               Bildraster, Beilagen, Wünschen
- *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
+ *   adults      Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
  * mealwish-plan-card:
- *   ansicht: bearbeiten (Standard) oder ansehen; beim Ansehen gibt es auch für
+ *   view: edit (Standard) oder read_only; bei read_only gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
  *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
  *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
- *   allen Texten werden {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}
- *   (bei mehreren Beilagen mit Komma getrennt) und {{ beilage }} des angetippten Tages
+ *   allen Texten werden {{ date }}, {{ recipe_id }}, {{ dish }}, {{ side_ids }}
+ *   (bei mehreren Beilagen mit Komma getrennt) und {{ sides }} des angetippten Tages
  *   eingesetzt. Ohne tap_action öffnet ein
  *   Tipp das Rezept.
  *
  * Ein Tipp auf das Info-Zeichen eines Gerichts öffnet das Rezept als PDF aus Mealie,
  * durchgereicht über Home Assistant.
  *
- * Alle Daten kommen aus einer Antwort von mealwish.katalog_abrufen. Änderungen
+ * Alle Daten kommen aus einer Antwort von mealwish.get_catalog. Änderungen
  * laufen über die Aktionen der Integration und die To-do-Aktionen; die Regeln prüft
  * immer der Server. Bilder kommen über die Bild-Durchleitung der Integration und
  * werden mit auth/sign_path signiert.
@@ -30,7 +30,7 @@
 const DOMAIN = "mealwish";
 const CHUNK = 24;
 const SIGN_SECONDS = 24 * 3600;
-const RECIPE_URL = "/api/mealwish/rezept";
+const RECIPE_URL = "/api/mealwish/recipe";
 const MAX_DAYS = 14;
 const HOLD_MS = 500;
 const DOUBLE_TAP_MS = 250;
@@ -151,9 +151,9 @@ const TEXTS = {
     takeBackConfirm: "Really take back your wish {dish}?",
     takenBack: "Wish {dish} taken back",
     wished: "{dish} wished",
-    errMode: "modus must be “kinder” or “erwachsene”",
-    errDays: "tage must be a whole number from 1 to {max}",
-    errView: "ansicht must be “ansehen” or “bearbeiten”",
+    errMode: "mode must be “kids” or “adults”",
+    errDays: "days must be a whole number from 1 to {max}",
+    errView: "view must be “edit” or “read_only”",
     edTitle: "Heading (optional, otherwise “Meal plan”)",
     edDays: "Number of days (1–{max}, empty = as long as the meal plan)",
     edView: "View",
@@ -164,7 +164,7 @@ const TEXTS = {
     edDoubleTap: "Double tap action",
     edViewHelp: "Edit: adults move, remove and assign days. View only: no buttons for changes.",
     edTapHelp:
-      "Placeholders: {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }} (several separated by commas), {{ beilage }}",
+      "Placeholders: {{ date }}, {{ recipe_id }}, {{ dish }}, {{ side_ids }} (several separated by commas), {{ sides }}",
     edMode: "Mode",
     edModeKids: "Kids: wishing",
     edModeAdults: "Adults: fixing and cooking",
@@ -285,9 +285,9 @@ const TEXTS = {
     takeBackConfirm: "Deinen Wunsch {dish} wirklich zurücknehmen?",
     takenBack: "Wunsch {dish} zurückgenommen",
     wished: "{dish} gewünscht",
-    errMode: "modus muss „kinder“ oder „erwachsene“ sein",
-    errDays: "tage muss eine ganze Zahl von 1 bis {max} sein",
-    errView: "ansicht muss „ansehen“ oder „bearbeiten“ sein",
+    errMode: "mode muss „kids“ oder „adults“ sein",
+    errDays: "days muss eine ganze Zahl von 1 bis {max} sein",
+    errView: "view muss „edit“ oder „read_only“ sein",
     edTitle: "Überschrift (optional, sonst „Speiseplan“)",
     edDays: "Anzahl Tage (1–{max}, leer = so lang wie der Speiseplan)",
     edView: "Ansicht",
@@ -298,7 +298,7 @@ const TEXTS = {
     edDoubleTap: "Aktion beim Doppeltippen",
     edViewHelp: "Bearbeiten: Erwachsene verschieben, streichen und ordnen Tage zu. Nur ansehen: keine Knöpfe zum Ändern.",
     edTapHelp:
-      "Platzhalter: {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }} (mehrere mit Komma), {{ beilage }}",
+      "Platzhalter: {{ date }}, {{ recipe_id }}, {{ dish }}, {{ side_ids }} (mehrere mit Komma), {{ sides }}",
     edMode: "Modus",
     edModeKids: "Kinder: Wünschen",
     edModeAdults: "Erwachsene: Festlegen und Kochen",
@@ -327,7 +327,7 @@ const t = (key, vars = {}) => {
   return String(entry).replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
 };
 
-// Platzhalter wie {{ datum }} in einer Aktion ersetzen. Steht ein Platzhalter allein in
+// Platzhalter wie {{ date }} in einer Aktion ersetzen. Steht ein Platzhalter allein in
 // einem Wert und ist leer (z. B. kein Gericht an dem Tag), fällt der Schlüssel weg.
 const DROP = Symbol("drop");
 
@@ -369,7 +369,7 @@ const loadSituation = (hass) => {
   const promise = hass.callWS({
     type: "call_service",
     domain: DOMAIN,
-    service: "katalog_abrufen",
+    service: "get_catalog",
     service_data: {},
     return_response: true,
   });
@@ -407,7 +407,7 @@ const initials = (name) =>
     .toUpperCase();
 
 class MealWishCard extends HTMLElement {
-  // Die Speiseplan-Karte hat einen festen Modus; mealwish-card liest „modus“.
+  // Die Speiseplan-Karte hat einen festen Modus; mealwish-card liest „mode“.
   static fixedMode = null;
 
   static getConfigElement() {
@@ -415,7 +415,7 @@ class MealWishCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return this.fixedMode ? {} : { modus: "kinder" };
+    return this.fixedMode ? {} : { mode: "kids" };
   }
 
   constructor() {
@@ -434,17 +434,17 @@ class MealWishCard extends HTMLElement {
   }
 
   setConfig(config) {
-    const modus = this.constructor.fixedMode ?? config?.modus ?? "kinder";
-    if (!["kinder", "erwachsene", "speiseplan"].includes(modus)) {
+    const mode = this.constructor.fixedMode ?? config?.mode ?? "kids";
+    if (!["kids", "adults", "plan"].includes(mode)) {
       throw new Error(t("errMode"));
     }
-    if (config?.tage !== undefined && !(Number.isInteger(config.tage) && config.tage >= 1 && config.tage <= MAX_DAYS)) {
+    if (config?.days !== undefined && !(Number.isInteger(config.days) && config.days >= 1 && config.days <= MAX_DAYS)) {
       throw new Error(t("errDays", { max: MAX_DAYS }));
     }
-    if (config?.ansicht !== undefined && !["ansehen", "bearbeiten"].includes(config.ansicht)) {
+    if (config?.view !== undefined && !["read_only", "edit"].includes(config.view)) {
       throw new Error(t("errView"));
     }
-    this._config = { ...config, modus };
+    this._config = { ...config, mode };
     if (this._data) this._render();
   }
 
@@ -523,7 +523,7 @@ class MealWishCard extends HTMLElement {
   }
 
   get _isKidsMode() {
-    return this._config.modus === "kinder";
+    return this._config.mode === "kids";
   }
 
   // Tage des Speiseplans (Wunschtage, freie Plätze).
@@ -533,7 +533,7 @@ class MealWishCard extends HTMLElement {
 
   // Tage, die die Speiseplan-Karte zeigt: aus der Karte, sonst so lang wie der Speiseplan.
   get _shownDays() {
-    const wanted = Number(this._config.tage) || this._data.grenzen.tage || this._data.tage.length;
+    const wanted = Number(this._config.days) || this._data.grenzen.tage || this._data.tage.length;
     return this._data.tage.slice(0, Math.min(Math.max(wanted, 1), this._data.tage.length));
   }
 
@@ -543,7 +543,7 @@ class MealWishCard extends HTMLElement {
   }
 
   get _isPlanMode() {
-    return this._config?.modus === "speiseplan";
+    return this._config?.mode === "plan";
   }
 
   get _kid() {
@@ -726,7 +726,7 @@ class MealWishCard extends HTMLElement {
       return;
     }
     this._indexData();
-    const title = this._config.titel ?? (this._isPlanMode ? t("planTitle") : "");
+    const title = this._config.title ?? (this._isPlanMode ? t("planTitle") : "");
     // Scrollstand der Tagesleiste über das Neuzeichnen retten.
     const oldStrip = this._main.querySelector(".days");
     if (oldStrip) this._stripScroll = oldStrip.scrollLeft;
@@ -759,8 +759,8 @@ class MealWishCard extends HTMLElement {
   }
 
   _overviewHtml() {
-    // Ändern nur für Erwachsene und nur, wenn die Karte nicht auf „ansehen“ steht.
-    const adult = !this._isKidsMode && this._data.ich.rolle === "adult" && this._config.ansicht !== "ansehen";
+    // Ändern nur für Erwachsene und nur, wenn die Karte nicht auf „read_only“ steht.
+    const adult = !this._isKidsMode && this._data.ich.rolle === "adult" && this._config.view !== "read_only";
     const pastDays = this._data.vergangen ?? [];
     const days = [...(this._showPast ? pastDays : []), ...this._shownDays]
       .map((day) => {
@@ -1201,14 +1201,14 @@ class MealWishCard extends HTMLElement {
       case "fix":
         this._run(
           t("fixedDone"),
-          () => this._hass.callService(DOMAIN, "festlegen", this._serviceData(this._selected.day)),
+          () => this._hass.callService(DOMAIN, "plan_dish", this._serviceData(this._selected.day)),
           () => this._closePick(),
         );
         break;
       case "cook":
         this._run(
           t("cookDone"),
-          () => this._hass.callService(DOMAIN, "heute_kochen", this._serviceData(null)),
+          () => this._hass.callService(DOMAIN, "cook_today", this._serviceData(null)),
           () => this._closePick(),
         );
         break;
@@ -1228,16 +1228,16 @@ class MealWishCard extends HTMLElement {
       case "confirm-move": {
         const entry = this._move.entry && this._data.fenster.find((e) => e.uid === this._move.entry);
         if (entry) {
-          const fix = { rezept_id: entry.gericht, datum: this._move.to };
+          const fix = { recipe_id: entry.gericht, date: this._move.to };
           const sides = this._entrySides(entry);
-          if (sides.length) fix.beilage_id = sides;
-          this._run(t("fixedFor", { day: shortDay(this._move.to) }), () => this._hass.callService(DOMAIN, "festlegen", fix), () => this._closePick());
+          if (sides.length) fix.side_ids = sides;
+          this._run(t("fixedFor", { day: shortDay(this._move.to) }), () => this._hass.callService(DOMAIN, "plan_dish", fix), () => this._closePick());
           break;
         }
-        const data = { datum: this._move.from };
-        if (this._move.to) data.nach = this._move.to;
+        const data = { date: this._move.from };
+        if (this._move.to) data.new_date = this._move.to;
         const done = this._move.to ? t("movedTo", { day: shortDay(this._move.to) }) : t("movedOpen");
-        this._run(done, () => this._hass.callService(DOMAIN, "verschieben", data), () => this._closePick());
+        this._run(done, () => this._hass.callService(DOMAIN, "move_dish", data), () => this._closePick());
         break;
       }
       case "past":
@@ -1248,7 +1248,7 @@ class MealWishCard extends HTMLElement {
         break;
       case "strike":
         if (confirm(t("strikeConfirm", { day: shortDay(el.dataset.day) }))) {
-          this._run(t("struck"), () => this._hass.callService(DOMAIN, "streichen", { datum: el.dataset.day }));
+          this._run(t("struck"), () => this._hass.callService(DOMAIN, "clear_day", { date: el.dataset.day }));
         }
         break;
       case "cook-entry": {
@@ -1344,11 +1344,11 @@ class MealWishCard extends HTMLElement {
     }
     if (action.action === "none") return;
     const vars = {
-      datum: day.datum,
-      rezept_id: day.gericht,
-      gericht: day.name,
-      beilage_id: (day.beilagen ?? []).join(",") || null,
-      beilage: day.beilage_name,
+      date: day.datum,
+      recipe_id: day.gericht,
+      dish: day.name,
+      side_ids: (day.beilagen ?? []).join(",") || null,
+      sides: day.beilage_name,
     };
     // Der Handler von Home Assistant liest „<art>_action“ aus der Konfiguration.
     const config = { [`${kind}_action`]: fillPlaceholders(action, vars) };
@@ -1485,8 +1485,8 @@ class MealWishCard extends HTMLElement {
   }
 
   _serviceData(day) {
-    const data = { rezept_id: this._selected.dish };
-    if (this._selected.sides.length) data.beilage_id = this._selected.sides;
+    const data = { recipe_id: this._selected.dish };
+    if (this._selected.sides.length) data.side_ids = this._selected.sides;
     if (day) data.datum = day;
     return data;
   }
@@ -1523,14 +1523,14 @@ class MealWishCard extends HTMLElement {
   }
 
   _wish(dishId, sideIds, replace, day = null) {
-    const data = { person: this._person, rezept_id: dishId };
-    if (sideIds.length) data.beilage_id = sideIds;
-    if (replace) data.ersetzt = replace;
-    if (day) data.wunschtag = day;
+    const data = { person: this._person, recipe_id: dishId };
+    if (sideIds.length) data.side_ids = sideIds;
+    if (replace) data.replaces = replace;
+    if (day) data.wish_day = day;
     const name = this._dish(dishId)?.name ?? t("dish");
     this._run(
       t("wished", { dish: name }),
-      () => this._hass.callService(DOMAIN, "wuenschen", data),
+      () => this._hass.callService(DOMAIN, "wish", data),
       () => this._closePick(),
     );
   }
@@ -1558,16 +1558,16 @@ class MealWishCard extends HTMLElement {
 }
 
 const PLAN_EDITOR_SCHEMA = [
-  { name: "titel", selector: { text: {} } },
-  { name: "tage", selector: { number: { min: 1, max: MAX_DAYS, step: 1, mode: "box" } } },
+  { name: "title", selector: { text: {} } },
+  { name: "days", selector: { number: { min: 1, max: MAX_DAYS, step: 1, mode: "box" } } },
   {
-    name: "ansicht",
+    name: "view",
     selector: {
       select: {
         mode: "dropdown",
         options: [
-          { value: "bearbeiten", label: "edEdit" },
-          { value: "ansehen", label: "edViewOnly" },
+          { value: "edit", label: "edEdit" },
+          { value: "read_only", label: "edViewOnly" },
         ],
       },
     },
@@ -1577,14 +1577,14 @@ const PLAN_EDITOR_SCHEMA = [
   { name: "double_tap_action", selector: { ui_action: {} } },
 ];
 const PLAN_EDITOR_LABELS = {
-  titel: "edTitle",
-  tage: "edDays",
-  ansicht: "edView",
+  title: "edTitle",
+  days: "edDays",
+  view: "edView",
   tap_action: "edTap",
   hold_action: "edHold",
   double_tap_action: "edDoubleTap",
 };
-const PLAN_EDITOR_HELP = { ansicht: "edViewHelp", tap_action: "edTapHelp" };
+const PLAN_EDITOR_HELP = { view: "edViewHelp", tap_action: "edTapHelp" };
 // Schema mit den Texten der aktuellen Sprache.
 const planEditorSchema = () =>
   PLAN_EDITOR_SCHEMA.map((field) =>
@@ -1637,7 +1637,7 @@ class MealWishPlanCardEditor extends HTMLElement {
     for (const [key, item] of Object.entries(config)) {
       if (item === undefined || item === null || item === "") delete config[key];
     }
-    if (config.tage !== undefined) config.tage = Math.min(Math.max(Math.round(Number(config.tage)) || 1, 1), MAX_DAYS);
+    if (config.days !== undefined) config.days = Math.min(Math.max(Math.round(Number(config.days)) || 1, 1), MAX_DAYS);
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
@@ -1645,7 +1645,7 @@ class MealWishPlanCardEditor extends HTMLElement {
 
 class MealWishCardEditor extends HTMLElement {
   setConfig(config) {
-    this._config = { modus: "kinder", ...config };
+    this._config = { mode: "kids", ...config };
     this._render();
   }
 
@@ -1661,22 +1661,22 @@ class MealWishCardEditor extends HTMLElement {
     this.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px;padding:8px 0">
         <label>${t("edMode")}<br>
-          <select id="modus" style="width:100%;padding:8px">
-            <option value="kinder" ${c.modus === "kinder" ? "selected" : ""}>${t("edModeKids")}</option>
-            <option value="erwachsene" ${c.modus === "erwachsene" ? "selected" : ""}>${t("edModeAdults")}</option>
+          <select id="mode" style="width:100%;padding:8px">
+            <option value="kids" ${c.mode === "kids" ? "selected" : ""}>${t("edModeKids")}</option>
+            <option value="adults" ${c.mode === "adults" ? "selected" : ""}>${t("edModeAdults")}</option>
           </select>
         </label>
         <label>${t("edHeading")}<br>
-          <input id="titel" style="width:100%;padding:8px;box-sizing:border-box" value="${esc(c.titel ?? "")}">
+          <input id="title" style="width:100%;padding:8px;box-sizing:border-box" value="${esc(c.title ?? "")}">
         </label>
       </div>`;
-    this.querySelector("#modus").addEventListener("change", (ev) => this._update({ modus: ev.target.value }));
-    this.querySelector("#titel").addEventListener("change", (ev) => this._update({ titel: ev.target.value || undefined }));
+    this.querySelector("#mode").addEventListener("change", (ev) => this._update({ mode: ev.target.value }));
+    this.querySelector("#title").addEventListener("change", (ev) => this._update({ title: ev.target.value || undefined }));
   }
 
   _update(change) {
     this._config = { ...this._config, ...change };
-    if (!this._config.titel) delete this._config.titel;
+    if (!this._config.title) delete this._config.title;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
   }
 }
@@ -1803,7 +1803,7 @@ const STYLE = `
 `;
 
 class MealWishPlanCard extends MealWishCard {
-  static fixedMode = "speiseplan";
+  static fixedMode = "plan";
 }
 
 if (!customElements.get("mealwish-card")) {

@@ -54,9 +54,9 @@ from .window import (
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_TYPE = f"{DOMAIN}_event"
-TYPE_IN_WINDOW = "ins_fenster"
-TYPE_FULFILLED = "wunsch_erfuellt"
-TYPE_COOKED = "heute_gekocht"
+TYPE_IN_WINDOW = "dish_planned"
+TYPE_FULFILLED = "wish_fulfilled"
+TYPE_COOKED = "cooked_today"
 TRIGGER_TYPES = (TYPE_IN_WINDOW, TYPE_FULFILLED, TYPE_COOKED)
 
 
@@ -237,31 +237,31 @@ class PlanningManager:
             fire(
                 EVENT_TYPE,
                 {
-                    "typ": TYPE_IN_WINDOW,
-                    "rezept_id": entry.recipe_id,
-                    "gericht": catalog.name_of(entry.recipe_id) or entry.recipe_id,
-                    "herkunft": entry.origin.value,
-                    "beschreibung": self.describe(entry),
+                    "type": TYPE_IN_WINDOW,
+                    "recipe_id": entry.recipe_id,
+                    "dish": catalog.name_of(entry.recipe_id) or entry.recipe_id,
+                    "origin": entry.origin.value,
+                    "description": self.describe(entry),
                 },
             )
         for wish in outcome.fulfilled:
             fire(
                 EVENT_TYPE,
                 {
-                    "typ": TYPE_FULFILLED,
-                    "rezept_id": wish.recipe_id,
-                    "gericht": catalog.name_of(wish.recipe_id) or wish.recipe_id,
+                    "type": TYPE_FULFILLED,
+                    "recipe_id": wish.recipe_id,
+                    "dish": catalog.name_of(wish.recipe_id) or wish.recipe_id,
                     "person": wish.person,
-                    "kind": self.person_name(wish.person),
+                    "child": self.person_name(wish.person),
                 },
             )
         for recipe_id in outcome.cooked:
             fire(
                 EVENT_TYPE,
                 {
-                    "typ": TYPE_COOKED,
-                    "rezept_id": recipe_id,
-                    "gericht": catalog.name_of(recipe_id) or recipe_id,
+                    "type": TYPE_COOKED,
+                    "recipe_id": recipe_id,
+                    "dish": catalog.name_of(recipe_id) or recipe_id,
                 },
             )
 

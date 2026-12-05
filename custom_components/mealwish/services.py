@@ -23,49 +23,49 @@ from .manager import as_date
 from .models import PlanningState, Wish, side_list
 from .rules import RuleError, add_wish
 
-SERVICE_KATALOG_ABRUFEN = "katalog_abrufen"
-SERVICE_WUENSCHEN = "wuenschen"
+SERVICE_GET_CATALOG = "get_catalog"
+SERVICE_WISH = "wish"
 ATTR_PERSON = "person"
-ATTR_REZEPT = "rezept_id"
-ATTR_BEILAGE = "beilage_id"
-ATTR_ERSETZT = "ersetzt"
-ATTR_DATUM = "datum"
-ATTR_WUNSCHTAG = "wunschtag"
-SERVICE_FESTLEGEN = "festlegen"
-SERVICE_HEUTE_KOCHEN = "heute_kochen"
-SERVICE_STREICHEN = "streichen"
-SERVICE_VERSCHIEBEN = "verschieben"
-ATTR_NACH = "nach"
+ATTR_RECIPE = "recipe_id"
+ATTR_SIDES = "side_ids"
+ATTR_REPLACES = "replaces"
+ATTR_DATE = "date"
+ATTR_WISH_DAY = "wish_day"
+SERVICE_PLAN_DISH = "plan_dish"
+SERVICE_COOK_TODAY = "cook_today"
+SERVICE_CLEAR_DAY = "clear_day"
+SERVICE_MOVE_DISH = "move_dish"
+ATTR_NEW_DATE = "new_date"
 
 # Beilagen: eine ID oder eine Liste, beliebig viele.
-BEILAGEN = vol.Any(None, "", cv.string, [cv.string])
+SIDES = vol.Any(None, "", cv.string, [cv.string])
 
-FESTLEGEN_SCHEMA = vol.Schema(
+PLAN_DISH_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): BEILAGEN,
-        vol.Optional(ATTR_DATUM): vol.Any(None, "", cv.date),
+        vol.Required(ATTR_RECIPE): cv.string,
+        vol.Optional(ATTR_SIDES): SIDES,
+        vol.Optional(ATTR_DATE): vol.Any(None, "", cv.date),
     }
 )
-HEUTE_KOCHEN_SCHEMA = vol.Schema(
+COOK_TODAY_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): BEILAGEN,
+        vol.Required(ATTR_RECIPE): cv.string,
+        vol.Optional(ATTR_SIDES): SIDES,
     }
 )
-STREICHEN_SCHEMA = vol.Schema({vol.Required(ATTR_DATUM): cv.date})
-# Ohne „nach“ kommt das Gericht zu den geplanten Gerichten ohne Tag.
-VERSCHIEBEN_SCHEMA = vol.Schema(
-    {vol.Required(ATTR_DATUM): cv.date, vol.Optional(ATTR_NACH): vol.Any(None, "", cv.date)}
+CLEAR_DAY_SCHEMA = vol.Schema({vol.Required(ATTR_DATE): cv.date})
+# Ohne „new_date“ kommt das Gericht zu den geplanten Gerichten ohne Tag.
+MOVE_DISH_SCHEMA = vol.Schema(
+    {vol.Required(ATTR_DATE): cv.date, vol.Optional(ATTR_NEW_DATE): vol.Any(None, "", cv.date)}
 )
 
-WUENSCHEN_SCHEMA = vol.Schema(
+WISH_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_PERSON): cv.entity_domain("person"),
-        vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): BEILAGEN,
-        vol.Optional(ATTR_ERSETZT): vol.Any(None, cv.string),
-        vol.Optional(ATTR_WUNSCHTAG): vol.Any(None, "", cv.date),
+        vol.Required(ATTR_RECIPE): cv.string,
+        vol.Optional(ATTR_SIDES): SIDES,
+        vol.Optional(ATTR_REPLACES): vol.Any(None, cv.string),
+        vol.Optional(ATTR_WISH_DAY): vol.Any(None, "", cv.date),
     }
 )
 
@@ -112,8 +112,8 @@ def build_catalog_response(
                 else None,
                 "kategorien": list(dish.categories),
                 "beilagen": list(dish.side_ids),
-                "bild": image_path(dish.recipe_id, "klein", dish.image),
-                "bild_gross": image_path(dish.recipe_id, "gross", dish.image),
+                "bild": image_path(dish.recipe_id, "small", dish.image),
+                "bild_gross": image_path(dish.recipe_id, "large", dish.image),
                 "zuletzt_gekocht": _iso(last),
                 "gesperrt_bis": _iso(blocked_until),
                 "geplant_am": _iso(planned.get(dish.recipe_id)),
@@ -124,7 +124,7 @@ def build_catalog_response(
         {
             "id": side.recipe_id,
             "name": side.name,
-            "bild": image_path(side.recipe_id, "klein", side.image),
+            "bild": image_path(side.recipe_id, "small", side.image),
         }
         for side in sorted(catalog.sides.values(), key=lambda item: item.name.casefold())
     ]
@@ -143,7 +143,7 @@ def build_catalog_response(
 def async_setup_services(hass: HomeAssistant) -> None:
     """Aktionen einmalig anmelden (unabhängig vom Laden des Eintrags)."""
 
-    async def katalog_abrufen(call: ServiceCall) -> ServiceResponse:
+    async def get_catalog(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
         page_base = await async_recipe_page_base(call.hass, entry)
         response = build_catalog_response(entry, dt_util.now().date(), page_base)
@@ -151,7 +151,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         response.update(build_situation(call.hass, entry, rule_context(entry), actor))
         return response
 
-    async def wuenschen(call: ServiceCall) -> ServiceResponse:
+    async def wish(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
         person: str = call.data[ATTR_PERSON]
         try:
@@ -166,10 +166,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     draft,
                     ctx,
                     person=person,
-                    recipe_id=call.data[ATTR_REZEPT],
-                    side_ids=side_list(call.data.get(ATTR_BEILAGE)),
-                    replaces=call.data.get(ATTR_ERSETZT) or None,
-                    day=as_date(call.data.get(ATTR_WUNSCHTAG)),
+                    recipe_id=call.data[ATTR_RECIPE],
+                    side_ids=side_list(call.data.get(ATTR_SIDES)),
+                    replaces=call.data.get(ATTR_REPLACES) or None,
+                    day=as_date(call.data.get(ATTR_WISH_DAY)),
                     uid=uuid.uuid4().hex,
                     now=dt_util.now(),
                 )
@@ -178,60 +178,58 @@ def async_setup_services(hass: HomeAssistant) -> None:
         except RuleError as err:
             raise as_service_error(err) from err
         await entry.runtime_data.manager.async_replan()
-        return {"wunsch": wish.uid}
+        return {"wish": wish.uid}
 
-    async def festlegen(call: ServiceCall) -> None:
+    async def plan_dish(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         await entry.runtime_data.manager.async_fix(
             resolve_actor(call.hass, entry, call.context),
-            call.data[ATTR_REZEPT],
-            side_list(call.data.get(ATTR_BEILAGE)),
-            as_date(call.data.get(ATTR_DATUM)),
+            call.data[ATTR_RECIPE],
+            side_list(call.data.get(ATTR_SIDES)),
+            as_date(call.data.get(ATTR_DATE)),
         )
 
-    async def heute_kochen(call: ServiceCall) -> None:
+    async def cook_today(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         await entry.runtime_data.manager.async_cook_today(
             resolve_actor(call.hass, entry, call.context),
-            call.data[ATTR_REZEPT],
-            side_list(call.data.get(ATTR_BEILAGE)),
+            call.data[ATTR_RECIPE],
+            side_list(call.data.get(ATTR_SIDES)),
         )
 
-    async def streichen(call: ServiceCall) -> None:
+    async def clear_day(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
-        day = as_date(call.data[ATTR_DATUM])
+        day = as_date(call.data[ATTR_DATE])
         assert day is not None
         await entry.runtime_data.manager.async_strike(
             resolve_actor(call.hass, entry, call.context), day
         )
 
-    async def verschieben(call: ServiceCall) -> None:
+    async def move_dish(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
-        day = as_date(call.data[ATTR_DATUM])
+        day = as_date(call.data[ATTR_DATE])
         assert day is not None
         await entry.runtime_data.manager.async_move(
-            resolve_actor(call.hass, entry, call.context), day, as_date(call.data.get(ATTR_NACH))
+            resolve_actor(call.hass, entry, call.context),
+            day,
+            as_date(call.data.get(ATTR_NEW_DATE)),
         )
 
-    hass.services.async_register(DOMAIN, SERVICE_FESTLEGEN, festlegen, schema=FESTLEGEN_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_HEUTE_KOCHEN, heute_kochen, schema=HEUTE_KOCHEN_SCHEMA
-    )
-    hass.services.async_register(DOMAIN, SERVICE_STREICHEN, streichen, schema=STREICHEN_SCHEMA)
-    hass.services.async_register(
-        DOMAIN, SERVICE_VERSCHIEBEN, verschieben, schema=VERSCHIEBEN_SCHEMA
-    )
+    hass.services.async_register(DOMAIN, SERVICE_PLAN_DISH, plan_dish, schema=PLAN_DISH_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_COOK_TODAY, cook_today, schema=COOK_TODAY_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_CLEAR_DAY, clear_day, schema=CLEAR_DAY_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_MOVE_DISH, move_dish, schema=MOVE_DISH_SCHEMA)
 
     hass.services.async_register(
         DOMAIN,
-        SERVICE_WUENSCHEN,
-        wuenschen,
-        schema=WUENSCHEN_SCHEMA,
+        SERVICE_WISH,
+        wish,
+        schema=WISH_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,
-        SERVICE_KATALOG_ABRUFEN,
-        katalog_abrufen,
+        SERVICE_GET_CATALOG,
+        get_catalog,
         supports_response=SupportsResponse.ONLY,
     )

@@ -1,60 +1,60 @@
-wuenschen:
+wish:
   fields:
     person:
       required: true
       selector:
         entity:
           domain: person
-    rezept_id:
+    recipe_id:
       required: true
       selector:
         text:
-    beilage_id:
+    side_ids:
       selector:
         text:
           multiple: true
-    ersetzt:
+    replaces:
       selector:
         text:
-    wunschtag:
+    wish_day:
       selector:
         date:
-katalog_abrufen:
-festlegen:
+get_catalog:
+plan_dish:
   fields:
-    rezept_id:
+    recipe_id:
       required: true
       selector:
         text:
-    beilage_id:
+    side_ids:
       selector:
         text:
           multiple: true
-    datum:
+    date:
       selector:
         date:
-heute_kochen:
+cook_today:
   fields:
-    rezept_id:
+    recipe_id:
       required: true
       selector:
         text:
-    beilage_id:
+    side_ids:
       selector:
         text:
           multiple: true
-streichen:
+clear_day:
   fields:
-    datum:
+    date:
       required: true
       selector:
         date:
-verschieben:
+move_dish:
   fields:
-    datum:
+    date:
       required: true
       selector:
         date:
-    nach:
+    new_date:
       selector:
         date:

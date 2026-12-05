@@ -20,7 +20,7 @@ views:
         cards:
           - type: custom:mealwish-plan-card
           - type: custom:mealwish-card
-            modus: kinder
+            mode: kids
 
   - title: Planen
     path: plan
@@ -37,4 +37,4 @@ views:
         cards:
           - type: custom:mealwish-plan-card
           - type: custom:mealwish-card
-            modus: erwachsene
+            mode: adults

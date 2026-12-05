@@ -39,7 +39,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
     """Gericht mit Beilage für heute; unbekannt, solange nichts eingetragen ist."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "essen_heute"
+    _attr_translation_key = "meal_today"
     _attr_icon = "mdi:food-fork-drink"
     # Der Zugriffsschlüssel im Bild wechselt alle paar Minuten; das gehört nicht in die Historie.
     _unrecorded_attributes = frozenset({"entity_picture"})
@@ -48,7 +48,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         """Sensor für den Eintrag anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_essen_heute"
+        self._attr_unique_id = f"{entry.entry_id}_meal_today"
         self.entity_id = "sensor.mealwish_meal_today"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
@@ -93,7 +93,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         catalog = self.coordinator.data.catalog
         if not catalog.knows(meal.recipe_id):
             return None
-        path = image_path(meal.recipe_id, "gross", catalog.image_of(meal.recipe_id))
+        path = image_path(meal.recipe_id, "large", catalog.image_of(meal.recipe_id))
         separator = "&" if "?" in path else "?"
         return f"{path}{separator}token={self._entry.runtime_data.image_tokens.current}"
 
@@ -102,13 +102,13 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         """Einzelteile für Automationen und Karten."""
         meal = self._meal()
         if meal is None:
-            return {"geplant": False}
+            return {"planned": False}
         return {
-            "geplant": True,
-            "gericht": meal.title,
-            "rezept_id": meal.recipe_id,
-            "beilage": join_names(self.hass, meal.side_titles) or None,
-            "beilage_rezept_ids": list(meal.side_ids),
+            "planned": True,
+            "dish": meal.title,
+            "recipe_id": meal.recipe_id,
+            "sides": join_names(self.hass, meal.side_titles) or None,
+            "side_recipe_ids": list(meal.side_ids),
         }
 
 
@@ -116,7 +116,7 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
     """Wie viele Wünsche ein Kind noch frei hat, mit einfach/aufwendig als Attribute."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "wuensche_uebrig"
+    _attr_translation_key = "wishes_left"
     _attr_icon = "mdi:food-fork-drink"
 
     def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry, kid: str) -> None:
@@ -128,7 +128,7 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         state = hass.states.get(kid)
         name = state.attributes.get("friendly_name") if state else None
         self._attr_translation_placeholders = {"name": str(name or object_id)}
-        self._attr_unique_id = f"{entry.entry_id}_wuensche_uebrig_{kid}"
+        self._attr_unique_id = f"{entry.entry_id}_wishes_left_{kid}"
         self.entity_id = f"sensor.wishes_left_{object_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
@@ -164,8 +164,8 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
             return {}
         limits = rule_context(self._entry).limits
         return {
-            "einfach": budget.quick_free,
-            "aufwendig": budget.elaborate_free,
-            "offen": budget.open,
-            "maximal": limits.max_wishes,
+            "easy": budget.quick_free,
+            "elaborate": budget.elaborate_free,
+            "open": budget.open,
+            "maximum": limits.max_wishes,
         }

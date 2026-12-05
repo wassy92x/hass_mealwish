@@ -4,9 +4,9 @@ blueprint:
     Sagt zur gewählten Uhrzeit über einen Lautsprecher an, was es heute gibt.
     Bleibt still, wenn für heute nichts eingetragen ist.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/ansage.yaml
+  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/announcement.yaml
   input:
-    uhrzeit:
+    time:
       name: Uhrzeit
       default: "11:45:00"
       selector:
@@ -25,7 +25,7 @@ blueprint:
         entity:
           filter:
             domain: tts
-    lautsprecher:
+    speaker:
       name: Lautsprecher
       selector:
         entity:
@@ -39,7 +39,7 @@ variables:
 
 triggers:
   - trigger: time
-    at: !input uhrzeit
+    at: !input time
 
 conditions:
   - condition: template
@@ -50,5 +50,5 @@ actions:
     target:
       entity_id: !input tts
     data:
-      media_player_entity_id: !input lautsprecher
+      media_player_entity_id: !input speaker
       message: "Heute gibt es {{ states(sensor) }}."
