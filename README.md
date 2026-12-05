@@ -15,7 +15,8 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 - **Karten**, die die Integration selbst im Frontend anmeldet:
   - `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`
   - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
-    (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt
+    (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
+    `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
   - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
   Erinnerung, Ansage
@@ -64,6 +65,31 @@ die Blaupausen importieren:
 - [Push, wenn ein Gericht in den Speiseplan kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_im_speiseplan.yaml)
 - [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Ferinnerung.yaml)
 - [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fansage.yaml)
+
+## Interaktionen der Speiseplan-Karte
+
+Ohne eigene `tap_action` öffnet ein Tipp auf einen Tag das Rezept. Mit Aktionen lassen sich
+Datum und Gericht des Tages weitergeben: In allen Texten der Aktion werden
+`{{ datum }}` (z. B. 2026-12-06), `{{ rezept_id }}`, `{{ gericht }}`, `{{ beilage_id }}` und
+`{{ beilage }}` ersetzt. Steht ein Platzhalter allein in einem Wert und ist an dem Tag leer,
+fällt der Wert weg; so ist die Rezept-ID optional.
+
+```yaml
+type: custom:wunschteller-speiseplan-card
+tage: 7
+tap_action:
+  action: perform-action
+  perform_action: script.essen_tag
+  data:
+    datum: "{{ datum }}"
+    rezept_id: "{{ rezept_id }}"
+hold_action:
+  action: navigate
+  navigation_path: /essen/plan?tag={{ datum }}
+```
+
+Die Aktionen führt Home Assistant selbst aus, mit allem, was die Standard-Karten können
+(auch `confirmation`). Der Knopf „Streichen“ löst keine Aktion aus.
 
 ## Entwicklung
 
