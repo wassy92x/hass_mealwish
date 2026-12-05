@@ -88,8 +88,6 @@ CARD_DAYS_MAX: Final = 14
 
 # Liste der geplanten Gerichte.
 WINDOW_ENTITY_ID: Final = "todo.planned_dishes"
-# Vergangene Tage, die die Speiseplan-Karte links zeigt.
-CARD_PAST_DAYS: Final = 7
 PLAN_UPDATE_INTERVAL: Final = timedelta(minutes=15)
 CATALOG_HOUR: Final = 3
 CATALOG_MINUTE: Final = 0

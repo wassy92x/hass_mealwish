@@ -116,6 +116,11 @@ async def test_situation_for_the_card(
     assert days[0]["name"] is None
     assert days[2]["gericht"] == SUPPE
     assert days[2]["name"] == "Gemüsesuppe"
+    # „Früher“ zeigt ebenso viele Tage bis gestern.
+    past = response["vergangen"]
+    assert len(past) == len(days)
+    assert past[0]["datum"] == (today - timedelta(days=14)).isoformat()
+    assert past[-1]["datum"] == (today - timedelta(days=1)).isoformat()
 
     assert response["fenster_liste"] == "todo.planned_dishes"
     # Der Sensor heißt im Test-HA englisch; die Karte nimmt die Adresse aus der Antwort.

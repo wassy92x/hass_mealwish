@@ -18,7 +18,6 @@ from .access import Actor
 from .catalog import lunch_on
 from .const import (
     CARD_DAYS_MAX,
-    CARD_PAST_DAYS,
     CONF_KIDS,
     CONF_WINDOW_DAYS,
     DEFAULT_WINDOW_DAYS,
@@ -140,8 +139,8 @@ def build_situation(
 
     # Mehr Tage als der Speiseplan lang ist, damit die Speiseplan-Karte weiter vorausschauen kann.
     days = [plan_day(today + timedelta(days=i)) for i in range(max(window_days, CARD_DAYS_MAX))]
-    # Die letzten Tage für den Blick zurück in der Speiseplan-Karte.
-    past = [plan_day(today - timedelta(days=i)) for i in range(CARD_PAST_DAYS, 0, -1)]
+    # Ebenso viele vergangene Tage für den Blick zurück in der Speiseplan-Karte.
+    past = [plan_day(today - timedelta(days=i)) for i in range(len(days), 0, -1)]
 
     return {
         "ich": {"rolle": actor.role.value, "person": actor.person},

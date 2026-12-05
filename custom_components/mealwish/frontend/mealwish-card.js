@@ -8,7 +8,8 @@
  * mealwish-plan-card:
  *   view: edit (Standard) oder read_only; bei read_only gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
- *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
+ *   Speiseplan als Tagesleiste ab heute; „Früher“ wechselt zu ebenso vielen vergangenen
+ *   Tagen (nach rechts bis gestern gescrollt), „Ab heute“ rechts davon wieder zurück
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
  *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
@@ -747,7 +748,15 @@ class MealWishCard extends HTMLElement {
 
   _placeStrip() {
     const strip = this._main.querySelector(".days");
-    if (strip && this._stripScroll !== undefined) strip.scrollLeft = this._stripScroll;
+    if (!strip) return;
+    // Nach dem Wechsel Früher/Ab heute an den passenden Rand, sonst den alten Stand halten.
+    if (this._stripJump) {
+      strip.scrollLeft = this._stripJump === "end" ? strip.scrollWidth : 0;
+      this._stripJump = undefined;
+      this._stripScroll = strip.scrollLeft;
+    } else if (this._stripScroll !== undefined) {
+      strip.scrollLeft = this._stripScroll;
+    }
   }
 
   _renderPart(id, html) {
@@ -762,7 +771,11 @@ class MealWishCard extends HTMLElement {
     // Ändern nur für Erwachsene und nur, wenn die Karte nicht auf „read_only“ steht.
     const adult = !this._isKidsMode && this._data.ich.rolle === "adult" && this._config.view !== "read_only";
     const pastDays = this._data.vergangen ?? [];
-    const days = [...(this._showPast ? pastDays : []), ...this._shownDays]
+    // „Früher“ ersetzt die Ansicht: ebenso viele Tage bis gestern wie sonst ab heute.
+    const shown = this._shownDays;
+    const pastShown = pastDays.slice(-shown.length);
+    const showPast = this._showPast && pastShown.length > 0;
+    const days = (showPast ? pastShown : shown)
       .map((day) => {
         const past = day.datum < this._data.heute;
         const dish = day.gericht ? this._dish(day.gericht) : null;
@@ -823,12 +836,15 @@ class MealWishCard extends HTMLElement {
           ["remove-entry", "mdi:delete-outline", t("remove")],
         ],
       );
-    // Vergangene Tage nur auf Wunsch: ein schmaler Knopf am linken Rand der Leiste.
-    const toggle = !pastDays.length
-      ? ""
-      : this._showPast
-        ? `<button class="pasttoggle" data-action="past" title="${t("hidePast")}" aria-label="${t("hidePast")}"><ha-icon icon="mdi:chevron-double-right"></ha-icon><span>${t("fromToday")}</span></button>`
-        : `<button class="pasttoggle" data-action="past" title="${t("showPast", { n: pastDays.length })}" aria-label="${t("showPast", { n: pastDays.length })}"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${t("earlier")}</span></button>`;
+    // Vergangene Tage nur auf Wunsch: ein schmaler Knopf links („Früher“) bzw. in der
+    // Vergangenheit rechts nach den Tagen („Ab heute“).
+    if (showPast) {
+      const back = `<button class="pasttoggle" data-action="past" title="${t("hidePast")}" aria-label="${t("hidePast")}"><ha-icon icon="mdi:chevron-double-right"></ha-icon><span>${t("fromToday")}</span></button>`;
+      return `<div class="days pastview" style="grid-template-columns: repeat(${pastShown.length}, minmax(120px, 1fr)) 44px">${days}${back}</div>${plannedRow}`;
+    }
+    const toggle = pastShown.length
+      ? `<button class="pasttoggle" data-action="past" title="${t("showPast", { n: pastShown.length })}" aria-label="${t("showPast", { n: pastShown.length })}"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${t("earlier")}</span></button>`
+      : "";
     return `<div class="days${toggle ? " withpast" : ""}">${toggle}${days}</div>${plannedRow}`;
   }
 
@@ -1242,8 +1258,8 @@ class MealWishCard extends HTMLElement {
       }
       case "past":
         this._showPast = !this._showPast;
-        // Eingeblendet: ganz nach links zu den vergangenen Tagen; ausgeblendet: wieder ab heute.
-        this._stripScroll = 0;
+        // Vergangenheit: ganz nach rechts bis gestern; zurück: wieder ab heute.
+        this._stripJump = this._showPast ? "end" : "start";
         this._render();
         break;
       case "strike":
@@ -1696,7 +1712,7 @@ const STYLE = `
   .days.withpast { grid-template-columns: 44px; }
   .pasttoggle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; border: 1px dashed var(--divider-color, #ccc); border-radius: 12px; background: none; color: var(--secondary-text-color); font: inherit; font-size: 0.7em; cursor: pointer; }
   .pasttoggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
-  .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .day { border-radius: 12px; background: var(--secondary-background-color, #f3f3f3); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
   .day.today { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .daylabel { font-size: 0.85em; font-weight: 600; }
