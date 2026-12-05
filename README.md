@@ -1,19 +1,19 @@
 # Wunschteller – Essensplanung für Home Assistant
 
 Kinder wünschen sich Gerichte aus Mealie, Erwachsene legen fest und kochen. Fair über
-Wartezeiten, mit einem rollierenden Fenster über die nächsten Tage und Bildern aus Mealie.
+Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bildern aus Mealie.
 
 ## Was dabei ist
 
 - **Integration** `custom_components/wunschteller`
-  - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und das Fenster (`todo.essen_fenster`)
+  - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und der Speiseplan (`todo.speiseplan`)
   - `sensor.wunschteller_essen_heute` mit Bild
   - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `katalog_abrufen`
-  - Geräte-Auslöser „Gericht rückt ins Fenster“, „Wunsch erfüllt“, „Heute gekocht“
+  - Geräte-Auslöser „Gericht kommt in den Speiseplan“, „Wunsch erfüllt“, „Heute gekocht“
   - Bild-Durchleitung von Mealie über Home Assistant
 - **Karte** `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`; die Integration
   meldet sie selbst im Frontend an
-- **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Fenster,
+- **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
   Erinnerung, Ansage
 - **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,
   Anleitung in [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md)
@@ -49,7 +49,7 @@ Unter „Konfigurieren“ lassen sich Personen, Abwesenheits-Helfer, Tags und Gr
 Danach das Dashboard nach [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) anlegen und
 die Blaupausen importieren:
 
-- [Push, wenn ein Gericht ins Fenster rückt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_im_fenster.yaml)
+- [Push, wenn ein Gericht in den Speiseplan kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_im_speiseplan.yaml)
 - [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Ferinnerung.yaml)
 - [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fansage.yaml)
 

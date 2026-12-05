@@ -52,7 +52,7 @@
           "max_wishes": "Open wishes per kid",
           "max_elaborate": "Of which elaborate dishes",
           "block_days": "Block after cooking (days)",
-          "window_days": "Window length (days)",
+          "window_days": "Menu length (days)",
           "history_days": "Learning period for “Popular” (days)"
         },
         "data_description": {
@@ -60,7 +60,7 @@
           "mealie_url": "Optional. Images are fetched by Home Assistant and passed on to browsers and the app. Leave empty to use the address of the Mealie integration; only needed if Home Assistant reaches Mealie under a different address, e.g. http://mealie:9000.",
           "absence_from": "Optional: existing date helper. Days within the absence do not count as meal slots.",
           "absence_to": "Only together with “Away from”.",
-          "tag_quick": "Dishes with this tag count as quick and may enter the window on weekdays.",
+          "tag_quick": "Dishes with this tag count as quick and may enter the menu on weekdays.",
           "tag_side": "Recipes with this tag are side dishes.",
           "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”."
         }
@@ -105,7 +105,7 @@
         "name": "Wishes {name}"
       },
       "fenster": {
-        "name": "Meal window"
+        "name": "Menu"
       }
     }
   },
@@ -176,7 +176,7 @@
       "message": "Fulfilled wishes are kept for “Popular” and disappear by themselves after the learning period."
     },
     "wish_locked": {
-      "message": "This wish is already in the window and cannot be withdrawn."
+      "message": "This wish is already on the menu and cannot be withdrawn."
     },
     "adults_only": {
       "message": "Only adults can do this."
@@ -194,10 +194,10 @@
       "message": "Nothing is planned for {day}."
     },
     "entry_not_found": {
-      "message": "This entry is not (or no longer) in the window."
+      "message": "This entry is not (or no longer) on the menu."
     },
     "window_readonly": {
-      "message": "Dish and origin in the window come from the rules and cannot be renamed."
+      "message": "Dish and origin on the menu come from the rules and cannot be renamed."
     },
     "mealie_failed": {
       "message": "Mealie did not accept the change ({error}). Nothing was changed in Home Assistant."
@@ -242,7 +242,7 @@
     },
     "festlegen": {
       "name": "Fix a dish",
-      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date as “fixed without day” in the window. Matching wishes count as fulfilled. Adults only.",
+      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date as “fixed without day” on the menu. Matching wishes count as fulfilled. Adults only.",
       "fields": {
         "rezept_id": {
           "name": "Recipe ID",
@@ -260,7 +260,7 @@
     },
     "heute_kochen": {
       "name": "Cook today",
-      "description": "Adds a dish for today to Mealie, also outside the window. Adults only.",
+      "description": "Adds a dish for today to Mealie, also outside the menu. Adults only.",
       "fields": {
         "rezept_id": {
           "name": "Recipe ID",
@@ -285,7 +285,7 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Dish enters the window",
+      "ins_fenster": "Dish is added to the menu",
       "wunsch_erfuellt": "Wish fulfilled",
       "heute_gekocht": "Cooked today"
     }

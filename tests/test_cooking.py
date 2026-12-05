@@ -31,7 +31,7 @@ from custom_components.wunschteller.models import Origin, WishStatus
 
 from .conftest import ADULT_1, KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
 
-WINDOW = "todo.essen_fenster"
+WINDOW = "todo.speiseplan"
 BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "wunschteller"
 
 
@@ -326,7 +326,7 @@ async def test_device_trigger(hass: HomeAssistant, loaded_entry: MockConfigEntry
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("name", ["gericht_im_fenster", "erinnerung", "ansage"])
+@pytest.mark.parametrize("name", ["gericht_im_speiseplan", "erinnerung", "ansage"])
 def test_blueprints_are_valid(name: str) -> None:
     """Die mitgelieferten Blaupausen lassen sich laden."""
     blueprint = Blueprint(

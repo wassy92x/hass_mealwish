@@ -52,7 +52,7 @@
           "max_wishes": "Offene Wünsche je Kind",
           "max_elaborate": "Davon aufwendige Gerichte",
           "block_days": "Sperre nach dem Kochen (Tage)",
-          "window_days": "Länge des Fensters (Tage)",
+          "window_days": "Länge des Speiseplans (Tage)",
           "history_days": "Lernzeitraum für „Beliebt“ (Tage)"
         },
         "data_description": {
@@ -60,7 +60,7 @@
           "mealie_url": "Optional. Home Assistant holt die Bilder selbst und gibt sie an Browser und App weiter. Leer lassen, dann gilt die Adresse der Mealie-Integration; nur nötig, wenn Home Assistant Mealie unter einer anderen Adresse erreicht, z. B. http://mealie:9000.",
           "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zählen nicht als Essens-Plätze.",
           "absence_to": "Nur zusammen mit „Abwesend von“.",
-          "tag_quick": "Gerichte mit diesem Tag gelten als schnell und dürfen unter der Woche ins Fenster.",
+          "tag_quick": "Gerichte mit diesem Tag gelten als schnell und dürfen unter der Woche in den Speiseplan.",
           "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
           "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“."
         }
@@ -105,7 +105,7 @@
         "name": "Wünsche {name}"
       },
       "fenster": {
-        "name": "Essen-Fenster"
+        "name": "Speiseplan"
       }
     }
   },
@@ -176,7 +176,7 @@
       "message": "Erfüllte Wünsche bleiben für „Beliebt“ erhalten und verschwinden nach dem Lernzeitraum von selbst."
     },
     "wish_locked": {
-      "message": "Dieser Wunsch steht schon im Fenster und kann nicht zurückgenommen werden."
+      "message": "Dieser Wunsch steht schon im Speiseplan und kann nicht zurückgenommen werden."
     },
     "adults_only": {
       "message": "Das dürfen nur Erwachsene."
@@ -194,10 +194,10 @@
       "message": "Für den {day} ist nichts eingetragen."
     },
     "entry_not_found": {
-      "message": "Diesen Eintrag gibt es im Fenster nicht (mehr)."
+      "message": "Diesen Eintrag gibt es im Speiseplan nicht (mehr)."
     },
     "window_readonly": {
-      "message": "Gericht und Herkunft im Fenster kommen aus den Regeln und lassen sich nicht umbenennen."
+      "message": "Gericht und Herkunft im Speiseplan kommen aus den Regeln und lassen sich nicht umbenennen."
     },
     "mealie_failed": {
       "message": "Mealie hat die Änderung nicht übernommen ({error}). In Home Assistant bleibt alles, wie es war."
@@ -242,7 +242,7 @@
     },
     "festlegen": {
       "name": "Festlegen",
-      "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum als „Fest ohne Tag“ im Fenster. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
+      "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum als „Fest ohne Tag“ im Speiseplan. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
       "fields": {
         "rezept_id": {
           "name": "Rezept-ID",
@@ -260,7 +260,7 @@
     },
     "heute_kochen": {
       "name": "Heute kochen",
-      "description": "Trägt ein Gericht für heute in Mealie ein, auch außerhalb des Fensters. Nur für Erwachsene.",
+      "description": "Trägt ein Gericht für heute in Mealie ein, auch außerhalb des Speiseplans. Nur für Erwachsene.",
       "fields": {
         "rezept_id": {
           "name": "Rezept-ID",
@@ -285,7 +285,7 @@
   },
   "device_automation": {
     "trigger_type": {
-      "ins_fenster": "Gericht rückt ins Fenster",
+      "ins_fenster": "Gericht kommt in den Speiseplan",
       "wunsch_erfuellt": "Wunsch erfüllt",
       "heute_gekocht": "Heute gekocht"
     }

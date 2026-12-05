@@ -4,7 +4,7 @@
  * Modi:
  *   kinder      Übersicht, Personenwahl, Vorschläge, Bildraster, Beilagen, Wünschen
  *   erwachsene  Übersicht, Status, Bildauswahl, Fest hinzufügen, Heute kochen,
- *               Fenster und offene Wünsche
+ *               Speiseplan und offene Wünsche
  *
  * Alle Daten kommen aus einer Antwort von wunschteller.katalog_abrufen. Änderungen
  * laufen über die Aktionen der Integration und die To-do-Aktionen; die Regeln prüft
@@ -420,7 +420,7 @@ class WunschtellerCard extends HTMLElement {
               `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.gericht, w.beilage)}</button>`,
           )
           .join("")}</div>
-        ${open.length ? "" : `<div class="muted">Alle deine Wünsche stehen schon im Fenster.</div>`}
+        ${open.length ? "" : `<div class="muted">Alle deine Wünsche stehen schon im Speiseplan.</div>`}
         <button class="secondary" data-action="cancel">Abbrechen</button></div>`;
     }
     const preselect = pending.side;
@@ -492,7 +492,7 @@ class WunschtellerCard extends HTMLElement {
     if (status.own) classes.push("own");
     if (selected) classes.push("selected");
     const badges = status.wishedBy.map(({ kid: k }) => this._avatar(k, "badge")).join("");
-    const lock = status.locked ? `<span class="lock" title="Steht im Fenster">🔒</span>` : "";
+    const lock = status.locked ? `<span class="lock" title="Steht im Speiseplan">🔒</span>` : "";
     const elaborate = dish.schnell ? "" : `<span class="flag" title="Aufwendig">Sa/So</span>`;
     const reason = status.reason
       ? `<div class="reason">${esc(status.reason)}</div>`
@@ -529,7 +529,7 @@ class WunschtellerCard extends HTMLElement {
         return `<div class="kidstat">${this._avatar(k, "avatar")}<div><b>${esc(k.name)}</b><div class="muted">${wait} · ${k.frei} frei</div></div></div>`;
       })
       .join("");
-    return `<div class="sub">Status</div><div class="statline">Fenster: ${used} von ${slots} freien Tagen belegt</div><div class="kidstats">${kids}</div>`;
+    return `<div class="sub">Status</div><div class="statline">Speiseplan: ${used} von ${slots} freien Tagen belegt</div><div class="kidstats">${kids}</div>`;
   }
 
   _selectionHtml() {
@@ -564,7 +564,7 @@ class WunschtellerCard extends HTMLElement {
 
   _windowHtml(adult) {
     const entries = this._data.fenster;
-    if (!entries.length) return `<div class="sub">Fenster</div><div class="muted">Das Fenster ist leer.</div>`;
+    if (!entries.length) return `<div class="sub">Speiseplan</div><div class="muted">Der Speiseplan ist leer.</div>`;
     const rows = entries
       .map((entry) => {
         const dish = this._dish(entry.gericht);
@@ -575,7 +575,7 @@ class WunschtellerCard extends HTMLElement {
         return `<div class="winrow">${this._img(dish?.bild, dish?.name ?? "?", "winimg")}<div class="wintext"><b>${esc(dish?.name ?? "Unbekanntes Gericht")}</b> ${weekend}<div class="muted">${esc(entry.beschreibung)}</div></div>${buttons}</div>`;
       })
       .join("");
-    return `<div class="sub">Fenster</div>${rows}`;
+    return `<div class="sub">Speiseplan</div>${rows}`;
   }
 
   _openWishesHtml(adult) {
@@ -720,7 +720,7 @@ class WunschtellerCard extends HTMLElement {
         );
         break;
       case "remove-entry":
-        this._run("Aus dem Fenster entfernt", () =>
+        this._run("Aus dem Speiseplan entfernt", () =>
           this._hass.callService("todo", "remove_item", { item: el.dataset.uid }, { entity_id: this._windowEntity() }),
         );
         break;
@@ -730,7 +730,7 @@ class WunschtellerCard extends HTMLElement {
   }
 
   _windowEntity() {
-    return this._data.fenster_liste ?? "todo.essen_fenster";
+    return this._data.fenster_liste ?? "todo.speiseplan";
   }
 
   _serviceData(day) {
@@ -755,7 +755,7 @@ class WunschtellerCard extends HTMLElement {
     const status = this._dishStatus(dish, kid);
     if (status.own) {
       if (status.own.gesperrt) {
-        this._toast(`${dish.name} steht schon im Fenster und lässt sich nicht mehr zurücknehmen.`);
+        this._toast(`${dish.name} steht schon im Speiseplan und lässt sich nicht mehr zurücknehmen.`);
         return;
       }
       this._run(`Wunsch ${dish.name} zurückgenommen`, () =>

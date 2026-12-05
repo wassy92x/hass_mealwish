@@ -1,12 +1,12 @@
 blueprint:
-  name: Wunschteller – Gericht rückt ins Fenster
+  name: Wunschteller – Gericht kommt in den Speiseplan
   description: >
-    Benachrichtigt euch, sobald ein Gericht neu ins Fenster rückt.
+    Benachrichtigt euch, sobald ein Gericht neu in den Speiseplan kommt.
     Unter „Benachrichtigung“ z. B. „Benachrichtigung über die Companion-App senden“
     für jedes Handy hinzufügen. In Texten stehen {{ gericht }} und {{ beschreibung }} zur Verfügung,
-    z. B. „Neu im Fenster: {{ gericht }} – {{ beschreibung }}“.
+    z. B. „Neu im Speiseplan: {{ gericht }} – {{ beschreibung }}“.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/gericht_im_fenster.yaml
+  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/gericht_im_speiseplan.yaml
   input:
     benachrichtigung:
       name: Benachrichtigung

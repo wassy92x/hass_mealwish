@@ -98,12 +98,12 @@ async def test_situation_for_the_card(
     assert days[2]["gericht"] == SUPPE
     assert days[2]["name"] == "Gemüsesuppe"
 
-    assert response["fenster_liste"] == "todo.essen_fenster"
+    assert response["fenster_liste"] == "todo.speiseplan"
     # Der Sensor heißt im Test-HA englisch; die Karte nimmt die Adresse aus der Antwort.
     sensors = [e for e in response["entitaeten"] if e.startswith("sensor.wunschteller_")]
     assert len(sensors) == 1
     assert set(response["entitaeten"]) - set(sensors) == {
-        "todo.essen_fenster",
+        "todo.speiseplan",
         "todo.wuensche_kind_eins",
         "todo.wuensche_kind_zwei",
     }
