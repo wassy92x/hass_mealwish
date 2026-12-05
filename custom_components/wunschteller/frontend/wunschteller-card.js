@@ -525,8 +525,9 @@ class WunschtellerCard extends HTMLElement {
     const used = this._data.fenster.length;
     const kids = this._data.kinder
       .map((k) => {
-        const wait = k.wartet_tage === null ? "wartet noch nicht" : `wartet ${k.wartet_tage} ${k.wartet_tage === 1 ? "Tag" : "Tage"}`;
-        return `<div class="kidstat">${this._avatar(k, "avatar")}<div><b>${esc(k.name)}</b><div class="muted">${wait} · ${k.frei} frei</div></div></div>`;
+        const parts = [`${k.frei} frei`];
+        if (k.wartet_tage !== null) parts.unshift(`wartet ${k.wartet_tage} ${k.wartet_tage === 1 ? "Tag" : "Tage"}`);
+        return `<div class="kidstat">${this._avatar(k, "avatar")}<div><b>${esc(k.name)}</b><div class="muted">${parts.join(" · ")}</div></div></div>`;
       })
       .join("");
     return `<div class="sub">Status</div><div class="statline">Speiseplan: ${used} von ${slots} freien Tagen belegt</div><div class="kidstats">${kids}</div>`;
@@ -893,7 +894,7 @@ const STYLE = `
   .noimg { display: flex; align-items: center; justify-content: center; background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); font-weight: 600; }
   .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .day { border-radius: 12px; background: var(--secondary-background-color, #f3f3f3); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
-  .day.today { outline: 2px solid var(--primary-color); }
+  .day.today { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .daylabel { font-size: 0.85em; font-weight: 600; }
   .dayimg { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
   .dayname { font-size: 0.85em; line-height: 1.2; }
@@ -938,7 +939,7 @@ const STYLE = `
   .tile.own { border-color: var(--primary-color); }
   .tile.selected { border-color: var(--accent-color, var(--primary-color)); background: var(--secondary-background-color); }
   .tile.dim .tileimg, .tile.dim .tilename { opacity: 0.45; filter: grayscale(0.7); }
-  .tile.droptarget { outline: 3px dashed var(--primary-color); }
+  .tile.droptarget { outline: 3px dashed var(--primary-color); outline-offset: -3px; }
   .imgwrap { position: relative; }
   .tileimg { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
   .badges { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
