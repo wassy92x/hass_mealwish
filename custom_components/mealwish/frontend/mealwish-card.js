@@ -107,8 +107,7 @@ const TEXTS = {
     noMatch: "No dish matches the selection.",
     loadMore: "Loading more …",
     lockedTitle: "Is planned",
-    elaborateFlagTitle: "Elaborate – better on the weekend",
-    weekendFlag: "Sat/Sun",
+    easyFlagTitle: "Easy and quick",
     adultHint: "Tap a wish or a dish below to fix it or to cook it today.",
     adultsOnly: "Fixing and cooking is for adults only. Here you see the overview.",
     day: "Day",
@@ -241,8 +240,7 @@ const TEXTS = {
     noMatch: "Kein Gericht passt zur Auswahl.",
     loadMore: "Weitere laden …",
     lockedTitle: "Ist geplant",
-    elaborateFlagTitle: "Aufwendig – eher am Wochenende",
-    weekendFlag: "Sa/So",
+    easyFlagTitle: "Einfach und schnell",
     adultHint: "Tippe einen Wunsch oder unten ein Gericht an, um es festzulegen oder heute zu kochen.",
     adultsOnly: "Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.",
     day: "Tag",
@@ -1070,7 +1068,8 @@ class MealWishCard extends HTMLElement {
     if (selected) classes.push("selected");
     const badges = status.wishedBy.map(({ kid: k }) => this._avatar(k, "badge")).join("");
     const lock = status.locked ? `<span class="lock" title="${t("lockedTitle")}">🔒</span>` : "";
-    const elaborate = dish.schnell ? "" : `<span class="flag" title="${t("elaborateFlagTitle")}">${t("weekendFlag")}</span>`;
+    // Nur einfache, schnelle Gerichte bekommen ein Symbol: den Hasen.
+    const easy = dish.schnell ? `<span class="flag kind" title="${t("easyFlagTitle")}" aria-label="${t("easyFlagTitle")}"><ha-icon icon="mdi:rabbit"></ha-icon></span>` : "";
     const info = dish.rezept ? `<span class="info" data-action="recipe" data-dish="${esc(dish.id)}" role="button" title="${t("viewRecipe")}">i</span>` : "";
     const time = dish.dauer ? `<span class="time">${esc(minutesText(dish.dauer))}</span>` : "";
     const reason = status.reason
@@ -1080,7 +1079,7 @@ class MealWishCard extends HTMLElement {
         : "";
     const noteHtml = note ? `<div class="note">${esc(note)}</div>` : "";
     return `<button class="${classes.join(" ")}" data-action="dish" data-dish="${esc(dish.id)}">
-      <div class="imgwrap">${this._img(dish.bild, dish.name, "tileimg")}<div class="badges">${badges}</div>${lock}${elaborate}${info}${time}</div>
+      <div class="imgwrap">${this._img(dish.bild, dish.name, "tileimg")}<div class="badges">${badges}</div>${lock}${easy}${info}${time}</div>
       <div class="tilename">${esc(dish.name)}</div>${reason}${noteHtml}</button>`;
   }
 
@@ -1821,6 +1820,7 @@ const STYLE = `
   .lock { position: absolute; right: 6px; top: 4px; font-size: 1.1em; }
   .flag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.7em; padding: 2px 6px; border-radius: 8px; }
   .flag.inline { position: static; }
+  .flag.kind { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; --mdc-icon-size: 16px; }
   .tilename { font-size: 0.9em; line-height: 1.2; }
   .reason, .note { font-size: 0.78em; color: var(--secondary-text-color); }
   .sentinel { grid-column: 1 / -1; text-align: center; color: var(--secondary-text-color); padding: 12px; }
