@@ -82,10 +82,8 @@ async def test_situation_for_the_card(
     response = await _catalog(hass)
     assert response["me"] == {"role": "adult", "person": None}
     assert response["limits"] == {
-        "wishes": 7,
         "easy": 7,
         "elaborate": 2,
-        "block_days": 14,
         "days": 7,
     }
 
@@ -101,16 +99,21 @@ async def test_situation_for_the_card(
     assert one["elaborate_free"] == 1
     assert one["popular"] == {NUDELN: 1, SCHNITZEL: 1}
     assert one["preferred_sides"] == {SCHNITZEL: [POMMES]}
-    assert one["waiting_days"] == 0
     assert kids[KID_2]["wishes"] == []
-    assert kids[KID_2]["waiting_days"] is None
     assert response["family_popular"] == {NUDELN: 1, SCHNITZEL: 1}
 
-    window = {entry["meal"]: entry for entry in response["window"]}
-    assert set(window) >= {NUDELN, SCHNITZEL}
-    assert window[SCHNITZEL]["origin"] == "wish"
-    assert window[SCHNITZEL]["sides"] == [{"person": KID_1, "sides": [POMMES]}]
-    assert window[SCHNITZEL]["description"].startswith("Wunsch: Mia")
+    # Vorschläge der Planung (Wünsche, Ideen) bekommt die Karte nicht.
+    assert response["window"] == []
+
+    # Fest ohne Tag: nur Gericht und Beilagen.
+    await hass.services.async_call(
+        DOMAIN, "plan_meal", {"recipe_id": SCHNITZEL, "side_ids": POMMES}, blocking=True
+    )
+    await hass.async_block_till_done()
+    (planned,) = (await _catalog(hass))["window"]
+    assert set(planned) == {"uid", "meal", "sides"}
+    assert planned["meal"] == SCHNITZEL
+    assert planned["sides"] == [POMMES]
 
     days = response["days"]
     # Mehr Tage als der Speiseplan, damit die Speiseplan-Karte weiter vorausschauen kann.
@@ -182,8 +185,6 @@ async def test_wish_day_is_a_hint(
     ]
     # Mealie bekommt nichts: Der Tag ist nur ein Hinweis.
     assert hint_day["name"] is None
-    entry = next(e for e in response["window"] if e["meal"] == NUDELN)
-    assert "wünscht sich" in entry["description"]
 
 
 async def test_link_to_mealie(

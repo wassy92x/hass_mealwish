@@ -65,7 +65,6 @@ const TEXTS = {
     viewRecipe: "View recipe",
     assignDay: "Assign to a day",
     plannedMeals: "Planned meals",
-    fixedByAdults: "Fixed (adults)",
     cookedToday: "Cooked today",
     remove: "Remove",
     yes: "Yes",
@@ -109,7 +108,6 @@ const TEXTS = {
     hideUnavailable: "Hide unavailable",
     noMatch: "No meal matches the selection.",
     loadMore: "Loading more …",
-    lockedTitle: "Is planned",
     easyFlagTitle: "Easy and quick",
     adultHint: "Tap a wish or a meal below to fix it or to cook it today.",
     adultsOnly: "Fixing and cooking is for adults only. Here you see the overview.",
@@ -202,7 +200,6 @@ const TEXTS = {
     viewRecipe: "Rezept ansehen",
     assignDay: "Einem Tag zuordnen",
     plannedMeals: "Geplante Gerichte",
-    fixedByAdults: "Fest (Erwachsene)",
     cookedToday: "Heute gekocht",
     remove: "Entfernen",
     yes: "Ja",
@@ -246,7 +243,6 @@ const TEXTS = {
     hideUnavailable: "Nicht wählbare ausblenden",
     noMatch: "Kein Gericht passt zur Auswahl.",
     loadMore: "Weitere laden …",
-    lockedTitle: "Ist geplant",
     easyFlagTitle: "Einfach und schnell",
     adultHint: "Tippe einen Wunsch oder unten ein Gericht an, um es festzulegen oder heute zu kochen.",
     adultsOnly: "Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.",
@@ -685,7 +681,7 @@ class MealWishCard extends HTMLElement {
         this._wishedBy.set(wish.meal, list);
       }
     }
-    this._inWindow = new Map(this._data.window.map((e) => [e.meal, e]));
+    this._planned = new Set(this._data.window.map((e) => e.meal));
   }
 
   // --- Bilder --------------------------------------------------------------------
@@ -733,16 +729,15 @@ class MealWishCard extends HTMLElement {
 
   _mealStatus(meal, kid) {
     const today = this._data.today;
-    const window = this._inWindow.get(meal.id);
-    const status = { wishedBy: this._wishedBy.get(meal.id) ?? [], window, reason: null, own: null };
+    const planned = this._planned.has(meal.id);
+    const status = { wishedBy: this._wishedBy.get(meal.id) ?? [], reason: null, own: null };
     if (kid) status.own = kid.wishes.find((w) => w.meal === meal.id) ?? null;
-    if (window?.origin === "fixed") status.locked = true;
     if (meal.planned_on) {
       status.reason = t("comesOn", { day: shortDay(meal.planned_on) });
     } else if (meal.blocked_until && meal.last_cooked) {
       const ago = daysBetween(meal.last_cooked, today);
       status.reason = ago === 0 ? t("servedToday") : t("servedAgo", { n: ago });
-    } else if (window?.origin === "fixed") {
+    } else if (planned) {
       status.reason = t("isPlanned");
     } else if (kid && !status.own && !meal.quick && kid.elaborate_free === 0 && kid.free > 0) {
       const max = this._data.limits.elaborate;
@@ -947,7 +942,7 @@ class MealWishCard extends HTMLElement {
       entries.length
         ? `<div class="sub">${title}</div><div class="row">${entries
             .map((e) => {
-              const tile = this._miniTile(e.meal, this._entrySides(e), `<div class="muted small">${esc(t("fixedByAdults"))}</div>`);
+              const tile = this._miniTile(e.meal, this._entrySides(e));
               if (!adult) {
                 return this._meal(e.meal)?.recipe
                   ? `<button class="tilebtn" data-action="recipe" data-meal="${esc(e.meal)}" title="${t("viewRecipe")}">${tile}</button>`
@@ -963,7 +958,7 @@ class MealWishCard extends HTMLElement {
     const plannedRow =
       entryRow(
         t("plannedMeals"),
-        this._data.window.filter((e) => e.origin === "fixed"),
+        this._data.window,
         [
           ["cook-entry", "mdi:pot-steam-outline", t("cookedToday")],
           ["remove-entry", "mdi:delete-outline", t("remove")],
@@ -983,8 +978,7 @@ class MealWishCard extends HTMLElement {
 
   // Beilage eines Eintrags ohne Tag: die festgelegte, sonst die zuerst gewünschte.
   _entrySides(entry) {
-    if (entry.fixed_sides?.length) return [...entry.fixed_sides];
-    return [...new Set((entry.sides ?? []).flatMap((s) => s.sides ?? []))];
+    return [...(entry.sides ?? [])];
   }
 
   // „Pommes und Reis“; unbekannte Beilagen fallen weg.
@@ -1182,7 +1176,6 @@ class MealWishCard extends HTMLElement {
     if (status.own) classes.push("own");
     if (selected) classes.push("selected");
     const badges = status.wishedBy.map(({ kid: k }) => this._avatar(k, "badge")).join("");
-    const lock = status.locked ? `<span class="lock" title="${t("lockedTitle")}">🔒</span>` : "";
     // Nur einfache, schnelle Gerichte bekommen ein Symbol: den Hasen.
     const easy = meal.quick ? `<span class="flag kind" title="${t("easyFlagTitle")}" aria-label="${t("easyFlagTitle")}"><ha-icon icon="mdi:rabbit"></ha-icon></span>` : "";
     const info = meal.recipe ? `<span class="info" data-action="recipe" data-meal="${esc(meal.id)}" role="button" title="${t("viewRecipe")}">i</span>` : "";
@@ -1194,7 +1187,7 @@ class MealWishCard extends HTMLElement {
         : "";
     const noteHtml = note ? `<div class="note">${esc(note)}</div>` : "";
     return `<button class="${classes.join(" ")}" data-action="meal" data-meal="${esc(meal.id)}">
-      <div class="imgwrap">${this._img(meal.image, meal.name, "tileimg")}<div class="badges">${badges}</div>${lock}${easy}${info}${time}</div>
+      <div class="imgwrap">${this._img(meal.image, meal.name, "tileimg")}<div class="badges">${badges}</div>${easy}${info}${time}</div>
       <div class="tilename">${esc(meal.name)}</div>${reason}${noteHtml}</button>`;
   }
 
@@ -2026,7 +2019,6 @@ const STYLE = `
   .tileimg { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
   .badges { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
   .badge { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 2px solid var(--card-background-color, #fff); font-size: 0.6em; }
-  .lock { position: absolute; right: 6px; top: 4px; font-size: 1.1em; }
   .flag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.7em; padding: 2px 6px; border-radius: 8px; }
   .flag.inline { position: static; }
   .flag.kind { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; --mdc-icon-size: 16px; }
@@ -2041,7 +2033,7 @@ const STYLE = `
   .datefield { display: block; max-width: 280px; }
   .tilebtn { display: block; align-self: flex-start; }
   .planned { display: flex; flex-direction: column; gap: 2px; flex: none; }
-  .planned .dayactions { justify-content: center; }
+  .planned .dayactions { justify-content: flex-end; }
   .small { font-size: 0.8em; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   ha-label.chip { padding: 0; border: 1px solid var(--outline-color, var(--divider-color)); cursor: pointer; }
@@ -2066,7 +2058,6 @@ const STYLE = `
   .day.clickable:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .info { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; font: italic 600 15px/26px serif; text-align: center; }
   .time { position: absolute; right: 6px; top: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.7em; padding: 2px 6px; border-radius: 8px; }
-  .lock { top: 28px; }
   dialog.pick { border: none; border-radius: 16px; padding: 0; width: min(720px, 96vw); max-width: 96vw; max-height: 92vh; overflow: auto; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 8px 32px rgba(0,0,0,0.35); }
   dialog.pick::backdrop { background: rgba(0,0,0,0.5); }
   #pickbody { position: relative; padding: 16px; }

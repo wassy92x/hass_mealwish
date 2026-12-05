@@ -12,7 +12,6 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.util import dt as dt_util
 
 from .access import Actor
 from .catalog import lunch_on
@@ -24,7 +23,7 @@ from .const import (
     DOMAIN,
 )
 from .data import MealWishConfigEntry
-from .models import PlanningState, WishStatus
+from .models import Origin, PlanningState, WindowEntry, WishStatus
 from .rules import RuleContext, wish_budget
 from .texts import join_names
 
@@ -54,6 +53,13 @@ def popularity(
     return counts, favourite
 
 
+def _entry_sides(item: WindowEntry) -> list[str]:
+    """Feste Beilagen, sonst alle gewünschten Beilagen ohne Doppelte."""
+    if item.fixed_side_ids:
+        return list(item.fixed_side_ids)
+    return list(dict.fromkeys(side for wish in item.sides for side in wish.side_ids))
+
+
 def build_situation(
     hass: HomeAssistant,
     entry: MealWishConfigEntry,
@@ -74,14 +80,12 @@ def build_situation(
         own = [w for w in state.wishes if w.person == person and w.status is WishStatus.OPEN]
         own.sort(key=lambda wish: wish.created)
         budget = wish_budget(state, catalog, ctx.limits, person)
-        start = state.wait_start.get(person)
         kids.append(
             {
                 "person": person,
                 "name": manager.person_name(person),
                 "image": person_state.attributes.get("entity_picture") if person_state else None,
                 "list": _entity_id(hass, f"{entry.entry_id}_wishes_{person}", "todo"),
-                "waiting_days": (today - dt_util.as_local(start).date()).days if start else None,
                 "wishes": [
                     {
                         "uid": wish.uid,
@@ -103,17 +107,15 @@ def build_situation(
     for counter in counts.values():
         family.update(counter)
 
+    # Nur die von Erwachsenen festgelegten Gerichte; Vorschläge der Planung zeigt die Karte nicht.
     window = [
         {
             "uid": item.uid,
             "meal": item.recipe_id,
-            "origin": item.origin.value,
-            "slot_type": item.slot_type.value,
-            "fixed_sides": list(item.fixed_side_ids),
-            "sides": [{"person": s.person, "sides": list(s.side_ids)} for s in item.sides],
-            "description": manager.describe(item),
+            "sides": _entry_sides(item),
         }
-        for item in sorted(state.window, key=lambda e: (e.origin.value != "fixed", e.created))
+        for item in sorted(state.window, key=lambda e: e.created)
+        if item.origin is Origin.FIXED
     ]
 
     window_list = _entity_id(hass, f"{entry.entry_id}_planned_meals", "todo")
@@ -145,12 +147,10 @@ def build_situation(
     return {
         "me": {"role": actor.role.value, "person": actor.person},
         "limits": {
-            "wishes": ctx.limits.max_wishes,
             "easy": ctx.limits.max_quick
             if ctx.limits.max_quick is not None
             else ctx.limits.max_wishes,
             "elaborate": ctx.limits.max_elaborate,
-            "block_days": ctx.limits.block_days,
             "days": window_days,
         },
         "kids": kids,
