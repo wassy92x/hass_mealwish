@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from .catalog import ENTRY_LUNCH, PlanEntry, last_cooked, planned_after
+from .const import PLAN_DAYS_AHEAD
 from .models import (
     Origin,
     PlanLink,
@@ -266,13 +267,16 @@ def reconcile(state: PlanningState, ctx: RuleContext, now: datetime, history_day
 
     * Ein gemerkter Eintrag fehlt in Mealie: wie Streichen, die Wünsche kommen zurück.
       Liegt er außerhalb des abgerufenen Zeitraums, wird er nur vergessen.
-    * Ein Mittagessen ab heute ohne Vermerk wurde direkt in Mealie eingetragen:
-      zählt wie Festlegen mit Tag.
+    * Ein Mittagessen ohne Vermerk wurde direkt in Mealie eingetragen: zählt wie Festlegen
+      mit Tag. Das gilt ab heute und, falls Home Assistant eine Weile aus war, auch für die
+      Tage seit dem letzten Abgleich; so werden dort gekochte Wünsche noch erfüllt.
+    * Einträge hinter dem abgerufenen Zeitraum werden nicht angefasst.
     """
     known_ids = {entry.mealplan_id for entry in ctx.plan}
     oldest = ctx.today - timedelta(days=history_days)
+    newest = ctx.today + timedelta(days=PLAN_DAYS_AHEAD)
     for link in list(state.plan_links):
-        if link.mealplan_id in known_ids:
+        if link.mealplan_id in known_ids or link.day > newest:
             continue
         if link.day >= oldest:
             restore(state, link.wish_uids)
@@ -280,11 +284,12 @@ def reconcile(state: PlanningState, ctx: RuleContext, now: datetime, history_day
 
     outcome = Outcome()
     linked = {link.mealplan_id for link in state.plan_links}
-    for entry in ctx.plan:
+    since = ctx.today if state.last_synced is None else min(state.last_synced, ctx.today)
+    for entry in sorted(ctx.plan, key=lambda e: e.day):
         if (
             entry.entry_type != ENTRY_LUNCH
             or entry.recipe_id is None
-            or entry.day < ctx.today
+            or entry.day < since
             or entry.mealplan_id in linked
         ):
             continue
@@ -297,6 +302,7 @@ def reconcile(state: PlanningState, ctx: RuleContext, now: datetime, history_day
             cooked_today=False,
         )
         outcome.fulfilled += result.fulfilled
+    state.last_synced = ctx.today
     return outcome
 
 

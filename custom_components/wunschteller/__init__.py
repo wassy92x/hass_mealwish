@@ -117,6 +117,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # Nach einem Neustart sofort nachholen, was nachts versäumt wurde, und abgleichen.
+    await async_clean_up(entry)
     await manager.async_sync()
     return True
 

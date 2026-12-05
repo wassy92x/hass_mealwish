@@ -12,12 +12,24 @@ import pytest
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import Context, HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.wunschteller.const import DOMAIN
 from custom_components.wunschteller.frontend import CARD_URL
 
-from .conftest import KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
+from .conftest import (
+    KID_1,
+    KID_2,
+    MEALIE_HOST,
+    MEALIE_TOKEN,
+    NUDELN,
+    POMMES,
+    SCHNITZEL,
+    SUPPE,
+    FakeMealie,
+    plan_item,
+)
 
 
 @pytest.fixture
@@ -164,3 +176,28 @@ async def test_wish_day_is_a_hint(
     assert hint_day["name"] is None
     entry = next(e for e in response["fenster"] if e["gericht"] == NUDELN)
     assert "wünscht sich" in entry["beschreibung"]
+
+
+async def test_link_to_mealie(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Jedes Gericht hat einen Link auf seine Seite in Mealie; die Gruppe wird nur einmal geholt."""
+    aioclient_mock.get(f"{MEALIE_HOST}/api/groups/self", json={"slug": "familie"})
+    for _ in range(2):
+        response = await _catalog(hass)
+    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
+    assert dish["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
+    assert aioclient_mock.call_count == 1
+    assert aioclient_mock.mock_calls[0][3]["Authorization"] == f"Bearer {MEALIE_TOKEN}"
+
+
+async def test_link_without_group(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Antwortet Mealie nicht, gilt die Standardgruppe; beim nächsten Abruf wird neu gefragt."""
+    aioclient_mock.get(f"{MEALIE_HOST}/api/groups/self", status=500)
+    for _ in range(2):
+        response = await _catalog(hass)
+    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
+    assert dish["mealie"] == f"{MEALIE_HOST}/g/home/r/schnitzel"
+    assert aioclient_mock.call_count == 2

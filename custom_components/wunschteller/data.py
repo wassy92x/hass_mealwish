@@ -24,6 +24,8 @@ class WunschtellerData:
     coordinator: MealieCoordinator
     image_tokens: AccessTokens = field(default_factory=AccessTokens)
     image_cache: ImageCache = field(default_factory=ImageCache)
+    # Gruppe in Mealie für Links auf Rezeptseiten; wird beim ersten Abruf ermittelt.
+    mealie_group: str | None = None
     # Wird direkt nach dem Anlegen gesetzt (braucht den Eintrag selbst).
     manager: PlanningManager = field(init=False)
 

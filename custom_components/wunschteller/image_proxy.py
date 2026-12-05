@@ -5,7 +5,7 @@ Adresse: /api/wunschteller/bild/<Rezept-ID>/<klein|gross>?v=<Bildschlüssel>
 Ausgeliefert wird nur, wenn
 * die Anfrage angemeldet ist (Token oder eine mit auth/sign_path signierte Adresse), oder
 * ein gültiger Zugriffsschlüssel der Integration angehängt ist (?token=…, für das Bild
-  von sensor.essen_heute, so wie bei Kamera- und Bild-Entitäten),
+  von sensor.wunschteller_meal_today, so wie bei Kamera- und Bild-Entitäten),
 und die Rezept-ID im Katalog steht. Damit ist die Adresse kein offener Durchgang zu Mealie.
 """
 
@@ -17,6 +17,7 @@ import secrets
 from collections import OrderedDict, deque
 from http import HTTPStatus
 from typing import TYPE_CHECKING
+from urllib.parse import quote
 
 from aiohttp import ClientError, ClientTimeout, web
 from homeassistant.components.http import KEY_AUTHENTICATED, HomeAssistantView
@@ -34,6 +35,8 @@ _LOGGER = logging.getLogger(__name__)
 _RECIPE_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
 _VERSION = re.compile(r"^[A-Za-z0-9._-]{0,64}$")
 _TIMEOUT = ClientTimeout(total=15)
+_GROUP_TIMEOUT = ClientTimeout(total=5)
+DEFAULT_GROUP = "home"
 CACHE_HEADERS = {"Cache-Control": "private, max-age=31536000, immutable"}
 NO_CACHE_HEADERS = {"Cache-Control": "private, no-cache"}
 
@@ -112,6 +115,34 @@ def mealie_connection(
         mealie_data.get(CONF_API_TOKEN),
         bool(mealie_data.get(CONF_VERIFY_SSL, True)),
     )
+
+
+async def async_recipe_page_base(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> str | None:
+    """Anfang der Adresse einer Rezeptseite in Mealie, z. B. „https://mealie/g/home/r/“.
+
+    Mealie zeigt Rezepte unter /g/<Gruppe>/r/<Slug>. Die Gruppe kommt einmalig aus
+    /api/groups/self; klappt das nicht, gilt vorerst die Standardgruppe „home“.
+    """
+    connection = mealie_connection(hass, entry)
+    if connection is None:
+        return None
+    base, token, verify_ssl = connection
+    runtime = entry.runtime_data
+    group = runtime.mealie_group
+    if group is None:
+        session = async_get_clientsession(hass, verify_ssl=verify_ssl)
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        try:
+            async with session.get(
+                f"{base}/api/groups/self", headers=headers, timeout=_GROUP_TIMEOUT
+            ) as response:
+                if response.status == HTTPStatus.OK:
+                    slug = (await response.json()).get("slug")
+                    if slug:
+                        runtime.mealie_group = group = str(slug)
+        except Exception as err:  # noqa: BLE001 - ein fehlender Link ist kein Fehler
+            _LOGGER.debug("Gruppe in Mealie nicht abrufbar: %s", err)
+    return f"{base}/g/{quote(group or DEFAULT_GROUP, safe='')}/r/"
 
 
 class RecipeImageView(HomeAssistantView):

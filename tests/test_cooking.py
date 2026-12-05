@@ -117,9 +117,7 @@ async def test_cook_today(
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
     assert await _window(hass) == []
     assert {"heute_gekocht", "wunsch_erfuellt"} <= {e.data["typ"] for e in events}
-    sensor = next(
-        s for s in hass.states.async_all("sensor") if s.entity_id.startswith("sensor.wunschteller")
-    )
+    sensor = hass.states.get("sensor.wunschteller_meal_today")
     assert sensor.state == "Schnitzel mit Pommes"
 
 

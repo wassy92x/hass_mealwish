@@ -25,12 +25,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .access import as_service_error, resolve_actor
-from .catalog import join_names
 from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
 from .coordinator import MealieCoordinator
 from .data import WunschtellerConfigEntry
 from .models import Origin, PlanningState, WishStatus
 from .rules import RuleError, remove_wishes
+from .texts import join_names, text
 
 PARALLEL_UPDATES = 0
 _HAS_COMPLETED = "completed" in {f.name for f in dataclasses.fields(TodoItem)}
@@ -60,6 +60,7 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "wuensche"
+    _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = TodoListEntityFeature.DELETE_TODO_ITEM
 
     def __init__(self, hass: HomeAssistant, entry: WunschtellerConfigEntry, kid: str) -> None:
@@ -111,8 +112,8 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
             _item(
                 uid=wish.uid,
                 summary=name(wish.recipe_id),
-                description=f"mit {sides}"
-                if (sides := join_names(name(side_id) for side_id in wish.side_ids))
+                description=text(self.hass, "with", sides=sides)
+                if (sides := join_names(self.hass, (name(s) for s in wish.side_ids)))
                 else None,
                 status=TodoItemStatus.NEEDS_ACTION
                 if wish.status is WishStatus.OPEN
@@ -145,6 +146,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "fenster"
+    _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = (
         TodoListEntityFeature.DELETE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
     )

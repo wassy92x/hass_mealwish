@@ -244,6 +244,9 @@ class PlanningState:
     window: list[WindowEntry] = field(default_factory=list)
     suppressions: list[Suppression] = field(default_factory=list)
     plan_links: list[PlanLink] = field(default_factory=list)
+    # Tag des letzten Abgleichs mit Mealie. Was danach in Mealie eingetragen wurde, wird
+    # übernommen, auch wenn der Tag inzwischen vorbei ist (z. B. nach Tagen ohne Home Assistant).
+    last_synced: date | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Für den Speicher."""
@@ -253,6 +256,7 @@ class PlanningState:
             "window": [entry.to_dict() for entry in self.window],
             "suppressions": [item.to_dict() for item in self.suppressions],
             "plan_links": [link.to_dict() for link in self.plan_links],
+            "last_synced": _iso(self.last_synced),
         }
 
     @classmethod
@@ -270,6 +274,9 @@ class PlanningState:
             window=[WindowEntry.from_dict(item) for item in data.get("window", [])],
             suppressions=[Suppression.from_dict(item) for item in data.get("suppressions", [])],
             plan_links=[PlanLink.from_dict(item) for item in data.get("plan_links", [])],
+            last_synced=date.fromisoformat(data["last_synced"])
+            if data.get("last_synced")
+            else None,
         )
 
     def copy(self) -> PlanningState:

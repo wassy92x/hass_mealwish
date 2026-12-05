@@ -27,6 +27,7 @@ from .const import (
 from .data import WunschtellerConfigEntry
 from .models import PlanningState, WishStatus
 from .rules import RuleContext, wish_budget
+from .texts import join_names
 
 
 def _entity_id(hass: HomeAssistant, unique_id: str, domain: str) -> str | None:
@@ -127,7 +128,7 @@ def build_situation(
             "gericht": meal.recipe_id if meal else None,
             "name": meal.title if meal else None,
             "beilagen": list(meal.side_ids) if meal else [],
-            "beilage_name": meal.side_text if meal else None,
+            "beilage_name": (join_names(hass, meal.side_titles) or None) if meal else None,
             "abwesend": day in absent,
             # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
             "wunschtage": [

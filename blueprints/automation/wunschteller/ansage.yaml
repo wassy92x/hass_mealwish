@@ -13,7 +13,7 @@ blueprint:
         time: {}
     sensor:
       name: Sensor „Essen heute“
-      default: sensor.wunschteller_essen_heute
+      default: sensor.wunschteller_meal_today
       selector:
         entity:
           filter:

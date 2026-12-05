@@ -7,11 +7,15 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 
 - **Integration** `custom_components/wunschteller`
   - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und die geplanten Gerichte (`todo.geplante_gerichte`)
-  - `sensor.wunschteller_essen_heute` mit Bild
-  - `sensor.wuensche_uebrig_<vorname>` je Kind: freie Wünsche, davon einfach und aufwendig
+  - `sensor.wunschteller_meal_today` (Essen heute) mit Bild
+  - `sensor.wishes_left_<vorname>` (Wünsche übrig) je Kind: freie Wünsche, davon einfach und aufwendig
+  - Sensoren und To-do-Listen zeigen das Icon `mdi:food-fork-drink`
   - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `verschieben`, `katalog_abrufen`
   - Geräte-Auslöser „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“, „Heute gekocht“
   - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
+  - Nach einem Neustart, auch nach Tagen ohne Home Assistant, gleicht die Integration sofort mit
+    Mealie ab: Was in der Pause in Mealie eingetragen wurde, erfüllt passende Wünsche, und
+    vergangene Wunschtage werden geleert.
 - **Karten**, die die Integration selbst im Frontend anmeldet:
   - `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`
   - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
@@ -26,7 +30,11 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
     dahin kann ein Kind seinen Wunsch jederzeit zurücknehmen, indem es ihn in der
     Kinder-Karte noch einmal antippt. Mit `ansicht: ansehen` (in den Karteneinstellungen „Nur ansehen“) zeigt die
     Karte auch Erwachsenen keine Knöpfe zum Ändern; Standard ist `bearbeiten`.
-  - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
+  - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup, mit Link
+    auf die Rezeptseite in Mealie
+  - Sprache: Karten, Editor und selbst erzeugte Texte gibt es auf Deutsch und Englisch.
+    Die Karten folgen der Sprache des Benutzers, Beschreibungen in To-do-Listen und der
+    Sensorzustand der Systemsprache; fehlt eine Sprache, gilt Englisch.
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neu geplantem Gericht,
   Erinnerung, Ansage
 - **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,

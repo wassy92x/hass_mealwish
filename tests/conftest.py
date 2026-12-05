@@ -177,6 +177,12 @@ def mock_frontend(hass: HomeAssistant) -> None:
     mock_integration(hass, MockModule("frontend", async_setup=_setup))
 
 
+@pytest.fixture(autouse=True)
+def german(hass: HomeAssistant) -> None:
+    """Die Tests prüfen die deutschen Texte; Englisch prüft test_texts.py."""
+    hass.config.language = "de"
+
+
 @pytest.fixture
 def today(hass: HomeAssistant) -> date:
     """Heutiges Datum in der Zeitzone von Home Assistant."""

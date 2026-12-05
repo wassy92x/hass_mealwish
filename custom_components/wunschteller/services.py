@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, timedelta
 from typing import Any
+from urllib.parse import quote
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
@@ -17,7 +18,7 @@ from .card_data import build_situation
 from .catalog import last_cooked, planned_after
 from .const import CONF_BLOCK_DAYS, CONF_KIDS, DEFAULT_BLOCK_DAYS, DOMAIN
 from .data import WunschtellerConfigEntry
-from .image_proxy import image_path
+from .image_proxy import async_recipe_page_base, image_path
 from .manager import as_date
 from .models import PlanningState, Wish, side_list
 from .rules import RuleError, add_wish
@@ -80,8 +81,10 @@ def _iso(value: date | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def build_catalog_response(entry: WunschtellerConfigEntry, today: date) -> dict[str, Any]:
-    """Katalog für die Karte: Gerichte, Beilagen, Kategorien und Sperren."""
+def build_catalog_response(
+    entry: WunschtellerConfigEntry, today: date, page_base: str | None = None
+) -> dict[str, Any]:
+    """Katalog für die Karte: Gerichte, Beilagen, Kategorien, Sperren und Links nach Mealie."""
     data = entry.runtime_data.coordinator.data
     if data is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_data")
@@ -104,6 +107,9 @@ def build_catalog_response(entry: WunschtellerConfigEntry, today: date) -> dict[
                 "dauer": dish.minutes,
                 "beschreibung": dish.description,
                 "rezept": dish.slug is not None,
+                "mealie": f"{page_base}{quote(dish.slug, safe='')}"
+                if page_base and dish.slug
+                else None,
                 "kategorien": list(dish.categories),
                 "beilagen": list(dish.side_ids),
                 "bild": image_path(dish.recipe_id, "klein", dish.image),
@@ -139,7 +145,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def katalog_abrufen(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
-        response = build_catalog_response(entry, dt_util.now().date())
+        page_base = await async_recipe_page_base(call.hass, entry)
+        response = build_catalog_response(entry, dt_util.now().date(), page_base)
         actor = resolve_actor(call.hass, entry, call.context)
         response.update(build_situation(call.hass, entry, rule_context(entry), actor))
         return response

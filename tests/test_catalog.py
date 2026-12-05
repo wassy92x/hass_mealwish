@@ -199,7 +199,7 @@ def test_lunch_on() -> None:
         (POMMES,),
         ("Pommes",),
     )
-    assert meal.side_text == "Pommes"
+    assert meal.side_titles == ("Pommes",)
     assert lunch_on(_plan(), date(2026, 12, 2)) is None
 
 

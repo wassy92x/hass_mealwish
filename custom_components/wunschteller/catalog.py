@@ -299,11 +299,6 @@ class DayMeal:
     side_ids: tuple[str, ...] = ()
     side_titles: tuple[str, ...] = ()
 
-    @property
-    def side_text(self) -> str | None:
-        """Beilagen als Text, z. B. „Pommes und Salat“."""
-        return join_names(self.side_titles) or None
-
 
 def lunch_on(entries: Iterable[PlanEntry], day: date) -> DayMeal | None:
     """Mittagessen und Beilagen eines Tages; None, wenn nichts eingetragen ist."""
@@ -325,14 +320,6 @@ def lunch_on(entries: Iterable[PlanEntry], day: date) -> DayMeal | None:
         side_ids=tuple(s.recipe_id for s in sides if s.recipe_id),
         side_titles=tuple(s.title for s in sides if s.title),
     )
-
-
-def join_names(names: Iterable[str | None]) -> str:
-    """„A“, „A und B“, „A, B und C“."""
-    items = [name for name in names if name]
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " und " + items[-1]
 
 
 def last_cooked(entries: Iterable[PlanEntry], today: date) -> dict[str, date]:

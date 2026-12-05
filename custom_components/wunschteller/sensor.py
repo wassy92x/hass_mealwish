@@ -19,6 +19,7 @@ from .coordinator import MealieCoordinator
 from .data import WunschtellerConfigEntry
 from .image_proxy import image_path
 from .rules import wish_budget
+from .texts import join_names, text
 
 PARALLEL_UPDATES = 0
 
@@ -39,6 +40,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
 
     _attr_has_entity_name = True
     _attr_translation_key = "essen_heute"
+    _attr_icon = "mdi:food-fork-drink"
     # Der Zugriffsschlüssel im Bild wechselt alle paar Minuten; das gehört nicht in die Historie.
     _unrecorded_attributes = frozenset({"entity_picture"})
 
@@ -47,6 +49,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_essen_heute"
+        self.entity_id = "sensor.wunschteller_meal_today"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:
@@ -77,8 +80,8 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         """Name des Gerichts, mit Beilage, z. B. „Schnitzel mit Pommes“."""
         if (meal := self._meal()) is None:
             return None
-        if sides := meal.side_text:
-            return f"{meal.title} mit {sides}"
+        if sides := join_names(self.hass, meal.side_titles):
+            return text(self.hass, "dish_with", dish=meal.title, sides=sides)
         return meal.title
 
     @property
@@ -104,7 +107,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
             "geplant": True,
             "gericht": meal.title,
             "rezept_id": meal.recipe_id,
-            "beilage": meal.side_text,
+            "beilage": join_names(self.hass, meal.side_titles) or None,
             "beilage_rezept_ids": list(meal.side_ids),
         }
 
@@ -126,7 +129,7 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         name = state.attributes.get("friendly_name") if state else None
         self._attr_translation_placeholders = {"name": str(name or object_id)}
         self._attr_unique_id = f"{entry.entry_id}_wuensche_uebrig_{kid}"
-        self.entity_id = f"sensor.wuensche_uebrig_{object_id}"
+        self.entity_id = f"sensor.wishes_left_{object_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:

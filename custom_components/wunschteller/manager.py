@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .access import Actor, Role, as_service_error, rule_context
-from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry, join_names
+from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry
 from .const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
@@ -33,6 +33,7 @@ from .data import WunschtellerConfigEntry
 from .models import Origin, PlanningState, WindowEntry
 from .names import first_name
 from .rules import RuleContext, RuleError
+from .texts import join_names, short_day, text
 from .window import (
     Outcome,
     apply_planned,
@@ -104,16 +105,17 @@ class PlanningManager:
         catalog = self.entry.runtime_data.coordinator.data.catalog
         state = self.entry.runtime_data.store.state
 
+        hass = self.hass
+
         def side_names(side_ids: list[str]) -> str:
-            return join_names(catalog.name_of(side_id) for side_id in side_ids)
+            return join_names(hass, (catalog.name_of(side_id) for side_id in side_ids))
 
         if entry.origin is Origin.FIXED:
-            text = "Fest (Erwachsene)"
             if sides := side_names(entry.fixed_side_ids):
-                text += f", mit {sides}"
-            return text
+                return text(hass, "fixed_with", sides=sides)
+            return text(hass, "fixed")
         if entry.origin is Origin.IDEA:
-            return "Idee"
+            return text(hass, "idea")
         today = dt_util.now().date()
         people: list[str] = []
         for side in entry.sides:
@@ -129,19 +131,19 @@ class PlanningManager:
         for person in people:
             start = state.wait_start.get(person)
             days = (today - dt_util.as_local(start).date()).days if start else 0
-            text = f"wartete {days} Tage"
+            info = text(hass, "waited_one") if days == 1 else text(hass, "waited", days=days)
             if day := wish_days.get(person):
-                text += f", wünscht sich {short_day(day)}"
-            parts.append(f"{self.person_name(person)} ({text})")
-        text = "Wunsch: " + ", ".join(parts)
+                info += ", " + text(hass, "wishes_for", day=short_day(hass, day))
+            parts.append(f"{self.person_name(person)} ({info})")
+        result = text(hass, "wish", people=", ".join(parts))
         sides = [
             f"{names} ({self.person_name(side.person)})"
             for side in entry.sides
             if (names := side_names(side.side_ids))
         ]
         if sides:
-            text += "; Beilage: " + "; ".join(sides)
-        return text
+            result += "; " + text(hass, "sides", sides="; ".join(sides))
+        return result
 
     @staticmethod
     def require_adult(actor: Actor) -> None:
@@ -411,14 +413,6 @@ class PlanningManager:
         if self.entry.runtime_data.coordinator.data is None:
             return
         await self._run(lambda draft, ctx: Outcome())
-
-
-WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
-
-
-def short_day(day: date) -> str:
-    """Kurzes Datum wie in der Karte, z. B. „Mi 9.12.“."""
-    return f"{WEEKDAYS[day.weekday()]} {day.day}.{day.month}."
 
 
 def as_date(value: Any) -> date | None:
