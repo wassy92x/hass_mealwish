@@ -1,4 +1,4 @@
-"""Datenmodell des Wunschtellers.
+"""Datenmodell von MealWish.
 
 Der Speicher der Integration ist die einzige Quelle für Wünsche, Wartezeiten
 und das Fenster. To-do-Listen und Sensoren werden später daraus abgeleitet.

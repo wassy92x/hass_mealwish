@@ -1,10 +1,10 @@
 blueprint:
-  name: Wunschteller – Ansage „Heute gibt es …“
+  name: MealWish – Ansage „Heute gibt es …“
   description: >
     Sagt zur gewählten Uhrzeit über einen Lautsprecher an, was es heute gibt.
     Bleibt still, wenn für heute nichts eingetragen ist.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/ansage.yaml
+  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/ansage.yaml
   input:
     uhrzeit:
       name: Uhrzeit
@@ -13,11 +13,11 @@ blueprint:
         time: {}
     sensor:
       name: Sensor „Essen heute“
-      default: sensor.wunschteller_meal_today
+      default: sensor.mealwish_meal_today
       selector:
         entity:
           filter:
-            integration: wunschteller
+            integration: mealwish
             domain: sensor
     tts:
       name: Sprachausgabe

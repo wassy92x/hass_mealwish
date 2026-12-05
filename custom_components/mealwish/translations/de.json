@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Wunschteller einrichten",
+        "title": "MealWish einrichten",
         "description": "Kinder wünschen sich Gerichte aus Mealie, Erwachsene legen fest. Alles Weitere lässt sich später unter „Konfigurieren“ ändern.",
         "data": {
           "mealie_entry_id": "Mealie-Integration",
@@ -32,14 +32,14 @@
     },
     "abort": {
       "no_mealie": "Bitte zuerst die Mealie-Integration einrichten.",
-      "single_instance_allowed": "Der Wunschteller ist bereits eingerichtet.",
+      "single_instance_allowed": "MealWish ist bereits eingerichtet.",
       "reconfigure_successful": "Die Mealie-Integration wurde gewechselt."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Wunschteller konfigurieren",
+        "title": "MealWish konfigurieren",
         "data": {
           "kids": "Kinder",
           "adults": "Erwachsene",
@@ -139,7 +139,7 @@
   "issues": {
     "mealie_unavailable": {
       "title": "Mealie nicht erreichbar",
-      "description": "Der Wunschteller konnte über die Mealie-Integration keine Rezepte oder keinen Essensplan lesen ({error}). Bitte die Mealie-Integration unter Geräte & Dienste prüfen. Der Hinweis verschwindet von selbst, sobald Mealie wieder antwortet."
+      "description": "MealWish konnte über die Mealie-Integration keine Rezepte oder keinen Essensplan lesen ({error}). Bitte die Mealie-Integration unter Geräte & Dienste prüfen. Der Hinweis verschwindet von selbst, sobald Mealie wieder antwortet."
     },
     "unknown_side_tags": {
       "title": "Beilagen-Tags ohne Beilagen-Rezept",
@@ -147,7 +147,7 @@
     },
     "recipe_limit": {
       "title": "Mehr als {limit} Rezepte",
-      "description": "Mealie hat die Höchstzahl von {limit} Rezepten geliefert. Weitere Rezepte fehlen im Wunschteller."
+      "description": "Mealie hat die Höchstzahl von {limit} Rezepten geliefert. Weitere Rezepte fehlen in MealWish."
     }
   },
   "exceptions": {
@@ -158,7 +158,7 @@
       "message": "Mealie ist nicht erreichbar: {error}"
     },
     "not_loaded": {
-      "message": "Der Wunschteller ist nicht eingerichtet oder nicht geladen."
+      "message": "MealWish ist nicht eingerichtet oder nicht geladen."
     },
     "no_data": {
       "message": "Aus Mealie wurden noch keine Daten gelesen."

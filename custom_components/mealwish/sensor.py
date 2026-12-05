@@ -16,7 +16,7 @@ from .access import rule_context
 from .catalog import DayMeal, lunch_on
 from .const import CONF_KIDS, DOMAIN, IMAGE_TOKEN_INTERVAL
 from .coordinator import MealieCoordinator
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .image_proxy import image_path
 from .rules import wish_budget
 from .texts import join_names, text
@@ -26,7 +26,7 @@ PARALLEL_UPDATES = 0
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WunschtellerConfigEntry,
+    entry: MealWishConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Sensoren anlegen."""
@@ -44,12 +44,12 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
     # Der Zugriffsschlüssel im Bild wechselt alle paar Minuten; das gehört nicht in die Historie.
     _unrecorded_attributes = frozenset({"entity_picture"})
 
-    def __init__(self, entry: WunschtellerConfigEntry) -> None:
+    def __init__(self, entry: MealWishConfigEntry) -> None:
         """Sensor für den Eintrag anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_essen_heute"
-        self.entity_id = "sensor.wunschteller_meal_today"
+        self.entity_id = "sensor.mealwish_meal_today"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:
@@ -119,7 +119,7 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
     _attr_translation_key = "wuensche_uebrig"
     _attr_icon = "mdi:food-fork-drink"
 
-    def __init__(self, hass: HomeAssistant, entry: WunschtellerConfigEntry, kid: str) -> None:
+    def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry, kid: str) -> None:
         """Sensor für ein Kind anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry

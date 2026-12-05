@@ -15,8 +15,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.wunschteller.const import DOMAIN
-from custom_components.wunschteller.frontend import CARD_URL
+from custom_components.mealwish.const import DOMAIN
+from custom_components.mealwish.frontend import CARD_URL
 
 from .conftest import (
     KID_1,
@@ -61,8 +61,8 @@ async def test_card_is_registered(
     response = await client.get(urls[0])
     assert response.status == 200
     body = await response.text()
-    assert 'customElements.define("wunschteller-card"' in body
-    assert "wunschteller-card-editor" in body
+    assert 'customElements.define("mealwish-card"' in body
+    assert "mealwish-card-editor" in body
 
 
 async def test_situation_for_the_card(
@@ -90,7 +90,7 @@ async def test_situation_for_the_card(
     assert set(kids) == {KID_1, KID_2}
     one = kids[KID_1]
     assert one["name"] == "Mia"  # nur der Vorname
-    assert one["liste"] == "todo.wuensche_kind_eins"
+    assert one["liste"] == "todo.wishes_kind_eins"
     assert [w["gericht"] for w in one["wuensche"]] == [NUDELN, SCHNITZEL]
     # Wünsche im Fenster sind nur Vorschläge und bleiben zurücknehmbar.
     assert all("gesperrt" not in w for w in one["wuensche"])
@@ -117,14 +117,14 @@ async def test_situation_for_the_card(
     assert days[2]["gericht"] == SUPPE
     assert days[2]["name"] == "Gemüsesuppe"
 
-    assert response["fenster_liste"] == "todo.geplante_gerichte"
+    assert response["fenster_liste"] == "todo.planned_dishes"
     # Der Sensor heißt im Test-HA englisch; die Karte nimmt die Adresse aus der Antwort.
-    sensors = [e for e in response["entitaeten"] if e.startswith("sensor.wunschteller_")]
+    sensors = [e for e in response["entitaeten"] if e.startswith("sensor.mealwish_")]
     assert len(sensors) == 1
     assert set(response["entitaeten"]) - set(sensors) == {
-        "todo.geplante_gerichte",
-        "todo.wuensche_kind_eins",
-        "todo.wuensche_kind_zwei",
+        "todo.planned_dishes",
+        "todo.wishes_kind_eins",
+        "todo.wishes_kind_zwei",
     }
 
 
@@ -158,11 +158,11 @@ async def test_wish_day_is_a_hint(
     items = await hass.services.async_call(
         "todo",
         "get_items",
-        {"entity_id": "todo.wuensche_kind_eins"},
+        {"entity_id": "todo.wishes_kind_eins"},
         blocking=True,
         return_response=True,
     )
-    assert items["todo.wuensche_kind_eins"]["items"][0]["due"] == day.isoformat()
+    assert items["todo.wishes_kind_eins"]["items"][0]["due"] == day.isoformat()
 
     response = await _catalog(hass)
     one = next(k for k in response["kinder"] if k["person"] == KID_1)

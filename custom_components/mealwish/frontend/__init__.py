@@ -1,4 +1,4 @@
-"""Die Karte wunschteller-card im Frontend anmelden.
+"""Die Karte mealwish-card im Frontend anmelden.
 
 Die Integration liefert die Datei selbst aus und meldet sie als zusätzliches
 Modul an. Eine Dashboard-Ressource von Hand ist deshalb nicht nötig. Die Adresse
@@ -15,8 +15,8 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 
-CARD_FILE = Path(__file__).parent / "wunschteller-card.js"
-CARD_URL = "/wunschteller/wunschteller-card.js"
+CARD_FILE = Path(__file__).parent / "mealwish-card.js"
+CARD_URL = "/mealwish/mealwish-card.js"
 
 
 def _fingerprint() -> str:

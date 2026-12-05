@@ -29,7 +29,7 @@ from .const import (
     DOMAIN,
     MEALIE_DOMAIN,
 )
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .models import Origin, PlanningState, WindowEntry
 from .names import first_name
 from .rules import RuleContext, RuleError
@@ -53,7 +53,7 @@ from .window import (
 
 _LOGGER = logging.getLogger(__name__)
 
-EVENT_TYPE = f"{DOMAIN}_ereignis"
+EVENT_TYPE = f"{DOMAIN}_event"
 TYPE_IN_WINDOW = "ins_fenster"
 TYPE_FULFILLED = "wunsch_erfuellt"
 TYPE_COOKED = "heute_gekocht"
@@ -67,7 +67,7 @@ def _new_uid() -> str:
 class PlanningManager:
     """Führt Festlegen, Kochen, Streichen, Abgleich und Planung aus."""
 
-    def __init__(self, hass: HomeAssistant, entry: WunschtellerConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry) -> None:
         """Für einen geladenen Eintrag."""
         self.hass = hass
         self.entry = entry

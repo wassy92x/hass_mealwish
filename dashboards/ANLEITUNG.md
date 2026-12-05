@@ -11,12 +11,12 @@ Fertig, wenn das Tablet direkt die Wunschseite zeigt und ihr am Handy die Planun
 
 ## 0. Voraussetzung: Integration installiert
 
-Die Karten `wunschteller-card` und `wunschteller-speiseplan-card` kommen mit der Integration. Solange „Wunschteller“ nicht
-eingerichtet ist, zeigt das Dashboard nur „Konfigurationsfehler: custom:wunschteller-card“.
+Die Karten `mealwish-card` und `mealwish-plan-card` kommen mit der Integration. Solange „MealWish“ nicht
+eingerichtet ist, zeigt das Dashboard nur „Konfigurationsfehler: custom:mealwish-card“.
 
-1. Ordner `custom_components/wunschteller` nach `/config/custom_components/` kopieren.
+1. Ordner `custom_components/mealwish` nach `/config/custom_components/` kopieren.
 2. Home Assistant neu starten.
-3. Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „Wunschteller“:
+3. Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „MealWish for Mealie“:
    Mealie-Eintrag wählen, Kinder und Erwachsene auswählen.
 4. Einmal die Seite neu laden (bei der Handy-App: App schließen und neu öffnen).
 
@@ -47,7 +47,7 @@ und Festlegen, Kochen und Streichen lehnt die Integration ab.
    (der Reiter erscheint im erweiterten Modus eures Profils).
    Name `Küche`, kein Administrator. Das Passwort legt ihr selbst fest.
 2. Der Benutzer braucht keine Person. Legt Home Assistant trotzdem eine an, ist das
-   egal, solange sie nicht unter „Konfigurieren“ des Wunschtellers als Kind oder
+   egal, solange sie nicht unter „Konfigurieren“ von MealWish als Kind oder
    Erwachsener eingetragen ist: Die Karte zeigt dann die Personenwahl, und Festlegen
    und Kochen bleiben gesperrt.
 3. Auf dem Tablet mit „Küche“ anmelden, dann Profil (unten links) → Standard-Dashboard

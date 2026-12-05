@@ -1,11 +1,11 @@
 """Bild-Durchleitung: Rezeptbilder aus Mealie über Home Assistant ausliefern.
 
-Adresse: /api/wunschteller/bild/<Rezept-ID>/<klein|gross>?v=<Bildschlüssel>
+Adresse: /api/mealwish/bild/<Rezept-ID>/<klein|gross>?v=<Bildschlüssel>
 
 Ausgeliefert wird nur, wenn
 * die Anfrage angemeldet ist (Token oder eine mit auth/sign_path signierte Adresse), oder
 * ein gültiger Zugriffsschlüssel der Integration angehängt ist (?token=…, für das Bild
-  von sensor.wunschteller_meal_today, so wie bei Kamera- und Bild-Entitäten),
+  von sensor.mealwish_meal_today, so wie bei Kamera- und Bild-Entitäten),
 und die Rezept-ID im Katalog steht. Damit ist die Adresse kein offener Durchgang zu Mealie.
 """
 
@@ -28,7 +28,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import CONF_MEALIE_URL, DOMAIN, IMAGE_CACHE_SIZE, IMAGE_SIZES, IMAGE_URL_BASE
 
 if TYPE_CHECKING:
-    from .data import WunschtellerConfigEntry
+    from .data import MealWishConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -97,7 +97,7 @@ class ImageCache:
 
 
 def mealie_connection(
-    hass: HomeAssistant, entry: WunschtellerConfigEntry
+    hass: HomeAssistant, entry: MealWishConfigEntry
 ) -> tuple[str, str | None, bool] | None:
     """Interne Adresse, Token und SSL-Prüfung für Mealie.
 
@@ -117,7 +117,7 @@ def mealie_connection(
     )
 
 
-async def async_recipe_page_base(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> str | None:
+async def async_recipe_page_base(hass: HomeAssistant, entry: MealWishConfigEntry) -> str | None:
     """Anfang der Adresse einer Rezeptseite in Mealie, z. B. „https://mealie/g/home/r/“.
 
     Mealie zeigt Rezepte unter /g/<Gruppe>/r/<Slug>. Die Gruppe kommt einmalig aus
@@ -149,7 +149,7 @@ class RecipeImageView(HomeAssistantView):
     """Liefert Rezeptbilder aus."""
 
     url = IMAGE_URL_BASE + "/{recipe_id}/{size}"
-    name = "api:wunschteller:bild"
+    name = "api:mealwish:bild"
     # Die Prüfung macht die Ansicht selbst, weil auch der Zugriffsschlüssel gilt.
     requires_auth = False
 
@@ -157,7 +157,7 @@ class RecipeImageView(HomeAssistantView):
         """Ansicht anlegen; sie sucht sich bei jeder Anfrage den geladenen Eintrag."""
         self.hass = hass
 
-    def _entry(self) -> WunschtellerConfigEntry | None:
+    def _entry(self) -> MealWishConfigEntry | None:
         entries = self.hass.config_entries.async_loaded_entries(DOMAIN)
         return entries[0] if entries else None
 

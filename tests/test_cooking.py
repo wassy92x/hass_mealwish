@@ -20,14 +20,14 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.wunschteller import device_trigger
-from custom_components.wunschteller.const import (
+from custom_components.mealwish import device_trigger
+from custom_components.mealwish.const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
     DOMAIN,
 )
-from custom_components.wunschteller.manager import EVENT_TYPE
-from custom_components.wunschteller.models import Origin, WishStatus
+from custom_components.mealwish.manager import EVENT_TYPE
+from custom_components.mealwish.models import Origin, WishStatus
 
 from .conftest import (
     ADULT_1,
@@ -42,9 +42,9 @@ from .conftest import (
     plan_item,
 )
 
-WINDOW = "todo.geplante_gerichte"
-LIST_1 = "todo.wuensche_kind_eins"
-BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "wunschteller"
+WINDOW = "todo.planned_dishes"
+LIST_1 = "todo.wishes_kind_eins"
+BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "mealwish"
 
 
 @pytest.fixture(autouse=True)
@@ -117,7 +117,7 @@ async def test_cook_today(
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
     assert await _window(hass) == []
     assert {"heute_gekocht", "wunsch_erfuellt"} <= {e.data["typ"] for e in events}
-    sensor = hass.states.get("sensor.wunschteller_meal_today")
+    sensor = hass.states.get("sensor.mealwish_meal_today")
     assert sensor.state == "Schnitzel mit Pommes"
 
 
@@ -495,7 +495,7 @@ def test_blueprints_are_valid(name: str) -> None:
         expected_domain="automation",
         schema=AUTOMATION_BLUEPRINT_SCHEMA,
     )
-    assert blueprint.name.startswith("Wunschteller")
+    assert blueprint.name.startswith("MealWish")
 
 
 async def test_kid_and_adult_names(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:

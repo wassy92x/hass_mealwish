@@ -1,6 +1,6 @@
 {
-  "domain": "wunschteller",
-  "name": "Wunschteller",
+  "domain": "mealwish",
+  "name": "MealWish for Mealie",
   "after_dependencies": [
     "mealie"
   ],
@@ -16,11 +16,11 @@
     "http",
     "person"
   ],
-  "documentation": "https://github.com/wassy92x/hass_wunschteller",
+  "documentation": "https://github.com/wassy92x/hass_mealwish",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/wassy92x/hass_wunschteller/issues",
+  "issue_tracker": "https://github.com/wassy92x/hass_mealwish/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.9.0"
 }

@@ -1,10 +1,10 @@
 blueprint:
-  name: Wunschteller – Erinnerung, wenn heute nichts eingetragen ist
+  name: MealWish – Erinnerung, wenn heute nichts eingetragen ist
   description: >
     Erinnert zur gewählten Uhrzeit, wenn für heute noch kein Mittagessen in Mealie steht.
     Der Sensor „Essen heute“ steht dann auf „Unbekannt“.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/erinnerung.yaml
+  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/erinnerung.yaml
   input:
     uhrzeit:
       name: Uhrzeit
@@ -13,11 +13,11 @@ blueprint:
         time: {}
     sensor:
       name: Sensor „Essen heute“
-      default: sensor.wunschteller_meal_today
+      default: sensor.mealwish_meal_today
       selector:
         entity:
           filter:
-            integration: wunschteller
+            integration: mealwish
             domain: sensor
     benachrichtigung:
       name: Benachrichtigung

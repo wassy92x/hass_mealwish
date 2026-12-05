@@ -24,6 +24,6 @@ def test_one_dashboard_two_views() -> None:
         assert view["type"] == "panel"
         assert len(view["cards"]) == 1
         cards = _cards(view["cards"][0])
-        assert [c["modus"] for c in cards if c["type"] == "custom:wunschteller-card"] == [modus]
-        assert cards[1]["type"] == "custom:wunschteller-speiseplan-card"
+        assert [c["modus"] for c in cards if c["type"] == "custom:mealwish-card"] == [modus]
+        assert cards[1]["type"] == "custom:mealwish-plan-card"
         assert not [c for c in cards if c["type"] == "calendar"]

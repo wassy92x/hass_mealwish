@@ -25,7 +25,7 @@ from pytest_homeassistant_custom_component.common import (
     mock_integration,
 )
 
-from custom_components.wunschteller.const import (
+from custom_components.mealwish.const import (
     CONF_ADULTS,
     CONF_KIDS,
     CONF_MEALIE_ENTRY_ID,
@@ -252,10 +252,10 @@ def mealie_entry(hass: HomeAssistant, fake_mealie: FakeMealie) -> MockConfigEntr
 
 @pytest.fixture
 def config_entry(hass: HomeAssistant, mealie_entry: MockConfigEntry) -> MockConfigEntry:
-    """Eingerichteter Wunschteller."""
+    """Eingerichtetes MealWish."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Wunschteller",
+        title="MealWish for Mealie",
         data={CONF_MEALIE_ENTRY_ID: mealie_entry.entry_id},
         options={**DEFAULT_OPTIONS, CONF_KIDS: [KID_1, KID_2], CONF_ADULTS: [ADULT_1]},
     )
@@ -267,7 +267,7 @@ def config_entry(hass: HomeAssistant, mealie_entry: MockConfigEntry) -> MockConf
 async def loaded_entry(
     hass: HomeAssistant, config_entry: MockConfigEntry, people: None
 ) -> MockConfigEntry:
-    """Gestarteter Wunschteller."""
+    """Gestartetes MealWish."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry
@@ -276,5 +276,5 @@ async def loaded_entry(
 @pytest.fixture
 def mock_setup_entry() -> Generator[AsyncMock]:
     """Start der Integration in Dialog-Tests überspringen."""
-    with patch("custom_components.wunschteller.async_setup_entry", return_value=True) as mock:
+    with patch("custom_components.mealwish.async_setup_entry", return_value=True) as mock:
         yield mock

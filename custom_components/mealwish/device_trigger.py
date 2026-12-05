@@ -1,7 +1,7 @@
-"""Auslöser des Geräts „Wunschteller“ für den Automations-Editor.
+"""Auslöser des Geräts „MealWish“ für den Automations-Editor.
 
 „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“ und „Heute gekocht“. Intern sind es
-Ereignisse vom Typ wunschteller_ereignis; die Blaupausen nutzen diese direkt.
+Ereignisse vom Typ mealwish_event; die Blaupausen nutzen diese direkt.
 """
 
 from __future__ import annotations

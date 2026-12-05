@@ -1,4 +1,4 @@
-"""Speicher des Wunschtellers mit einer einzigen Stelle für Änderungen.
+"""Speicher von MealWish mit einer einzigen Stelle für Änderungen.
 
 Alle Änderungen – aus Karte, To-do-Listen, Aktionen oder Zeitplänen – laufen
 durch `PlanningStore.async_update`. Dort gilt:

@@ -1,4 +1,4 @@
-"""Aktionen des Wunschtellers."""
+"""Aktionen von MealWish."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from .access import as_service_error, resolve_actor, rule_context
 from .card_data import build_situation
 from .catalog import last_cooked, planned_after
 from .const import CONF_BLOCK_DAYS, CONF_KIDS, DEFAULT_BLOCK_DAYS, DOMAIN
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .image_proxy import async_recipe_page_base, image_path
 from .manager import as_date
 from .models import PlanningState, Wish, side_list
@@ -70,7 +70,7 @@ WUENSCHEN_SCHEMA = vol.Schema(
 )
 
 
-def _loaded_entry(hass: HomeAssistant) -> WunschtellerConfigEntry:
+def _loaded_entry(hass: HomeAssistant) -> MealWishConfigEntry:
     entries = hass.config_entries.async_loaded_entries(DOMAIN)
     if not entries:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
@@ -82,7 +82,7 @@ def _iso(value: date | None) -> str | None:
 
 
 def build_catalog_response(
-    entry: WunschtellerConfigEntry, today: date, page_base: str | None = None
+    entry: MealWishConfigEntry, today: date, page_base: str | None = None
 ) -> dict[str, Any]:
     """Katalog für die Karte: Gerichte, Beilagen, Kategorien, Sperren und Links nach Mealie."""
     data = entry.runtime_data.coordinator.data

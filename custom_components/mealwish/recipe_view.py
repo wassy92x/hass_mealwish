@@ -1,6 +1,6 @@
 """Rezept als PDF: die PDF-Ausgabe von Mealie über Home Assistant durchreichen.
 
-Adresse: /api/wunschteller/rezept/<Rezept-ID>
+Adresse: /api/mealwish/rezept/<Rezept-ID>
 
 Nur für angemeldete Anfragen (Token oder eine mit auth/sign_path signierte Adresse,
 so lädt die Karte die PDF in ihr Popup) und nur für Rezepte aus dem Katalog. Mealie
@@ -39,7 +39,7 @@ class RecipePdfView(HomeAssistantView):
     """Liefert die Rezept-PDF aus Mealie aus."""
 
     url = RECIPE_URL_BASE + "/{recipe_id}"
-    name = "api:wunschteller:rezept"
+    name = "api:mealwish:rezept"
     requires_auth = True
 
     def __init__(self, hass: HomeAssistant) -> None:

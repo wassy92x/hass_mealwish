@@ -1,12 +1,12 @@
-"""Konstanten der Integration Wunschteller."""
+"""Konstanten der Integration MealWish."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 from typing import Final
 
-DOMAIN: Final = "wunschteller"
-NAME: Final = "Wunschteller"
+DOMAIN: Final = "mealwish"
+NAME: Final = "MealWish for Mealie"
 
 # Speicher
 STORAGE_VERSION: Final = 1
@@ -87,7 +87,7 @@ PLAN_DAYS_AHEAD: Final = 30
 CARD_DAYS_MAX: Final = 14
 
 # Liste der geplanten Gerichte.
-WINDOW_ENTITY_ID: Final = "todo.geplante_gerichte"
+WINDOW_ENTITY_ID: Final = "todo.planned_dishes"
 # Vergangene Tage, die die Speiseplan-Karte links zeigt.
 CARD_PAST_DAYS: Final = 7
 PLAN_UPDATE_INTERVAL: Final = timedelta(minutes=15)
@@ -104,9 +104,9 @@ ISSUE_UNKNOWN_SIDE_TAGS: Final = "unknown_side_tags"
 ISSUE_RECIPE_LIMIT: Final = "recipe_limit"
 
 # Bild-Durchleitung
-IMAGE_URL_BASE: Final = "/api/wunschteller/bild"
+IMAGE_URL_BASE: Final = "/api/mealwish/bild"
 # Rezept als PDF aus Mealie (gibt es ab Mealie 3.31)
-RECIPE_URL_BASE: Final = "/api/wunschteller/rezept"
+RECIPE_URL_BASE: Final = "/api/mealwish/rezept"
 IMAGE_SIZES: Final[dict[str, str]] = {"klein": "min-original.webp", "gross": "original.webp"}
 IMAGE_CACHE_SIZE: Final = 300
 IMAGE_TOKEN_INTERVAL: Final = timedelta(minutes=5)

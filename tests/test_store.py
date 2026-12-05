@@ -8,8 +8,8 @@ from datetime import date, datetime
 import pytest
 from homeassistant.core import HomeAssistant
 
-from custom_components.wunschteller.const import DOMAIN
-from custom_components.wunschteller.models import (
+from custom_components.mealwish.const import DOMAIN
+from custom_components.mealwish.models import (
     Origin,
     PlanLink,
     PlanningState,
@@ -20,7 +20,7 @@ from custom_components.wunschteller.models import (
     Wish,
     WishStatus,
 )
-from custom_components.wunschteller.store import PlanningStore
+from custom_components.mealwish.store import PlanningStore
 
 NOW = datetime(2026, 12, 5, 12, 0).astimezone()
 

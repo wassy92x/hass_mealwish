@@ -1,4 +1,4 @@
-"""Einrichtungsdialog und „Konfigurieren“ des Wunschtellers."""
+"""Einrichtungsdialog und „Konfigurieren“ von MealWish."""
 
 from __future__ import annotations
 
@@ -124,7 +124,7 @@ def validate_mealie_entry(hass: HomeAssistant, entry_id: str) -> str | None:
     return None
 
 
-class WunschtellerConfigFlow(ConfigFlow, domain=DOMAIN):
+class MealWishConfigFlow(ConfigFlow, domain=DOMAIN):
     """Einrichtung über Einstellungen → Geräte & Dienste."""
 
     VERSION = 1
@@ -186,10 +186,10 @@ class WunschtellerConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """„Konfigurieren“."""
-        return WunschtellerOptionsFlow()
+        return MealWishOptionsFlow()
 
 
-class WunschtellerOptionsFlow(OptionsFlow):
+class MealWishOptionsFlow(OptionsFlow):
     """Alles, was sich im Lauf der Zeit ändern kann."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

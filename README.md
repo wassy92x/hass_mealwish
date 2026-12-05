@@ -1,24 +1,24 @@
-# Wunschteller – Essensplanung für Home Assistant
+# MealWish for Mealie – Essensplanung für Home Assistant
 
 Kinder wünschen sich Gerichte aus Mealie, Erwachsene legen fest und kochen. Fair über
 Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bildern aus Mealie.
 
 ## Was dabei ist
 
-- **Integration** `custom_components/wunschteller`
-  - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und die geplanten Gerichte (`todo.geplante_gerichte`)
-  - `sensor.wunschteller_meal_today` (Essen heute) mit Bild
+- **Integration** `custom_components/mealwish`
+  - To-do-Liste je Kind (`todo.wishes_<vorname>`) und die geplanten Gerichte (`todo.planned_dishes`)
+  - `sensor.mealwish_meal_today` (Essen heute) mit Bild
   - `sensor.wishes_left_<vorname>` (Wünsche übrig) je Kind: freie Wünsche, davon einfach und aufwendig
   - Sensoren und To-do-Listen zeigen das Icon `mdi:food-fork-drink`
-  - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `verschieben`, `katalog_abrufen`
+  - Aktionen `mealwish.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `verschieben`, `katalog_abrufen`
   - Geräte-Auslöser „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“, „Heute gekocht“
   - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
   - Nach einem Neustart, auch nach Tagen ohne Home Assistant, gleicht die Integration sofort mit
     Mealie ab: Was in der Pause in Mealie eingetragen wurde, erfüllt passende Wünsche, und
     vergangene Wunschtage werden geleert.
 - **Karten**, die die Integration selbst im Frontend anmeldet:
-  - `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`
-  - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
+  - `custom:mealwish-card` mit den Modi `kinder` und `erwachsene`
+  - `custom:mealwish-plan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
     (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
     `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
     Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag zu den
@@ -35,7 +35,7 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
   - Sprache: Karten, Editor und selbst erzeugte Texte gibt es auf Deutsch und Englisch.
     Die Karten folgen der Sprache des Benutzers, Beschreibungen in To-do-Listen und der
     Sensorzustand der Systemsprache; fehlt eine Sprache, gilt Englisch.
-- **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neu geplantem Gericht,
+- **Blaupausen** in `blueprints/automation/mealwish`: Push bei neu geplantem Gericht,
   Erinnerung, Ansage
 - **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,
   Anleitung in [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md)
@@ -50,17 +50,17 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 ## Installation
 
 **HACS:** HACS → Menü ⋮ → „Benutzerdefinierte Repositories“ →
-`https://github.com/wassy92x/hass_wunschteller`, Typ „Integration“. Danach „Wunschteller“
+`https://github.com/wassy92x/hass_mealwish`, Typ „Integration“. Danach „MealWish for Mealie“
 herunterladen und Home Assistant neu starten. Oder direkt:
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wassy92x&repository=hass_wunschteller&category=integration)
+[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wassy92x&repository=hass_mealwish&category=integration)
 
-**Von Hand:** Den Ordner `custom_components/wunschteller` nach
-`/config/custom_components/wunschteller` kopieren und Home Assistant neu starten.
+**Von Hand:** Den Ordner `custom_components/mealwish` nach
+`/config/custom_components/mealwish` kopieren und Home Assistant neu starten.
 
 ## Einrichtung
 
-Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „Wunschteller“:
+Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „MealWish for Mealie“:
 
 - Mealie-Integration
 - Kinder und Erwachsene
@@ -79,9 +79,9 @@ Unter „Konfigurieren“ lassen sich ändern:
 Danach das Dashboard nach [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) anlegen und
 die Blaupausen importieren:
 
-- [Push, wenn ein Gericht zu den geplanten Gerichten kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fgericht_geplant.yaml)
-- [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Ferinnerung.yaml)
-- [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_wunschteller%2Fmain%2Fblueprints%2Fautomation%2Fwunschteller%2Fansage.yaml)
+- [Push, wenn ein Gericht zu den geplanten Gerichten kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fgericht_geplant.yaml)
+- [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Ferinnerung.yaml)
+- [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fansage.yaml)
 
 ## Interaktionen der Speiseplan-Karte
 
@@ -93,7 +93,7 @@ enthält dann die IDs mit Komma getrennt, `{{ beilage }}` die Namen („Pommes u
 fällt der Wert weg; so ist die Rezept-ID optional.
 
 ```yaml
-type: custom:wunschteller-speiseplan-card
+type: custom:mealwish-plan-card
 tage: 7
 tap_action:
   action: perform-action

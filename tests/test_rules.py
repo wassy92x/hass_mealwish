@@ -6,8 +6,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from custom_components.wunschteller.catalog import parse_catalog, parse_mealplan
-from custom_components.wunschteller.models import (
+from custom_components.mealwish.catalog import parse_catalog, parse_mealplan
+from custom_components.mealwish.models import (
     Origin,
     PlanningState,
     SlotType,
@@ -16,7 +16,7 @@ from custom_components.wunschteller.models import (
     Wish,
     WishStatus,
 )
-from custom_components.wunschteller.rules import (
+from custom_components.mealwish.rules import (
     Limits,
     RuleContext,
     RuleError,

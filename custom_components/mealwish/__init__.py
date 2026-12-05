@@ -1,4 +1,4 @@
-"""Die Integration Wunschteller."""
+"""Die Integration MealWish."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from .const import (
     REPLAN_MINUTE,
 )
 from .coordinator import MealieCoordinator
-from .data import WunschtellerConfigEntry, WunschtellerData
+from .data import MealWishConfigEntry, MealWishData
 from .frontend import async_register_card
 from .image_proxy import RecipeImageView
 from .manager import PlanningManager
@@ -58,7 +58,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> bool:
     """Integration starten."""
     mealie_entry_id: str = entry.data[CONF_MEALIE_ENTRY_ID]
     mealie_entry = hass.config_entries.async_get_entry(mealie_entry_id)
@@ -73,7 +73,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry)
     coordinator = MealieCoordinator(hass, entry, mealie_entry_id)
     await coordinator.async_config_entry_first_refresh()
 
-    entry.runtime_data = WunschtellerData(
+    entry.runtime_data = MealWishData(
         store=store, mealie_entry_id=mealie_entry_id, coordinator=coordinator
     )
     manager = PlanningManager(hass, entry)
@@ -84,7 +84,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry)
     def _after_fetch() -> None:
         # Abgleich mit Mealie und Neuplanung nach jedem Abruf.
         if coordinator.last_update_success:
-            entry.async_create_task(hass, manager.async_sync(), "wunschteller_sync")
+            entry.async_create_task(hass, manager.async_sync(), "mealwish_sync")
 
     entry.async_on_unload(coordinator.async_add_listener(_after_fetch))
 
@@ -123,19 +123,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry)
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> bool:
     """Integration anhalten."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> None:
     """Beim Entfernen der Integration auch Speicher und Reparatur-Hinweise löschen."""
     await PlanningStore(hass).async_remove()
     for issue_id in ISSUES:
         ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
-async def _async_options_updated(hass: HomeAssistant, entry: WunschtellerConfigEntry) -> None:
+async def _async_options_updated(hass: HomeAssistant, entry: MealWishConfigEntry) -> None:
     """Nach „Konfigurieren“ neu laden, damit alles mit den neuen Werten läuft."""
     await hass.config_entries.async_reload(entry.entry_id)
 
@@ -157,7 +157,7 @@ async def _async_forget_removed_kids(store: PlanningStore, kids: list[str]) -> N
     await store.async_update(forget)
 
 
-async def async_clean_up(entry: WunschtellerConfigEntry) -> None:
+async def async_clean_up(entry: MealWishConfigEntry) -> None:
     """Nachts: erfüllte Wünsche nach dem Lernzeitraum und abgelaufene Streichungen löschen."""
     store = entry.runtime_data.store
     history_days = int(entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))

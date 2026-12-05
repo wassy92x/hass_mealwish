@@ -11,8 +11,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.wunschteller.const import STORAGE_KEY, STORAGE_VERSION
-from custom_components.wunschteller.models import (
+from custom_components.mealwish.const import STORAGE_KEY, STORAGE_VERSION
+from custom_components.mealwish.models import (
     PlanLink,
     PlanningState,
     Wish,
@@ -21,7 +21,7 @@ from custom_components.wunschteller.models import (
 
 from .conftest import KID_1, NUDELN, FakeMealie, plan_item
 
-LIST_1 = "todo.wuensche_kind_eins"
+LIST_1 = "todo.wishes_kind_eins"
 
 
 def _at(day: date) -> datetime:

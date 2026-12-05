@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.wunschteller.names import first_name
+from custom_components.mealwish.names import first_name
 
 
 async def test_first_name(hass: HomeAssistant) -> None:

@@ -26,7 +26,7 @@ from .const import (
     DEFAULT_WINDOW_DAYS,
     DOMAIN,
 )
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .rules import Limits, RuleContext, RuleError
 
 
@@ -50,7 +50,7 @@ class Actor:
         return self.role is not Role.KID or self.person == kid
 
 
-def resolve_actor(hass: HomeAssistant, entry: WunschtellerConfigEntry, context: Context) -> Actor:
+def resolve_actor(hass: HomeAssistant, entry: MealWishConfigEntry, context: Context) -> Actor:
     """Rolle über die Verknüpfung Benutzer → Person bestimmen."""
     if context.user_id is None:
         return Actor(Role.ADULT)
@@ -63,7 +63,7 @@ def resolve_actor(hass: HomeAssistant, entry: WunschtellerConfigEntry, context: 
     return Actor(Role.SHARED)
 
 
-def rule_context(entry: WunschtellerConfigEntry) -> RuleContext:
+def rule_context(entry: MealWishConfigEntry) -> RuleContext:
     """Katalog, Plan und Grenzen für die Regeln."""
     data = entry.runtime_data.coordinator.data
     if data is None:

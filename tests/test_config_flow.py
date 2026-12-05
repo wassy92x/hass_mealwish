@@ -10,8 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.wunschteller.config_flow import validate_mealie_entry
-from custom_components.wunschteller.const import (
+from custom_components.mealwish.config_flow import validate_mealie_entry
+from custom_components.mealwish.const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
     CONF_ADULTS,
@@ -118,7 +118,7 @@ async def test_mealie_not_loaded(hass: HomeAssistant) -> None:
 
 
 async def test_single_instance(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
-    """Es gibt nur einen Wunschteller."""
+    """Es gibt nur ein MealWish."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "single_instance_allowed"

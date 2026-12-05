@@ -11,12 +11,12 @@ import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.wunschteller.const import DOMAIN
-from custom_components.wunschteller.texts import join_names, language, short_day
+from custom_components.mealwish.const import DOMAIN
+from custom_components.mealwish.texts import join_names, language, short_day
 
 from .conftest import KID_1, POMMES, REIS, SCHNITZEL, FakeMealie
 
-LIST_1 = "todo.wuensche_kind_eins"
+LIST_1 = "todo.wishes_kind_eins"
 
 
 @pytest.fixture(autouse=True)
@@ -47,15 +47,15 @@ def test_join_and_day(hass: HomeAssistant) -> None:
 
 async def test_english_sensor_and_ids(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Der Sensor spricht Englisch; IDs sind englisch; alle Entitäten haben Gabel und Becher."""
-    sensor = hass.states.get("sensor.wunschteller_meal_today")
+    sensor = hass.states.get("sensor.mealwish_meal_today")
     assert sensor is not None
     assert sensor.state == "Schnitzel with Pommes"
     assert hass.states.get("sensor.wishes_left_kind_eins") is not None
     for entity_id in (
-        "sensor.wunschteller_meal_today",
+        "sensor.mealwish_meal_today",
         "sensor.wishes_left_kind_eins",
         LIST_1,
-        "todo.geplante_gerichte",
+        "todo.planned_dishes",
     ):
         assert hass.states.get(entity_id).attributes["icon"] == "mdi:food-fork-drink"
 

@@ -10,9 +10,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.wunschteller.const import CONF_KIDS, DOMAIN
-from custom_components.wunschteller.models import PlanningState, Wish
-from custom_components.wunschteller.store import PlanningStore
+from custom_components.mealwish.const import CONF_KIDS, DOMAIN
+from custom_components.mealwish.models import PlanningState, Wish
+from custom_components.mealwish.store import PlanningStore
 
 from .conftest import KID_1, KID_2
 

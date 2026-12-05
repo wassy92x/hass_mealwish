@@ -7,7 +7,7 @@ from enum import StrEnum
 
 import pytest
 
-from custom_components.wunschteller.catalog import (
+from custom_components.mealwish.catalog import (
     last_cooked,
     lunch_on,
     parse_catalog,

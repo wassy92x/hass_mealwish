@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(slots=True)
-class WunschtellerData:
+class MealWishData:
     """Was die Plattformen, Aktionen und die Bild-Durchleitung zur Laufzeit brauchen."""
 
     store: PlanningStore
@@ -30,4 +30,4 @@ class WunschtellerData:
     manager: PlanningManager = field(init=False)
 
 
-type WunschtellerConfigEntry = ConfigEntry[WunschtellerData]
+type MealWishConfigEntry = ConfigEntry[MealWishData]

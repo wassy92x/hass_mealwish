@@ -1,12 +1,12 @@
 blueprint:
-  name: Wunschteller – Gericht kommt zu den geplanten Gerichten
+  name: MealWish – Gericht kommt zu den geplanten Gerichten
   description: >
     Benachrichtigt euch, sobald ein Gericht neu zu den geplanten Gerichten kommt.
     Unter „Benachrichtigung“ z. B. „Benachrichtigung über die Companion-App senden“
     für jedes Handy hinzufügen. In Texten stehen {{ gericht }} und {{ beschreibung }} zur Verfügung,
     z. B. „Neu geplant: {{ gericht }} – {{ beschreibung }}“.
   domain: automation
-  source_url: https://github.com/wassy92x/hass_wunschteller/blob/main/blueprints/automation/wunschteller/gericht_geplant.yaml
+  source_url: https://github.com/wassy92x/hass_mealwish/blob/main/blueprints/automation/mealwish/gericht_geplant.yaml
   input:
     benachrichtigung:
       name: Benachrichtigung
@@ -19,7 +19,7 @@ max: 20
 
 triggers:
   - trigger: event
-    event_type: wunschteller_ereignis
+    event_type: mealwish_event
     event_data:
       typ: ins_fenster
 

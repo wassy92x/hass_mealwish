@@ -10,13 +10,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.wunschteller.const import CONF_MEALIE_URL
-from custom_components.wunschteller.image_proxy import ImageCache
+from custom_components.mealwish.const import CONF_MEALIE_URL
+from custom_components.mealwish.image_proxy import ImageCache
 
 from .conftest import MEALIE_HOST, MEALIE_TOKEN, NUDELN
 
 IMAGE = b"RIFF\x00\x00\x00\x00WEBPVP8 erfunden"
-SMALL = f"/api/wunschteller/bild/{NUDELN}/klein?v=img1111"
+SMALL = f"/api/mealwish/bild/{NUDELN}/klein?v=img1111"
 MEALIE_SMALL = f"{MEALIE_HOST}/api/media/recipes/{NUDELN}/images/min-original.webp"
 MEALIE_BIG = f"{MEALIE_HOST}/api/media/recipes/{NUDELN}/images/original.webp"
 WEBP = {"Content-Type": "image/webp"}
@@ -74,7 +74,7 @@ async def test_big_images_are_not_cached(
     aioclient_mock.get(MEALIE_BIG, content=IMAGE, headers=WEBP)
     client = await hass_client()
     for _ in range(2):
-        response = await client.get(f"/api/wunschteller/bild/{NUDELN}/gross")
+        response = await client.get(f"/api/mealwish/bild/{NUDELN}/gross")
         assert response.status == HTTPStatus.OK
         assert response.headers["Cache-Control"] == "private, no-cache"
     assert aioclient_mock.call_count == 2
@@ -88,9 +88,9 @@ async def test_bad_requests(
 ) -> None:
     """Falsche Größe, unbekannte Rezepte und fremde Pfade werden nicht weitergereicht."""
     client = await hass_client()
-    assert (await client.get(f"/api/wunschteller/bild/{NUDELN}/riesig")).status == 400
-    assert (await client.get(f"/api/wunschteller/bild/{NUDELN}/klein?v=a/b")).status == 400
-    assert (await client.get("/api/wunschteller/bild/unbekannt/klein")).status == 404
+    assert (await client.get(f"/api/mealwish/bild/{NUDELN}/riesig")).status == 400
+    assert (await client.get(f"/api/mealwish/bild/{NUDELN}/klein?v=a/b")).status == 400
+    assert (await client.get("/api/mealwish/bild/unbekannt/klein")).status == 404
     assert aioclient_mock.call_count == 0
 
 

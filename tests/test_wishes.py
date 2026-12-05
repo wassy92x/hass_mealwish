@@ -14,8 +14,8 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.wunschteller.const import CONF_MAX_WISHES, DOMAIN
-from custom_components.wunschteller.models import (
+from custom_components.mealwish.const import CONF_MAX_WISHES, DOMAIN
+from custom_components.mealwish.models import (
     Origin,
     PlanningState,
     SlotType,
@@ -26,8 +26,8 @@ from custom_components.wunschteller.models import (
 
 from .conftest import KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
 
-LIST_1 = "todo.wuensche_kind_eins"
-LIST_2 = "todo.wuensche_kind_zwei"
+LIST_1 = "todo.wishes_kind_eins"
+LIST_2 = "todo.wishes_kind_zwei"
 
 
 @pytest.fixture(autouse=True)

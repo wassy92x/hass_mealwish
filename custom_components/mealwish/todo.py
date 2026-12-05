@@ -27,7 +27,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .access import as_service_error, resolve_actor
 from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
 from .coordinator import MealieCoordinator
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .models import Origin, PlanningState, WishStatus
 from .rules import RuleError, remove_wishes
 from .texts import join_names, text
@@ -38,7 +38,7 @@ _HAS_COMPLETED = "completed" in {f.name for f in dataclasses.fields(TodoItem)}
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: WunschtellerConfigEntry,
+    entry: MealWishConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Eine Wunschliste je Kind und das Fenster anlegen."""
@@ -63,7 +63,7 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
     _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = TodoListEntityFeature.DELETE_TODO_ITEM
 
-    def __init__(self, hass: HomeAssistant, entry: WunschtellerConfigEntry, kid: str) -> None:
+    def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry, kid: str) -> None:
         """Liste für ein Kind anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
@@ -73,8 +73,8 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         name = state.attributes.get("friendly_name") if state else None
         self._attr_translation_placeholders = {"name": str(name or object_id)}
         self._attr_unique_id = f"{entry.entry_id}_wuensche_{kid}"
-        # Feste, sprechende Adresse wie im Konzept: todo.wuensche_<vorname>
-        self.entity_id = f"todo.wuensche_{object_id}"
+        # Feste, englische Adresse: todo.wishes_<vorname>
+        self.entity_id = f"todo.wishes_{object_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:
@@ -151,7 +151,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         TodoListEntityFeature.DELETE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
     )
 
-    def __init__(self, entry: WunschtellerConfigEntry) -> None:
+    def __init__(self, entry: MealWishConfigEntry) -> None:
         """Fenster-Liste anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry

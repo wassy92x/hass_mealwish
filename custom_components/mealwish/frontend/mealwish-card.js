@@ -1,11 +1,11 @@
 /*
- * Wunschteller – Dashboard-Karten der Integration „Wunschteller“.
+ * MealWish – Dashboard-Karten der Integration „MealWish“.
  *
- * wunschteller-card mit „modus“:
+ * mealwish-card mit „modus“:
  *   kinder      Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
  *               Bildraster, Beilagen, Wünschen
  *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
- * wunschteller-speiseplan-card:
+ * mealwish-plan-card:
  *   ansicht: bearbeiten (Standard) oder ansehen; beim Ansehen gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
  *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
@@ -21,16 +21,16 @@
  * Ein Tipp auf das Info-Zeichen eines Gerichts öffnet das Rezept als PDF aus Mealie,
  * durchgereicht über Home Assistant.
  *
- * Alle Daten kommen aus einer Antwort von wunschteller.katalog_abrufen. Änderungen
+ * Alle Daten kommen aus einer Antwort von mealwish.katalog_abrufen. Änderungen
  * laufen über die Aktionen der Integration und die To-do-Aktionen; die Regeln prüft
  * immer der Server. Bilder kommen über die Bild-Durchleitung der Integration und
  * werden mit auth/sign_path signiert.
  */
 
-const DOMAIN = "wunschteller";
+const DOMAIN = "mealwish";
 const CHUNK = 24;
 const SIGN_SECONDS = 24 * 3600;
-const RECIPE_URL = "/api/wunschteller/rezept";
+const RECIPE_URL = "/api/mealwish/rezept";
 const MAX_DAYS = 14;
 const HOLD_MS = 500;
 const DOUBLE_TAP_MS = 250;
@@ -43,8 +43,8 @@ const TEXTS = {
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     shortDay: (wd, d, m) => `${wd} ${m}/${d}`,
     and: "and",
-    loading: "Loading Wunschteller …",
-    unreachable: "Wunschteller not reachable: {error}",
+    loading: "Loading MealWish …",
+    unreachable: "MealWish not reachable: {error}",
     planTitle: "Meal plan",
     today: "Today",
     todayLower: "today",
@@ -170,15 +170,15 @@ const TEXTS = {
     edModeAdults: "Adults: fixing and cooking",
     edHeading: "Heading (optional)",
     cardDescription: "Wishing for kids, fixing and cooking for adults – with pictures from Mealie.",
-    planCardName: "Wunschteller: Meal plan",
+    planCardName: "MealWish: Meal plan",
     planCardDescription: "What is on the menu in the next days – with pictures and recipes.",
   },
   de: {
     weekdays: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
     shortDay: (wd, d, m) => `${wd} ${d}.${m}.`,
     and: "und",
-    loading: "Lade Wunschteller …",
-    unreachable: "Wunschteller nicht erreichbar: {error}",
+    loading: "Lade MealWish …",
+    unreachable: "MealWish nicht erreichbar: {error}",
     planTitle: "Speiseplan",
     today: "Heute",
     todayLower: "heute",
@@ -304,7 +304,7 @@ const TEXTS = {
     edModeAdults: "Erwachsene: Festlegen und Kochen",
     edHeading: "Überschrift (optional)",
     cardDescription: "Wünschen für Kinder, Festlegen und Kochen für Erwachsene – mit Bildern aus Mealie.",
-    planCardName: "Wunschteller: Speiseplan",
+    planCardName: "MealWish: Speiseplan",
     planCardDescription: "Was es an den nächsten Tagen gibt – mit Bildern und Rezept.",
   },
 };
@@ -406,12 +406,12 @@ const initials = (name) =>
     .slice(0, 2)
     .toUpperCase();
 
-class WunschtellerCard extends HTMLElement {
-  // Die Speiseplan-Karte hat einen festen Modus; wunschteller-card liest „modus“.
+class MealWishCard extends HTMLElement {
+  // Die Speiseplan-Karte hat einen festen Modus; mealwish-card liest „modus“.
   static fixedMode = null;
 
   static getConfigElement() {
-    return document.createElement(this.fixedMode ? "wunschteller-titel-editor" : "wunschteller-card-editor");
+    return document.createElement(this.fixedMode ? "mealwish-plan-card-editor" : "mealwish-card-editor");
   }
 
   static getStubConfig() {
@@ -1481,7 +1481,7 @@ class WunschtellerCard extends HTMLElement {
   }
 
   _windowEntity() {
-    return this._data.fenster_liste ?? "todo.geplante_gerichte";
+    return this._data.fenster_liste ?? "todo.planned_dishes";
   }
 
   _serviceData(day) {
@@ -1601,7 +1601,7 @@ const planEditorSchema = () =>
       : field,
   );
 
-class WunschtellerTitleEditor extends HTMLElement {
+class MealWishPlanCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { ...config };
     this._render();
@@ -1643,7 +1643,7 @@ class WunschtellerTitleEditor extends HTMLElement {
   }
 }
 
-class WunschtellerCardEditor extends HTMLElement {
+class MealWishCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { modus: "kinder", ...config };
     this._render();
@@ -1802,30 +1802,30 @@ const STYLE = `
   @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
 `;
 
-class WunschtellerSpeiseplanCard extends WunschtellerCard {
+class MealWishPlanCard extends MealWishCard {
   static fixedMode = "speiseplan";
 }
 
-if (!customElements.get("wunschteller-card")) {
-  customElements.define("wunschteller-card", WunschtellerCard);
-  customElements.define("wunschteller-card-editor", WunschtellerCardEditor);
-  customElements.define("wunschteller-speiseplan-card", WunschtellerSpeiseplanCard);
-  customElements.define("wunschteller-titel-editor", WunschtellerTitleEditor);
+if (!customElements.get("mealwish-card")) {
+  customElements.define("mealwish-card", MealWishCard);
+  customElements.define("mealwish-card-editor", MealWishCardEditor);
+  customElements.define("mealwish-plan-card", MealWishPlanCard);
+  customElements.define("mealwish-plan-card-editor", MealWishPlanCardEditor);
   window.customCards = window.customCards || [];
   window.customCards.push(
     {
-      type: "wunschteller-card",
-      name: "Wunschteller",
+      type: "mealwish-card",
+      name: "MealWish for Mealie",
       description: t("cardDescription"),
       preview: false,
-      documentationURL: "https://github.com/wassy92x/hass_wunschteller",
+      documentationURL: "https://github.com/wassy92x/hass_mealwish",
     },
     {
-      type: "wunschteller-speiseplan-card",
+      type: "mealwish-plan-card",
       name: t("planCardName"),
       description: t("planCardDescription"),
       preview: false,
-      documentationURL: "https://github.com/wassy92x/hass_wunschteller",
+      documentationURL: "https://github.com/wassy92x/hass_mealwish",
     },
   );
 }

@@ -1,6 +1,6 @@
 """Lage für die Karte: Kinder, Wünsche, Fenster und die nächsten Tage.
 
-Die Karte bekommt alles mit einer Antwort von wunschteller.katalog_abrufen,
+Die Karte bekommt alles mit einer Antwort von mealwish.katalog_abrufen,
 damit sie nichts selbst nachrechnen muss, was die Regeln schon wissen.
 """
 
@@ -24,7 +24,7 @@ from .const import (
     DEFAULT_WINDOW_DAYS,
     DOMAIN,
 )
-from .data import WunschtellerConfigEntry
+from .data import MealWishConfigEntry
 from .models import PlanningState, WishStatus
 from .rules import RuleContext, wish_budget
 from .texts import join_names
@@ -57,7 +57,7 @@ def popularity(
 
 def build_situation(
     hass: HomeAssistant,
-    entry: WunschtellerConfigEntry,
+    entry: MealWishConfigEntry,
     ctx: RuleContext,
     actor: Actor,
 ) -> dict[str, Any]:

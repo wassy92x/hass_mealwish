@@ -16,7 +16,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.wunschteller.const import (
+from custom_components.mealwish.const import (
     DOMAIN,
     ISSUE_MEALIE_UNAVAILABLE,
     ISSUE_RECIPE_LIMIT,
@@ -45,7 +45,7 @@ async def test_sensor_today(hass: HomeAssistant, loaded_entry: MockConfigEntry) 
     assert state.attributes["beilage_rezept_ids"] == [POMMES]
     token = loaded_entry.runtime_data.image_tokens.current
     assert state.attributes["entity_picture"] == (
-        f"/api/wunschteller/bild/{SCHNITZEL}/gross?v=img2222&token={token}"
+        f"/api/mealwish/bild/{SCHNITZEL}/gross?v=img2222&token={token}"
     )
 
 
@@ -135,7 +135,7 @@ async def test_recipe_limit_issue(
     hass: HomeAssistant, config_entry: MockConfigEntry, people: None
 ) -> None:
     """Liefert Mealie genau so viele Rezepte wie angefragt, gibt es einen Hinweis."""
-    with patch("custom_components.wunschteller.coordinator.RECIPE_LIMIT", 5):
+    with patch("custom_components.mealwish.coordinator.RECIPE_LIMIT", 5):
         assert await hass.config_entries.async_setup(config_entry.entry_id)
         await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_RECIPE_LIMIT) is not None
@@ -197,8 +197,8 @@ async def test_katalog_abrufen(
     assert nudeln["zuletzt_gekocht"] == (today - timedelta(days=3)).isoformat()
     assert nudeln["gesperrt_bis"] == (today + timedelta(days=11)).isoformat()
     assert nudeln["geplant_am"] is None
-    assert nudeln["bild"] == f"/api/wunschteller/bild/{NUDELN}/klein?v=img1111"
-    assert nudeln["bild_gross"] == f"/api/wunschteller/bild/{NUDELN}/gross?v=img1111"
+    assert nudeln["bild"] == f"/api/mealwish/bild/{NUDELN}/klein?v=img1111"
+    assert nudeln["bild_gross"] == f"/api/mealwish/bild/{NUDELN}/gross?v=img1111"
 
     assert dishes[SCHNITZEL]["beilagen"] == [POMMES, REIS]
     assert dishes[SCHNITZEL]["gesperrt_bis"] == (today + timedelta(days=14)).isoformat()

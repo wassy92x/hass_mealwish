@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 from .conftest import MEALIE_HOST, MEALIE_TOKEN, NUDELN
 
 PDF = b"%PDF-1.7 erfunden"
-URL = f"/api/wunschteller/rezept/{NUDELN}"
+URL = f"/api/mealwish/rezept/{NUDELN}"
 MEALIE_PDF = f"{MEALIE_HOST}/api/recipes/nudeln-mit-sosse/exports/pdf?include_images=true"
 
 
@@ -54,8 +54,8 @@ async def test_unknown_recipe_and_errors(
 ) -> None:
     """Unbekannte Rezepte, fremde Inhalte und Fehler von Mealie gehen nicht durch."""
     client = await hass_client()
-    assert (await client.get("/api/wunschteller/rezept/unbekannt")).status == HTTPStatus.NOT_FOUND
-    assert (await client.get("/api/wunschteller/rezept/a_b")).status == HTTPStatus.BAD_REQUEST
+    assert (await client.get("/api/mealwish/rezept/unbekannt")).status == HTTPStatus.NOT_FOUND
+    assert (await client.get("/api/mealwish/rezept/a_b")).status == HTTPStatus.BAD_REQUEST
 
     aioclient_mock.get(MEALIE_PDF, content=b"<html>", headers={"Content-Type": "text/html"})
     assert (await client.get(URL)).status == HTTPStatus.BAD_GATEWAY
