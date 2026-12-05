@@ -460,6 +460,36 @@ const loadDateInput = (hass) => {
   return dateInputLoading ?? Promise.resolve(false);
 };
 
+// Popups als ha-dialog wie sonst in Home Assistant; bis es geladen ist, das des Browsers.
+function dialogTag(id) {
+  return customElements.get("ha-dialog")
+    ? `<ha-dialog id="${id}" class="${id}"></ha-dialog>`
+    : `<dialog id="${id}" class="${id}"></dialog>`;
+}
+
+function isHaDialog(dialog) {
+  return dialog?.localName === "ha-dialog";
+}
+
+function openDialog(dialog) {
+  if (isHaDialog(dialog)) dialog.open = true;
+  else if (!dialog.open) dialog.showModal();
+}
+
+function closeDialog(dialog) {
+  if (isHaDialog(dialog)) dialog.open = false;
+  else dialog.close();
+}
+
+// Titel und Knöpfe eines Popups in Kopf und Fuß des ha-dialog.
+function slotInto(dialog, content, selector, slot) {
+  dialog.querySelectorAll(`:scope > [slot="${slot}"]`).forEach((el) => el.remove());
+  const el = content.querySelector(selector);
+  if (!el) return;
+  el.slot = slot;
+  dialog.append(el);
+}
+
 const parseDay = (iso) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -759,11 +789,12 @@ class MealWishCard extends HTMLElement {
   // Fester Rahmen mit Popup daneben, damit ein offenes Rezept beim Neuzeichnen bleibt.
   _ensureFrame() {
     if (this._main) return;
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="main"></div><dialog id="pick" class="pick"><div id="pickbody"></div></dialog><dialog id="recipe" class="recipe"></dialog>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="main"></div>${dialogTag("pick")}${dialogTag("recipe")}`;
     this._main = this.shadowRoot.getElementById("main");
     const pick = this.shadowRoot.getElementById("pick");
+    pick.innerHTML = `<div id="pickbody"></div>`;
     pick.addEventListener("click", (ev) => {
-      if (ev.target === pick) pick.close();
+      if (ev.target === pick && !isHaDialog(pick)) pick.close();
       else this._onClick(ev);
     });
     // Datumsfeld des Browsers meldet „change“, das von Home Assistant „value-changed“.
@@ -778,18 +809,22 @@ class MealWishCard extends HTMLElement {
     pick.addEventListener("value-changed", (ev) => {
       if (ev.target.localName === "ha-date-input") onDate(ev.target.id, ev.detail?.value);
     });
-    pick.addEventListener("close", () => {
+    const onPickClosed = (ev) => {
+      if (ev.target !== pick) return;
       this._pending = null;
       this._selected = null;
       this._move = null;
       this.shadowRoot.getElementById("pickbody").innerHTML = "";
+      pick.querySelectorAll(":scope > [slot]").forEach((el) => el.remove());
       this.shadowRoot.querySelectorAll(".tile.selected").forEach((tile) => tile.classList.remove("selected"));
-    });
+    };
+    pick.addEventListener(isHaDialog(pick) ? "closed" : "close", onPickClosed);
     const dialog = this.shadowRoot.getElementById("recipe");
     dialog.addEventListener("click", (ev) => {
-      if (ev.target === dialog || ev.target.closest("[data-close]")) dialog.close();
+      if ((ev.target === dialog && !isHaDialog(dialog)) || ev.target.closest("[data-close]")) closeDialog(dialog);
     });
-    dialog.addEventListener("close", () => {
+    dialog.addEventListener(isHaDialog(dialog) ? "closed" : "close", (ev) => {
+      if (ev.target !== dialog) return;
       dialog.innerHTML = "";
       this._recipeToken = null;
       if (this._blobUrl) URL.revokeObjectURL(this._blobUrl);
@@ -1525,10 +1560,16 @@ class MealWishCard extends HTMLElement {
     const dialog = this.shadowRoot.getElementById("pick");
     const body = this.shadowRoot.getElementById("pickbody");
     if (!dialog || !html) return;
-    body.innerHTML = `${haIconButton("close pickclose", `data-action="cancel"`, "mdi:close", t("close"))}${html}`;
-    this._hydrateImages(body);
-    this._hydrateDates(body);
-    if (!dialog.open) dialog.showModal();
+    if (isHaDialog(dialog)) {
+      body.innerHTML = html;
+      slotInto(dialog, body, ".paneltitle", "headerTitle");
+      slotInto(dialog, body, ".actions", "footer");
+    } else {
+      body.innerHTML = `${haIconButton("close pickclose", `data-action="cancel"`, "mdi:close", t("close"))}${html}`;
+    }
+    this._hydrateImages(dialog);
+    this._hydrateDates(dialog);
+    openDialog(dialog);
   }
 
   // Datumsfeld wie sonst in Home Assistant; bis es geladen ist, das des Browsers.
@@ -1556,7 +1597,7 @@ class MealWishCard extends HTMLElement {
 
   _closePick() {
     const dialog = this.shadowRoot.getElementById("pick");
-    if (dialog?.open) dialog.close();
+    if (dialog?.open) closeDialog(dialog);
     else {
       this._pending = null;
       this._selected = null;
@@ -1582,7 +1623,17 @@ class MealWishCard extends HTMLElement {
       : "";
     const token = Symbol("recipe");
     this._recipeToken = token;
-    dialog.innerHTML = `
+    const closeButton = haButton("secondary", "data-close", t("close"));
+    if (isHaDialog(dialog)) {
+      dialog.width = "large";
+      dialog.headerTitle = meal.name;
+      dialog.headerSubtitle = meta;
+      const pdf = meal.recipe ? haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf")) : "";
+      dialog.innerHTML = `
+        ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
+        <div class="rbody"><div class="rwait">${meal.recipe ? t("recipeLoading") : t("noRecipe")}</div></div>
+        <div class="ractions" slot="footer">${mealie}${pdf}${closeButton}</div>`;
+    } else dialog.innerHTML = `
       <div class="rhead">${this._img(meal.image, meal.name, "rimg")}
         <div class="rtitle"><b>${esc(meal.name)}</b><div class="muted">${esc(meta)}</div></div>
         ${haIconButton("close", "data-close", "mdi:close", t("close"))}</div>
@@ -1590,11 +1641,11 @@ class MealWishCard extends HTMLElement {
       ${
         meal.recipe
           ? `<div class="rbody"><div class="rwait">${t("recipeLoading")}</div></div>
-             <div class="ractions">${mealie}${haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf"))}${haButton("secondary", "data-close", t("close"))}</div>`
+             <div class="ractions">${mealie}${haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf"))}${closeButton}</div>`
           : `<div class="rbody"><div class="rwait">${t("noRecipe")}</div></div>${mealie ? `<div class="ractions">${mealie}</div>` : ""}`
       }`;
     this._hydrateImages(dialog);
-    if (!dialog.open) dialog.showModal();
+    openDialog(dialog);
     if (!meal.recipe) return;
     const wait = dialog.querySelector(".rwait");
     const url = await this._sign(`${RECIPE_URL}/${meal.id}`);
@@ -1972,6 +2023,11 @@ const STYLE = `
   #pickbody .panel { border: none; padding: 0; }
   #pickbody .paneltitle { padding-right: 40px; }
   .pickclose { position: absolute; right: 10px; top: 10px; }
+  ha-dialog.pick #pickbody { padding: 0; }
+  ha-dialog.pick .paneltitle { padding: 0; font: inherit; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  ha-dialog .actions, ha-dialog .ractions { justify-content: flex-end; flex-wrap: wrap; gap: var(--ha-space-3, 12px); padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-4, 16px); border: none; }
+  ha-dialog.recipe .rdesc { padding: 0 0 8px; }
+  ha-dialog.recipe .rbody { height: max(300px, calc(100vh - 300px)); border-radius: 8px; overflow: hidden; }
   dialog.recipe { border: none; border-radius: 16px; padding: 0; width: min(920px, 96vw); height: min(92vh, 1200px); max-width: 96vw; max-height: 92vh; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 8px 32px rgba(0,0,0,0.35); }
   dialog.recipe[open] { display: flex; flex-direction: column; }
   dialog.recipe::backdrop { background: rgba(0,0,0,0.5); }
