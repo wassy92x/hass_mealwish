@@ -10,6 +10,7 @@
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
  *   Speiseplan als Tagesleiste ab heute; „Früher“ wechselt zu ebenso vielen vergangenen
  *   Tagen (nach rechts bis gestern gescrollt), „Heute“ rechts davon wieder zurück
+ *   (show_past: false blendet beide Knöpfe aus; Standard: gezeigt).
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
  *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
@@ -154,9 +155,11 @@ const TEXTS = {
     errMode: "mode must be “kids” or “adults”",
     errDays: "days must be a whole number from 1 to {max}",
     errView: "view must be “edit” or “read_only”",
+    errShowPast: "show_past must be true or false",
     edTitle: "Heading (optional, otherwise “Meal plan”)",
     edDays: "Number of days (1–{max}, empty = as long as the meal plan)",
     edView: "View",
+    edShowPast: "Show “Earlier” / “Today” button",
     edEdit: "Edit",
     edViewOnly: "View only",
     edTap: "Tap action (empty = open recipe)",
@@ -287,9 +290,11 @@ const TEXTS = {
     errMode: "mode muss „kids“ oder „adults“ sein",
     errDays: "days muss eine ganze Zahl von 1 bis {max} sein",
     errView: "view muss „edit“ oder „read_only“ sein",
+    errShowPast: "show_past muss true oder false sein",
     edTitle: "Überschrift (optional, sonst „Speiseplan“)",
     edDays: "Anzahl Tage (1–{max}, leer = so lang wie der Speiseplan)",
     edView: "Ansicht",
+    edShowPast: "Knopf „Früher“ / „Heute“ zeigen",
     edEdit: "Bearbeiten",
     edViewOnly: "Nur ansehen",
     edTap: "Aktion beim Tippen (leer = Rezept öffnen)",
@@ -399,6 +404,21 @@ const haButton = (kind, attrs, label) => {
   return `<ha-button class="habtn ${kind}" ${look} ${attrs}>${label}</ha-button>`;
 };
 
+// Symbolknopf wie in Home Assistant (ha-icon-button); fehlt es, ein schlichter Knopf.
+const haIconButton = (cls, attrs, icon, label) =>
+  customElements.get("ha-icon-button")
+    ? `<ha-icon-button class="${cls}" ${attrs} label="${label}"><ha-icon icon="${icon}"></ha-icon></ha-icon-button>`
+    : `<button class="${cls}" ${attrs} title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`;
+
+// Auswahl-Chip wie die Labels in Home Assistant (ha-label); fehlt es, ein schlichter Knopf.
+const haChip = (active, disabled, attrs, label, title = "") => {
+  const cls = `chip${active ? " active" : ""}${disabled ? " disabled" : ""}`;
+  const tip = title ? ` title="${esc(title)}"` : "";
+  return customElements.get("ha-label")
+    ? `<ha-label dense role="button" class="${cls}" tabindex="${disabled ? -1 : 0}" aria-disabled="${disabled}" aria-pressed="${active}" ${attrs}${tip}>${label}</ha-label>`
+    : `<button class="${cls}" ${attrs} ${disabled ? "disabled" : ""}${tip}>${label}</button>`;
+};
+
 // Auswahlfeld wie sonst in Home Assistant (ha-select); fehlt es, das des Browsers.
 const haSelect = (id, options, value) =>
   customElements.get("ha-select")
@@ -495,6 +515,9 @@ class MealWishCard extends HTMLElement {
     }
     if (config?.view !== undefined && !["read_only", "edit"].includes(config.view)) {
       throw new Error(t("errView"));
+    }
+    if (config?.show_past !== undefined && typeof config.show_past !== "boolean") {
+      throw new Error(t("errShowPast"));
     }
     this._config = { ...config, mode };
     if (this._data) this._render();
@@ -830,7 +853,8 @@ class MealWishCard extends HTMLElement {
     const pastDays = this._data.past ?? [];
     // „Früher“ ersetzt die Ansicht: ebenso viele Tage bis gestern wie sonst ab heute.
     const shown = this._shownDays;
-    const pastShown = pastDays.slice(-shown.length);
+    // Mit show_past: false gibt es keinen Blick zurück, die Leiste beginnt immer mit heute.
+    const pastShown = this._config.show_past === false ? [] : pastDays.slice(-shown.length);
     const showPast = this._showPast && pastShown.length > 0;
     const days = (showPast ? pastShown : shown)
       .map((day) => {
@@ -844,7 +868,7 @@ class MealWishCard extends HTMLElement {
           const inner = `${this._img(meal?.image, day.name, "dayimg")}<div class="dayname">${esc(day.name)}${side}</div>`;
           body = `<div class="daymeal">${inner}</div>`;
           if (adult) {
-            body += `<div class="dayactions"><button class="iconbtn" data-action="move" data-day="${day.date}" title="${t("move")}" aria-label="${t("move")}"><ha-icon icon="mdi:calendar-arrow-right"></ha-icon></button>${past ? "" : `<button class="iconbtn" data-action="strike" data-day="${day.date}" title="${t("strike")}" aria-label="${t("strike")}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>`}</div>`;
+            body += `<div class="dayactions">${haIconButton("iconbtn", `data-action="move" data-day="${day.date}"`, "mdi:calendar-arrow-right", t("move"))}${past ? "" : `${haIconButton("iconbtn", `data-action="strike" data-day="${day.date}"`, "mdi:delete-outline", t("strike"))}`}</div>`;
           }
         } else if (past) {
           body = `<div class="dayempty">–</div>`;
@@ -878,7 +902,7 @@ class MealWishCard extends HTMLElement {
                   : tile;
               }
               const buttons = icons
-                .map(([action, icon, label]) => `<button class="iconbtn" data-action="${action}" data-uid="${esc(e.uid)}" title="${label}" aria-label="${label}"><ha-icon icon="${icon}"></ha-icon></button>`)
+                .map(([action, icon, label]) => haIconButton("iconbtn", `data-action="${action}" data-uid="${esc(e.uid)}"`, icon, label))
                 .join("");
               return `<div class="planned"><button class="tilebtn" data-action="assign" data-uid="${esc(e.uid)}" title="${t("assignDay")}">${tile}</button><div class="dayactions">${buttons}</div></div>`;
             })
@@ -1050,13 +1074,13 @@ class MealWishCard extends HTMLElement {
         const taken = used.get(day.date);
         const label = day.date === this._data.today ? t("today") : shortDay(day.date);
         const title = taken ? t("alreadyTaken", { name: this._meal(taken.meal)?.name ?? "" }) : "";
-        return `<button class="chip ${pending.day === day.date ? "active" : ""}" data-action="wish-day" data-day="${day.date}" ${taken ? "disabled" : ""} title="${esc(title)}">${label}${taken ? " ✓" : ""}</button>`;
+        return haChip(pending.day === day.date, taken, `data-action="wish-day" data-day="${day.date}"`, `${label}${taken ? " ✓" : ""}`, title);
       })
       .join("");
     return `<div class="panel"><div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
       ${sides}
       <div class="sub">${t("forDay")}</div>
-      <div class="chips"><button class="chip ${pending.day ? "" : "active"}" data-action="wish-day" data-day="">${t("any")}</button>${dayChips}</div>
+      <div class="chips">${haChip(!pending.day, false, `data-action="wish-day" data-day=""`, t("any"))}${dayChips}</div>
       <div class="muted">${t("dayHint")}</div>
       <div class="actions">${haButton("primary", `data-action="confirm-wish"`, t("wishButton"))}${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div></div>`;
   }
@@ -1238,7 +1262,7 @@ class MealWishCard extends HTMLElement {
 
   _onClick(ev) {
     const el = ev.target.closest("[data-action]");
-    if (!el || el.disabled) return;
+    if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return;
     const { action } = el.dataset;
     switch (action) {
       case "recipe":
@@ -1467,7 +1491,7 @@ class MealWishCard extends HTMLElement {
       .map((d) => {
         const label = d.date === this._data.today ? t("today") : shortDay(d.date);
         const title = d.name ? t("alreadyTaken", { name: d.name }) : d.away ? t("youAreAway") : "";
-        return `<button class="chip ${move.to === d.date ? "active" : ""}" data-action="move-to" data-day="${d.date}" ${d.name ? "disabled" : ""} title="${esc(title)}">${label}${d.away && !d.name ? " ✈" : ""}</button>`;
+        return haChip(move.to === d.date, Boolean(d.name), `data-action="move-to" data-day="${d.date}"`, `${label}${d.away && !d.name ? " ✈" : ""}`, title);
       })
       .join("");
     const inChips = this._data.days.some((d) => d.date === move.to);
@@ -1488,7 +1512,7 @@ class MealWishCard extends HTMLElement {
       <div class="chips">${chips}</div>
       <div class="daypick">${this._dateField("movedate", t("later"), later)}</div>
       ${entry ? "" : `<div class="sub">${t("orNoDay")}</div>
-      <div class="chips"><button class="chip ${move.to === "" ? "active" : ""}" data-action="move-to" data-day="">${t("openChip")}</button></div>`}
+      <div class="chips">${haChip(move.to === "", false, `data-action="move-to" data-day=""`, t("openChip"))}</div>`}
       <div class="muted">${t("moveNote")}</div>
       <div class="actions">
         ${haButton("primary", `data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}`, `${entry ? t("fixButton") : t("moveButton")}${target ? ` ${esc(target)}` : ""}`)}
@@ -1501,7 +1525,7 @@ class MealWishCard extends HTMLElement {
     const dialog = this.shadowRoot.getElementById("pick");
     const body = this.shadowRoot.getElementById("pickbody");
     if (!dialog || !html) return;
-    body.innerHTML = `<button class="close pickclose" data-action="cancel" aria-label="${t("close")}" title="${t("close")}">✕</button>${html}`;
+    body.innerHTML = `${haIconButton("close pickclose", `data-action="cancel"`, "mdi:close", t("close"))}${html}`;
     this._hydrateImages(body);
     this._hydrateDates(body);
     if (!dialog.open) dialog.showModal();
@@ -1540,7 +1564,10 @@ class MealWishCard extends HTMLElement {
   }
 
   _recipeButton(meal) {
-    return meal.recipe ? `<button class="link" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</button>` : "";
+    if (!meal.recipe) return "";
+    return customElements.get("ha-button")
+      ? `<ha-button class="habtn reclink" size="small" appearance="plain" variant="brand" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</ha-button>`
+      : `<button class="link" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</button>`;
   }
 
   // Rezept-Popup: Die PDF kommt über Home Assistant aus Mealie und wird als Blob angezeigt,
@@ -1558,7 +1585,7 @@ class MealWishCard extends HTMLElement {
     dialog.innerHTML = `
       <div class="rhead">${this._img(meal.image, meal.name, "rimg")}
         <div class="rtitle"><b>${esc(meal.name)}</b><div class="muted">${esc(meta)}</div></div>
-        <button class="close" data-close aria-label="${t("close")}" title="${t("close")}">✕</button></div>
+        ${haIconButton("close", "data-close", "mdi:close", t("close"))}</div>
       ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
       ${
         meal.recipe
@@ -1688,6 +1715,7 @@ const PLAN_EDITOR_SCHEMA = [
       },
     },
   },
+  { name: "show_past", default: true, selector: { boolean: {} } },
   { name: "tap_action", selector: { ui_action: {} } },
   { name: "hold_action", selector: { ui_action: {} } },
   { name: "double_tap_action", selector: { ui_action: {} } },
@@ -1696,6 +1724,7 @@ const PLAN_EDITOR_LABELS = {
   title: "edTitle",
   days: "edDays",
   view: "edView",
+  show_past: "edShowPast",
   tap_action: "edTap",
   hold_action: "edHold",
   double_tap_action: "edDoubleTap",
@@ -1745,7 +1774,8 @@ class MealWishPlanCardEditor extends HTMLElement {
       this.appendChild(this._form);
     }
     if (this._hass) this._form.hass = this._hass;
-    this._form.data = this._config;
+    // Ohne Angabe ist der Knopf an; so zeigt es auch der Schalter.
+    this._form.data = { show_past: true, ...this._config };
   }
 
   _update(value) {
@@ -1754,6 +1784,8 @@ class MealWishPlanCardEditor extends HTMLElement {
       if (item === undefined || item === null || item === "") delete config[key];
     }
     if (config.days !== undefined) config.days = Math.min(Math.max(Math.round(Number(config.days)) || 1, 1), MAX_DAYS);
+    // Standard (an) nicht in die Konfiguration schreiben.
+    if (config.show_past === true) delete config.show_past;
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
@@ -1911,6 +1943,9 @@ const STYLE = `
   .planned .dayactions { justify-content: center; }
   .small { font-size: 0.8em; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  ha-label.chip { padding: 0; border: 1px solid var(--outline-color, var(--divider-color)); cursor: pointer; }
+  ha-label.chip.active { background: none; border-color: var(--primary-color); --ha-label-background-color: var(--primary-color); --ha-label-text-color: var(--text-primary-color, #fff); }
+  ha-label.chip.disabled { opacity: 0.45; cursor: default; }
   .chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--divider-color); }
   .chip.active { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
   .chip[disabled] { opacity: 0.45; cursor: default; }
@@ -1920,6 +1955,9 @@ const STYLE = `
   .wishday { font-size: 0.8em; color: var(--primary-color); }
   .daymeal { display: flex; flex-direction: column; gap: 4px; }
   .dayactions { display: flex; gap: 4px; justify-content: flex-end; margin-top: auto; }
+  ha-icon-button.iconbtn { width: auto; height: auto; border-radius: 0; --ha-icon-button-size: 32px; --ha-icon-button-padding-inline: 0; --mdc-icon-size: 20px; color: var(--secondary-text-color); }
+  ha-icon-button.iconbtn:hover { background: none; }
+  ha-icon-button.close { font-size: inherit; padding: 0; --ha-icon-button-size: 40px; --mdc-icon-size: 22px; }
   .iconbtn { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
   .iconbtn:hover, .iconbtn:focus-visible { background: var(--divider-color); color: var(--primary-text-color); }
   .moveimg .bigimg { width: 160px; }

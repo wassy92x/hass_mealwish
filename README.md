@@ -26,7 +26,8 @@ rolling meal plan for the next days and pictures from Mealie.
     free day or, without a day, to the planned meals, or remove it. The strip starts with
     today; the “Earlier” button on the left switches to the same number of past days
     (scrolled to yesterday), and “Today” on the right switches back. Adults can still move
-    past meals. Below are the planned meals without a day: a tap assigns a meal to a day, the
+    past meals. `show_past: false` hides the “Earlier” button, the strip then always starts
+    with today (default: shown). Below are the planned meals without a day: a tap assigns a meal to a day, the
     icon buttons mark it as cooked today or remove it. Wishes only count as planned once an
     adult confirms them; until then a kid can take back a wish at any time by tapping it
     again in the kids card. With `view: read_only` (“View only” in the card settings) the
