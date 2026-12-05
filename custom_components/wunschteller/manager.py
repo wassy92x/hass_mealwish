@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .access import Actor, Role, as_service_error, rule_context
-from .catalog import ENTRY_LUNCH, ENTRY_SIDE
+from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry
 from .const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
@@ -39,11 +39,14 @@ from .window import (
     find_entry,
     fix_without_day,
     free_slots,
+    lunch_days,
+    move_planned,
     plan_window,
     reconcile,
     remove_entry,
     side_for,
     strike_planned,
+    unschedule_planned,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -324,6 +327,63 @@ class PlanningManager:
                     _LOGGER.debug("Eintrag %s war in Mealie schon weg", plan_entry.mealplan_id)
                 strike_planned(draft, plan_entry.mealplan_id)
             return Outcome()
+
+        await self._run(change)
+        await self._refresh()
+
+    async def _delete_entries(self, entries: list[PlanEntry]) -> None:
+        for plan_entry in entries:
+            try:
+                await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
+            except ServiceValidationError:
+                _LOGGER.debug("Eintrag %s war in Mealie schon weg", plan_entry.mealplan_id)
+
+    async def async_move(self, actor: Actor, day: date, to_day: date | None) -> None:
+        """Festes Gericht eines Tages auf einen anderen Tag oder ohne Tag in den Speiseplan."""
+        self.require_adult(actor)
+        now = dt_util.now()
+
+        async def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
+            # Ein vergangener Tag darf Quelle sein (es gab es doch nicht), aber nie Ziel.
+            if to_day is not None and to_day < ctx.today:
+                raise RuleError("past_day")
+            entries = [
+                e for e in ctx.plan if e.day == day and e.entry_type in (ENTRY_LUNCH, ENTRY_SIDE)
+            ]
+            lunch = next((e for e in entries if e.entry_type == ENTRY_LUNCH and e.recipe_id), None)
+            if lunch is None or lunch.recipe_id is None:
+                raise RuleError("nothing_planned", day=day.isoformat())
+            if to_day == day:
+                return Outcome()
+            side_id = next(
+                (e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id), None
+            )
+            if to_day is None:
+                outcome = unschedule_planned(
+                    draft,
+                    ctx,
+                    mealplan_id=lunch.mealplan_id,
+                    recipe_id=lunch.recipe_id,
+                    side_id=side_id,
+                    uid=_new_uid(),
+                    now=now,
+                )
+                await self._delete_entries(entries)
+                return outcome
+            if to_day in lunch_days(ctx.plan):
+                key = "today_taken" if to_day == ctx.today else "day_taken"
+                raise RuleError(key, day=to_day.isoformat())
+            # Erst neu eintragen, dann den alten Tag leeren: scheitert Mealie, bleibt das Alte.
+            new_id = await self._set_meal(to_day, lunch.recipe_id, side_id)
+            await self._delete_entries(entries)
+            move_planned(
+                draft,
+                old_id=lunch.mealplan_id,
+                new_id=new_id,
+                day=to_day,
+                recipe_id=lunch.recipe_id,
+            )
+            return Outcome(cooked=[lunch.recipe_id] if to_day == ctx.today else [])
 
         await self._run(change)
         await self._refresh()

@@ -7,7 +7,7 @@ damit sie nichts selbst nachrechnen muss, was die Regeln schon wissen.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -16,7 +16,14 @@ from homeassistant.util import dt as dt_util
 
 from .access import Actor
 from .catalog import lunch_on
-from .const import CARD_DAYS_MAX, CONF_KIDS, CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, DOMAIN
+from .const import (
+    CARD_DAYS_MAX,
+    CARD_PAST_DAYS,
+    CONF_KIDS,
+    CONF_WINDOW_DAYS,
+    DEFAULT_WINDOW_DAYS,
+    DOMAIN,
+)
 from .data import WunschtellerConfigEntry
 from .models import PlanningState, WishStatus
 from .rules import RuleContext, locked_wish_uids, wish_budget
@@ -111,27 +118,28 @@ def build_situation(
     window_list = _entity_id(hass, f"{entry.entry_id}_fenster", "todo")
     window_days = int(entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
     absent = manager.absent_days()
-    days: list[dict[str, Any]] = []
-    # Mehr Tage als der Speiseplan lang ist, damit die Speiseplan-Karte weiter vorausschauen kann.
-    for offset in range(max(window_days, CARD_DAYS_MAX)):
-        day = today + timedelta(days=offset)
+
+    def plan_day(day: date) -> dict[str, Any]:
         meal = lunch_on(ctx.plan, day)
-        days.append(
-            {
-                "datum": day.isoformat(),
-                "gericht": meal.recipe_id if meal else None,
-                "name": meal.title if meal else None,
-                "beilage": meal.side_id if meal else None,
-                "beilage_name": meal.side_title if meal else None,
-                "abwesend": day in absent,
-                # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
-                "wunschtage": [
-                    {"person": w.person, "gericht": w.recipe_id}
-                    for w in state.wishes
-                    if w.status is WishStatus.OPEN and w.day == day
-                ],
-            }
-        )
+        return {
+            "datum": day.isoformat(),
+            "gericht": meal.recipe_id if meal else None,
+            "name": meal.title if meal else None,
+            "beilage": meal.side_id if meal else None,
+            "beilage_name": meal.side_title if meal else None,
+            "abwesend": day in absent,
+            # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
+            "wunschtage": [
+                {"person": w.person, "gericht": w.recipe_id}
+                for w in state.wishes
+                if w.status is WishStatus.OPEN and w.day == day
+            ],
+        }
+
+    # Mehr Tage als der Speiseplan lang ist, damit die Speiseplan-Karte weiter vorausschauen kann.
+    days = [plan_day(today + timedelta(days=i)) for i in range(max(window_days, CARD_DAYS_MAX))]
+    # Die letzten Tage für den Blick zurück in der Speiseplan-Karte.
+    past = [plan_day(today - timedelta(days=i)) for i in range(CARD_PAST_DAYS, 0, -1)]
 
     return {
         "ich": {"rolle": actor.role.value, "person": actor.person},
@@ -148,6 +156,7 @@ def build_situation(
         "familie_beliebt": dict(family),
         "fenster": window,
         "tage": days,
+        "vergangen": past,
         "fenster_liste": window_list,
         "entitaeten": [
             entity_id

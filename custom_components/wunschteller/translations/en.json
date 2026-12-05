@@ -311,6 +311,20 @@
           "description": "Day whose dish is removed."
         }
       }
+    },
+    "verschieben": {
+      "name": "Move",
+      "description": "Moves a day's fixed dish with its side to another day, or without a day to “coming for sure, day open”. Fulfilled wishes stay fulfilled. Adults only.",
+      "fields": {
+        "datum": {
+          "name": "Date",
+          "description": "Day whose dish is moved."
+        },
+        "nach": {
+          "name": "New day",
+          "description": "Leave empty to keep the dish without a day."
+        }
+      }
     }
   },
   "device_automation": {

@@ -311,6 +311,20 @@
           "description": "Tag, dessen Gericht gestrichen wird."
         }
       }
+    },
+    "verschieben": {
+      "name": "Verschieben",
+      "description": "Verschiebt das feste Gericht eines Tages mit seiner Beilage auf einen anderen Tag oder ohne Tag nach „Kommt sicher, Tag noch offen“. Erfüllte Wünsche bleiben erfüllt. Nur für Erwachsene.",
+      "fields": {
+        "datum": {
+          "name": "Datum",
+          "description": "Tag, dessen Gericht verschoben wird."
+        },
+        "nach": {
+          "name": "Neuer Tag",
+          "description": "Leer lassen, damit das Gericht ohne Tag sicher kommt."
+        }
+      }
     }
   },
   "device_automation": {

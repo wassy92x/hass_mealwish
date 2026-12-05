@@ -197,6 +197,55 @@ def strike_planned(state: PlanningState, mealplan_id: int) -> None:
         state.plan_links.remove(link)
 
 
+def _take_links(state: PlanningState, mealplan_id: int) -> list[str]:
+    """Verknüpfungen eines Mealie-Eintrags lösen; die Wünsche dazu zurückgeben."""
+    uids: list[str] = []
+    for link in [link for link in state.plan_links if link.mealplan_id == mealplan_id]:
+        uids += link.wish_uids
+        state.plan_links.remove(link)
+    return uids
+
+
+def move_planned(
+    state: PlanningState, *, old_id: int, new_id: int, day: date, recipe_id: str
+) -> None:
+    """Mealie-Eintrag auf einen anderen Tag verschoben: die erfüllten Wünsche ziehen mit."""
+    uids = _take_links(state, old_id)
+    for wish in state.wishes:
+        if wish.uid in uids and wish.fulfilled_by == f"mealie:{old_id}":
+            wish.fulfilled_by = f"mealie:{new_id}"
+    state.plan_links.append(PlanLink(new_id, day, recipe_id, wish_uids=uids))
+
+
+def unschedule_planned(
+    state: PlanningState,
+    ctx: RuleContext,
+    *,
+    mealplan_id: int,
+    recipe_id: str,
+    side_id: str | None,
+    uid: str,
+    now: datetime,
+) -> Outcome:
+    """Mealie-Eintrag ohne Tag weiter: festes Gericht im Speiseplan, Wünsche bleiben erfüllt."""
+    existing = next((e for e in state.window if e.recipe_id == recipe_id), None)
+    if existing is not None and existing.origin is Origin.FIXED:
+        raise RuleError("already_fixed", dish=ctx.catalog.name_of(recipe_id) or recipe_id)
+    uids = _take_links(state, mealplan_id)
+    if existing is not None:
+        # Ein Wunsch oder eine Idee zum selben Gericht geht im festen Eintrag auf.
+        state.window.remove(existing)
+    entry = WindowEntry(uid, recipe_id, Origin.FIXED, SlotType.WEEKEND, now)
+    entry.fixed_side_id = side_id
+    for wish in state.wishes:
+        if wish.uid in uids:
+            wish.fulfilled_by = uid
+    done = fulfil(state, recipe_id, now, by=uid)
+    entry.wish_uids = uids + [wish.uid for wish in done]
+    state.window.append(entry)
+    return Outcome(fulfilled=done)
+
+
 def remove_entry(state: PlanningState, uid: str, today: date, window_days: int) -> None:
     """Eintrag im Fenster streichen; das nächstbeste Gericht rückt beim Planen nach."""
     entry = find_entry(state, uid)

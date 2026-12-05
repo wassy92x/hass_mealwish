@@ -9,7 +9,7 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
   - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und der Speiseplan (`todo.speiseplan`)
   - `sensor.wunschteller_essen_heute` mit Bild
   - `sensor.wuensche_uebrig_<vorname>` je Kind: freie Wünsche, davon einfach und aufwendig
-  - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `katalog_abrufen`
+  - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `verschieben`, `katalog_abrufen`
   - Geräte-Auslöser „Gericht kommt in den Speiseplan“, „Wunsch erfüllt“, „Heute gekocht“
   - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
 - **Karten**, die die Integration selbst im Frontend anmeldet:
@@ -17,6 +17,9 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
   - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
     (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
     `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
+    Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag nach
+    „Kommt sicher, Tag noch offen“ verschieben oder streichen. Nach links lassen sich die
+    letzten 7 Tage einblenden; auch deren Gerichte können Erwachsene noch verschieben.
   - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
   Erinnerung, Ansage

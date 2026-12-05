@@ -33,6 +33,8 @@ ATTR_WUNSCHTAG = "wunschtag"
 SERVICE_FESTLEGEN = "festlegen"
 SERVICE_HEUTE_KOCHEN = "heute_kochen"
 SERVICE_STREICHEN = "streichen"
+SERVICE_VERSCHIEBEN = "verschieben"
+ATTR_NACH = "nach"
 
 FESTLEGEN_SCHEMA = vol.Schema(
     {
@@ -48,6 +50,10 @@ HEUTE_KOCHEN_SCHEMA = vol.Schema(
     }
 )
 STREICHEN_SCHEMA = vol.Schema({vol.Required(ATTR_DATUM): cv.date})
+# Ohne „nach“ kommt das Gericht in „Kommt sicher, Tag noch offen“.
+VERSCHIEBEN_SCHEMA = vol.Schema(
+    {vol.Required(ATTR_DATUM): cv.date, vol.Optional(ATTR_NACH): vol.Any(None, "", cv.date)}
+)
 
 WUENSCHEN_SCHEMA = vol.Schema(
     {
@@ -189,11 +195,22 @@ def async_setup_services(hass: HomeAssistant) -> None:
             resolve_actor(call.hass, entry, call.context), day
         )
 
+    async def verschieben(call: ServiceCall) -> None:
+        entry = _loaded_entry(call.hass)
+        day = as_date(call.data[ATTR_DATUM])
+        assert day is not None
+        await entry.runtime_data.manager.async_move(
+            resolve_actor(call.hass, entry, call.context), day, as_date(call.data.get(ATTR_NACH))
+        )
+
     hass.services.async_register(DOMAIN, SERVICE_FESTLEGEN, festlegen, schema=FESTLEGEN_SCHEMA)
     hass.services.async_register(
         DOMAIN, SERVICE_HEUTE_KOCHEN, heute_kochen, schema=HEUTE_KOCHEN_SCHEMA
     )
     hass.services.async_register(DOMAIN, SERVICE_STREICHEN, streichen, schema=STREICHEN_SCHEMA)
+    hass.services.async_register(
+        DOMAIN, SERVICE_VERSCHIEBEN, verschieben, schema=VERSCHIEBEN_SCHEMA
+    )
 
     hass.services.async_register(
         DOMAIN,

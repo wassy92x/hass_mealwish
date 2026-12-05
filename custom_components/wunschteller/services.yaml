@@ -46,3 +46,12 @@ streichen:
       required: true
       selector:
         date:
+verschieben:
+  fields:
+    datum:
+      required: true
+      selector:
+        date:
+    nach:
+      selector:
+        date:

@@ -144,6 +144,7 @@ async def test_only_adults(hass: HomeAssistant, loaded_entry: MockConfigEntry) -
         (f"{DOMAIN}.heute_kochen", {"rezept_id": SUPPE}),
         ("todo.update_item", {"entity_id": WINDOW, "item": item["uid"], "status": "completed"}),
         ("todo.remove_item", {"entity_id": WINDOW, "item": item["uid"]}),
+        (f"{DOMAIN}.verschieben", {"datum": "2026-12-06"}),
     ]
     for service, data in calls:
         with pytest.raises(ServiceValidationError) as err:
@@ -217,6 +218,97 @@ async def test_fix_with_day_and_strike(
     assert fake_mealie.plan == []
     assert _wish_state(loaded_entry, uid) is WishStatus.OPEN
     assert [i["summary"] for i in await _window(hass)] == ["Gemüsesuppe"]
+
+
+async def test_move_to_other_day_and_back_to_list(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Verschieben nimmt Beilage und erfüllte Wünsche mit; ohne neuen Tag in die Liste."""
+    uid = await _wish(hass, KID_1, SCHNITZEL, POMMES)
+    day = today + timedelta(days=2)
+    await _call(
+        hass, f"{DOMAIN}.festlegen", rezept_id=SCHNITZEL, beilage_id=POMMES, datum=day.isoformat()
+    )
+    await hass.async_block_till_done()
+
+    target = today + timedelta(days=4)
+    await _call(hass, f"{DOMAIN}.verschieben", datum=day.isoformat(), nach=target.isoformat())
+    await hass.async_block_till_done()
+    assert sorted(_lunches(fake_mealie)) == [(target, "lunch", SCHNITZEL), (target, "side", POMMES)]
+    assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
+    state = loaded_entry.runtime_data.store.state
+    (link,) = state.plan_links
+    assert link.day == target and uid in link.wish_uids
+
+    # Ziel belegt, leerer Tag, Vergangenheit
+    fake_mealie.plan.append(plan_item(50, day, "lunch", SUPPE, "Gemüsesuppe"))
+    await loaded_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    for data, key in (
+        ({"datum": target.isoformat(), "nach": day.isoformat()}, "day_taken"),
+        ({"datum": (today + timedelta(days=5)).isoformat()}, "nothing_planned"),
+        (
+            {"datum": target.isoformat(), "nach": (today - timedelta(days=1)).isoformat()},
+            "past_day",
+        ),
+    ):
+        with pytest.raises(ServiceValidationError) as err:
+            await _call(hass, f"{DOMAIN}.verschieben", **data)
+        assert err.value.translation_key == key
+
+    # Ohne neuen Tag: kommt sicher, Tag noch offen; der Wunsch bleibt erfüllt.
+    await _call(hass, f"{DOMAIN}.verschieben", datum=target.isoformat())
+    await hass.async_block_till_done()
+    assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
+    state = loaded_entry.runtime_data.store.state
+    entry = next(e for e in state.window if e.recipe_id == SCHNITZEL)
+    assert entry.origin is Origin.FIXED
+    assert entry.fixed_side_id == POMMES
+    assert uid in entry.wish_uids
+    assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
+    assert not [link for link in state.plan_links if link.recipe_id == SCHNITZEL]
+
+    # Löschen aus dem Speiseplan gibt den Wunsch zurück wie beim festen Gericht ohne Tag.
+    await _call(hass, "todo.remove_item", entity_id=WINDOW, item=entry.uid)
+    assert _wish_state(loaded_entry, uid) is WishStatus.OPEN
+
+
+async def test_move_to_today_counts_as_cooked(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Auf heute verschoben zählt wie heute gekocht."""
+    events = async_capture_events(hass, EVENT_TYPE)
+    day = today + timedelta(days=1)
+    await _call(hass, f"{DOMAIN}.festlegen", rezept_id=SUPPE, datum=day.isoformat())
+    await _call(hass, f"{DOMAIN}.verschieben", datum=day.isoformat(), nach=today.isoformat())
+    await hass.async_block_till_done()
+    assert _lunches(fake_mealie) == [(today, "lunch", SUPPE)]
+    assert [e.data["typ"] for e in events if e.data["typ"] == "heute_gekocht"] == ["heute_gekocht"]
+
+
+async def test_move_from_past_day(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Ein Gericht von gestern lässt sich noch verschieben, auf einen Tag oder in die Liste."""
+    yesterday = today - timedelta(days=1)
+    fake_mealie.plan.append(plan_item(60, yesterday, "lunch", SUPPE, "Gemüsesuppe"))
+    await loaded_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    target = today + timedelta(days=3)
+    await _call(hass, f"{DOMAIN}.verschieben", datum=yesterday.isoformat(), nach=target.isoformat())
+    await hass.async_block_till_done()
+    assert _lunches(fake_mealie) == [(target, "lunch", SUPPE)]
+
+    fake_mealie.plan.append(plan_item(61, yesterday, "lunch", SCHNITZEL, "Schnitzel"))
+    await loaded_entry.runtime_data.coordinator.async_refresh()
+    await _call(hass, f"{DOMAIN}.verschieben", datum=yesterday.isoformat())
+    await hass.async_block_till_done()
+    assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
+    entry = next(
+        e for e in loaded_entry.runtime_data.store.state.window if e.recipe_id == SCHNITZEL
+    )
+    assert entry.origin is Origin.FIXED
 
 
 async def test_fix_without_day(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
