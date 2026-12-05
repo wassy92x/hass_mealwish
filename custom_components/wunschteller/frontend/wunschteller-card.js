@@ -11,9 +11,7 @@
  *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
- *   oder entfernen sie. Dahinter „Vorschläge“: Wünsche und Ideen aus der Planung, die
- *   Erwachsene übernehmen, einem Tag zuordnen oder entfernen; Kinder können ihre
- *   Wünsche bis dahin zurücknehmen.
+ *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
  *   allen Texten werden {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}
  *   und {{ beilage }} des angetippten Tages eingesetzt. Ohne tap_action öffnet ein
@@ -486,8 +484,8 @@ class WunschtellerCard extends HTMLElement {
         return `<div class="day${day.datum === this._data.heute ? " today" : ""}${past ? " past" : ""}${active}" data-day-tile="${day.datum}"${active ? ` role="button" tabindex="0"` : ""}><div class="daylabel">${label}</div>${body}${hintHtml}</div>`;
       })
       .join("");
-    // Ohne Tag: „Geplante Gerichte“ sind von Erwachsenen bestätigt, „Vorschläge“ sind
-    // Wünsche und Ideen, die die Planung vorschlägt und die erst ein Erwachsener übernimmt.
+    // Ohne Tag: nur „Geplante Gerichte“, die Erwachsene bestätigt haben. Vorschläge der
+    // Planung (Wünsche, Ideen) erscheinen hier nicht.
     const entryRow = (title, entries, icons) =>
       entries.length
         ? `<div class="sub">${title}</div><div class="row">${entries
@@ -511,14 +509,6 @@ class WunschtellerCard extends HTMLElement {
         this._data.fenster.filter((e) => e.herkunft === "fixed"),
         [
           ["cook-entry", "mdi:pot-steam-outline", "Heute gekocht"],
-          ["remove-entry", "mdi:delete-outline", "Entfernen"],
-        ],
-      ) +
-      entryRow(
-        "Vorschläge",
-        this._data.fenster.filter((e) => e.herkunft !== "fixed"),
-        [
-          ["accept-entry", "mdi:check-circle-outline", "Übernehmen (ohne Tag)"],
           ["remove-entry", "mdi:delete-outline", "Entfernen"],
         ],
       );
@@ -926,17 +916,6 @@ class WunschtellerCard extends HTMLElement {
         );
         break;
       }
-      case "accept-entry": {
-        // Vorschlag ohne Tag übernehmen: wird zum geplanten Gericht, der Wunsch ist erfüllt.
-        const entry = this._data.fenster.find((x) => x.uid === el.dataset.uid);
-        if (!entry) break;
-        const data = { rezept_id: entry.gericht };
-        const side = this._entrySide(entry);
-        if (side) data.beilage_id = side;
-        const name = this._dish(entry.gericht)?.name ?? "Gericht";
-        this._run(`${name} übernommen`, () => this._hass.callService(DOMAIN, "festlegen", data));
-        break;
-      }
       case "remove-entry": {
         const name = this._dish(this._data.fenster.find((x) => x.uid === el.dataset.uid)?.gericht)?.name ?? "Gericht";
         if (!confirm(`${name} entfernen?`)) break;
@@ -1061,7 +1040,7 @@ class WunschtellerCard extends HTMLElement {
     const later = move.to && !inChips ? move.to : "";
     const target =
       move.to === null ? "" : move.to === "" ? "ohne Tag zu den geplanten Gerichten" : `${entry ? "für" : "auf"} ${shortDay(move.to)}`;
-    const since = entry ? (entry.herkunft === "fixed" ? "geplant, Tag noch offen" : "Vorschlag") : from ? (from.datum === this._data.heute ? "heute" : shortDay(from.datum)) : "";
+    const since = entry ? "geplant, Tag noch offen" : from ? (from.datum === this._data.heute ? "heute" : shortDay(from.datum)) : "";
     return `<div class="panel">
       <div class="paneltitle">${esc(name)}${esc(side)} ${entry ? "einem Tag zuordnen" : "verschieben"}</div>
       <div class="muted">Bisher: ${esc(since)}</div>
