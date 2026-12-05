@@ -2,7 +2,8 @@
  * Wunschteller – Dashboard-Karten der Integration „Wunschteller“.
  *
  * wunschteller-card mit „modus“:
- *   kinder      Personenwahl, Vorschläge, Bildraster, Beilagen, Wünschen
+ *   kinder      Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
+ *               Bildraster, Beilagen, Wünschen
  *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
  * wunschteller-speiseplan-card:
  *   ansicht: bearbeiten (Standard) oder ansehen; beim Ansehen gibt es auch für
@@ -549,32 +550,47 @@ class WunschtellerCard extends HTMLElement {
   _kidsHtml() {
     const kid = this._kid;
     const me = this._data.ich;
-    const picker =
+    const people =
       me.rolle === "kid"
         ? ""
-        : `<section class="people">${this._data.kinder
+        : `<div class="people">${this._data.kinder
             .map(
               (k) =>
                 `<button class="person ${k.person === this._person ? "active" : ""}" data-action="person" data-person="${esc(k.person)}">${this._avatar(k, "avatar big")}<span>${esc(k.name)}</span></button>`,
             )
-            .join("")}</section>`;
+            .join("")}</div>`;
+    // Zähler grau rechts neben den Personen; darunter die offenen Wünsche aller Kinder.
+    const picker = `<section class="kidhead">${people}${kid ? `<div class="counter">${esc(this._counterText(kid))}</div>` : ""}</section>`;
     if (!kid) {
       return `${picker}<div class="msg">${this._data.kinder.length ? "Wer wünscht sich etwas? Tippe auf dein Bild." : "Es sind noch keine Kinder eingerichtet."}</div>`;
     }
     return `${picker}
-      <section id="kidstatus">${this._kidStatusHtml(kid)}</section>
+      <section id="allwishes">${this._allWishesHtml(kid)}</section>
       <section id="suggestions">${this._suggestionsHtml(kid)}</section>
       ${this._controlsHtml()}
       <section id="grid" class="grid">${this._gridHtml()}</section>`;
   }
 
-  _kidStatusHtml(kid) {
-    const counter =
-      kid.frei === 0
-        ? "Deine Wunschliste ist voll. Tippe ein Gericht an, um einen Wunsch zu tauschen."
-        : `Noch ${kid.frei} ${kid.frei === 1 ? "Wunsch" : "Wünsche"} frei: ${kid.einfach_frei ?? kid.frei} einfach, ${kid.aufwendig_frei} aufwendig.`;
-    const drag = `<span class="dragme" data-drag="1" title="Auf ein Gericht ziehen">${this._avatar(kid, "avatar")}</span>`;
-    return `<div class="counter">${drag}<span>${esc(counter)}</span></div>`;
+  _counterText(kid) {
+    return kid.frei === 0
+      ? "Deine Wunschliste ist voll. Tippe ein Gericht an, um einen Wunsch zu tauschen."
+      : `Noch ${kid.frei} ${kid.frei === 1 ? "Wunsch" : "Wünsche"} frei: ${kid.einfach_frei ?? kid.frei} einfach, ${kid.aufwendig_frei} aufwendig.`;
+  }
+
+  // Offene Wünsche aller Kinder; die eigenen lassen sich hier per Tipp zurücknehmen.
+  _allWishesHtml(kid) {
+    const items = this._data.kinder.flatMap((k) => k.wuensche.map((wish) => ({ k, wish })));
+    if (!items.length) return "";
+    const tiles = items
+      .map(({ k, wish }) => {
+        const day = wish.wunschtag ? `<div class="wishday">Wunschtag ${esc(shortDay(wish.wunschtag))}</div>` : "";
+        const inner = this._miniTile(wish.gericht, wish.beilage, `<div class="who">${this._avatar(k, "badge")} ${esc(k.name)}</div>${day}`);
+        return k.person === kid.person
+          ? `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`
+          : inner;
+      })
+      .join("");
+    return `<div class="sub">Offene Wünsche</div><div class="row">${tiles}</div>`;
   }
 
   _suggestionsHtml(kid) {
@@ -781,7 +797,6 @@ class WunschtellerCard extends HTMLElement {
       this._ui.shown = CHUNK;
       this._renderPart("grid", this._gridHtml());
     });
-    root.querySelectorAll("[data-drag]").forEach((el) => el.addEventListener("pointerdown", (ev) => this._startDrag(ev)));
   }
 
   _observeSentinel() {
@@ -1211,40 +1226,6 @@ class WunschtellerCard extends HTMLElement {
   _toast(message) {
     this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
   }
-
-  // Eigenes Bild auf eine Kachel ziehen (Maus und Finger).
-  _startDrag(ev) {
-    const kid = this._kid;
-    if (!kid) return;
-    ev.preventDefault();
-    const ghost = document.createElement("div");
-    ghost.className = "ghost";
-    ghost.innerHTML = this._avatar(kid, "avatar big");
-    this.shadowRoot.appendChild(ghost);
-    const move = (e) => {
-      ghost.style.transform = `translate(${e.clientX - 28}px, ${e.clientY - 28}px)`;
-      this._dropTarget(e)?.classList.add("droptarget");
-      this.shadowRoot.querySelectorAll(".droptarget").forEach((t) => t !== this._dropTarget(e) && t.classList.remove("droptarget"));
-    };
-    const up = (e) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      ghost.remove();
-      const tile = this._dropTarget(e);
-      this.shadowRoot.querySelectorAll(".droptarget").forEach((t) => t.classList.remove("droptarget"));
-      if (tile && e.type === "pointerup") this._kidPick(tile.dataset.dish);
-    };
-    move(ev);
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-  }
-
-  _dropTarget(e) {
-    const el = this.shadowRoot.elementFromPoint?.(e.clientX, e.clientY);
-    return el?.closest?.(".tile") ?? null;
-  }
 }
 
 const PLAN_EDITOR_SCHEMA = [
@@ -1385,9 +1366,8 @@ const STYLE = `
   .avatar.big { width: 64px; height: 64px; }
   .initials { display: inline-flex; align-items: center; justify-content: center; background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; }
   .avatar.big.initials { font-size: 1.4em; }
-  .counter { display: flex; align-items: center; gap: 10px; font-size: 1.05em; }
-  .dragme { cursor: grab; touch-action: none; }
-  .ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 10; opacity: 0.85; }
+  .kidhead { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
+  .counter { color: var(--secondary-text-color); font-size: 0.9em; flex: 1 1 200px; }
   .panel { border-radius: 14px; border: 1px solid var(--divider-color); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .paneltitle { font-weight: 600; font-size: 1.05em; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -1411,7 +1391,6 @@ const STYLE = `
   .tile.own { border-color: var(--primary-color); }
   .tile.selected { border-color: var(--accent-color, var(--primary-color)); background: var(--secondary-background-color); }
   .tile.dim .tileimg, .tile.dim .tilename { opacity: 0.45; filter: grayscale(0.7); }
-  .tile.droptarget { outline: 3px dashed var(--primary-color); outline-offset: -3px; }
   .imgwrap { position: relative; }
   .tileimg { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
   .badges { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
