@@ -39,7 +39,7 @@ async def test_sensor_today(hass: HomeAssistant, loaded_entry: MockConfigEntry) 
     state = hass.states.get(_sensor_id(hass, loaded_entry))
     assert state.state == "Schnitzel mit Pommes"
     assert state.attributes["planned"] is True
-    assert state.attributes["dish"] == "Schnitzel"
+    assert state.attributes["meal"] == "Schnitzel"
     assert state.attributes["recipe_id"] == SCHNITZEL
     assert state.attributes["sides"] == "Pommes"
     assert state.attributes["side_recipe_ids"] == [POMMES]
@@ -181,30 +181,30 @@ async def test_get_catalog(hass: HomeAssistant, loaded_entry: MockConfigEntry, t
     response = await hass.services.async_call(
         DOMAIN, "get_catalog", blocking=True, return_response=True
     )
-    assert response["heute"] == today.isoformat()
-    assert response["kategorien"] == ["Fleisch", "Pasta", "Suppe", "Vegetarisch"]
-    dishes = {dish["id"]: dish for dish in response["gerichte"]}
-    assert [dish["name"] for dish in response["gerichte"]] == [
+    assert response["today"] == today.isoformat()
+    assert response["categories"] == ["Fleisch", "Pasta", "Suppe", "Vegetarisch"]
+    meals = {meal["id"]: meal for meal in response["meals"]}
+    assert [meal["name"] for meal in response["meals"]] == [
         "Gemüsesuppe",
         "Nudeln mit Soße",
         "Schnitzel",
     ]
 
-    nudeln = dishes[NUDELN]
-    assert nudeln["schnell"] is True
-    assert nudeln["zuletzt_gekocht"] == (today - timedelta(days=3)).isoformat()
-    assert nudeln["gesperrt_bis"] == (today + timedelta(days=11)).isoformat()
-    assert nudeln["geplant_am"] is None
-    assert nudeln["bild"] == f"/api/mealwish/image/{NUDELN}/small?v=img1111"
-    assert nudeln["bild_gross"] == f"/api/mealwish/image/{NUDELN}/large?v=img1111"
+    nudeln = meals[NUDELN]
+    assert nudeln["quick"] is True
+    assert nudeln["last_cooked"] == (today - timedelta(days=3)).isoformat()
+    assert nudeln["blocked_until"] == (today + timedelta(days=11)).isoformat()
+    assert nudeln["planned_on"] is None
+    assert nudeln["image"] == f"/api/mealwish/image/{NUDELN}/small?v=img1111"
+    assert nudeln["image_large"] == f"/api/mealwish/image/{NUDELN}/large?v=img1111"
 
-    assert dishes[SCHNITZEL]["beilagen"] == [POMMES, REIS]
-    assert dishes[SCHNITZEL]["gesperrt_bis"] == (today + timedelta(days=14)).isoformat()
+    assert meals[SCHNITZEL]["sides"] == [POMMES, REIS]
+    assert meals[SCHNITZEL]["blocked_until"] == (today + timedelta(days=14)).isoformat()
     # Abendessen zählt nicht als gekocht; das Mittagessen in zwei Tagen ist geplant.
-    assert dishes[SUPPE]["zuletzt_gekocht"] is None
-    assert dishes[SUPPE]["geplant_am"] == (today + timedelta(days=2)).isoformat()
+    assert meals[SUPPE]["last_cooked"] is None
+    assert meals[SUPPE]["planned_on"] == (today + timedelta(days=2)).isoformat()
 
-    assert [side["name"] for side in response["beilagen"]] == ["Pommes", "Reis"]
+    assert [side["name"] for side in response["sides"]] == ["Pommes", "Reis"]
 
 
 async def test_get_catalog_not_loaded(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:

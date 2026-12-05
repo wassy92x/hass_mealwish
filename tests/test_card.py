@@ -5,10 +5,13 @@ Alle Daten sind frei erfunden.
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import Context, HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -77,57 +80,57 @@ async def test_situation_for_the_card(
     await hass.async_block_till_done()
 
     response = await _catalog(hass)
-    assert response["ich"] == {"rolle": "adult", "person": None}
-    assert response["grenzen"] == {
-        "wuensche": 7,
-        "einfach": 7,
-        "aufwendig": 2,
-        "sperrtage": 14,
-        "tage": 7,
+    assert response["me"] == {"role": "adult", "person": None}
+    assert response["limits"] == {
+        "wishes": 7,
+        "easy": 7,
+        "elaborate": 2,
+        "block_days": 14,
+        "days": 7,
     }
 
-    kids = {kid["person"]: kid for kid in response["kinder"]}
+    kids = {kid["person"]: kid for kid in response["kids"]}
     assert set(kids) == {KID_1, KID_2}
     one = kids[KID_1]
     assert one["name"] == "Mia"  # nur der Vorname
-    assert one["liste"] == "todo.wishes_kind_eins"
-    assert [w["gericht"] for w in one["wuensche"]] == [NUDELN, SCHNITZEL]
+    assert one["list"] == "todo.wishes_kind_eins"
+    assert [w["meal"] for w in one["wishes"]] == [NUDELN, SCHNITZEL]
     # Wünsche im Fenster sind nur Vorschläge und bleiben zurücknehmbar.
-    assert all("gesperrt" not in w for w in one["wuensche"])
-    assert one["frei"] == 5
-    assert one["aufwendig_frei"] == 1
-    assert one["beliebt"] == {NUDELN: 1, SCHNITZEL: 1}
-    assert one["beilage_vorauswahl"] == {SCHNITZEL: [POMMES]}
-    assert one["wartet_tage"] == 0
-    assert kids[KID_2]["wuensche"] == []
-    assert kids[KID_2]["wartet_tage"] is None
-    assert response["familie_beliebt"] == {NUDELN: 1, SCHNITZEL: 1}
+    assert all("gesperrt" not in w for w in one["wishes"])
+    assert one["free"] == 5
+    assert one["elaborate_free"] == 1
+    assert one["popular"] == {NUDELN: 1, SCHNITZEL: 1}
+    assert one["preferred_sides"] == {SCHNITZEL: [POMMES]}
+    assert one["waiting_days"] == 0
+    assert kids[KID_2]["wishes"] == []
+    assert kids[KID_2]["waiting_days"] is None
+    assert response["family_popular"] == {NUDELN: 1, SCHNITZEL: 1}
 
-    window = {entry["gericht"]: entry for entry in response["fenster"]}
+    window = {entry["meal"]: entry for entry in response["window"]}
     assert set(window) >= {NUDELN, SCHNITZEL}
-    assert window[SCHNITZEL]["herkunft"] == "wish"
-    assert window[SCHNITZEL]["beilagen"] == [{"person": KID_1, "beilagen": [POMMES]}]
-    assert window[SCHNITZEL]["beschreibung"].startswith("Wunsch: Mia")
+    assert window[SCHNITZEL]["origin"] == "wish"
+    assert window[SCHNITZEL]["sides"] == [{"person": KID_1, "sides": [POMMES]}]
+    assert window[SCHNITZEL]["description"].startswith("Wunsch: Mia")
 
-    days = response["tage"]
+    days = response["days"]
     # Mehr Tage als der Speiseplan, damit die Speiseplan-Karte weiter vorausschauen kann.
     assert len(days) == 14
-    assert days[0]["datum"] == today.isoformat()
+    assert days[0]["date"] == today.isoformat()
     assert days[0]["name"] is None
-    assert days[2]["gericht"] == SUPPE
+    assert days[2]["meal"] == SUPPE
     assert days[2]["name"] == "Gemüsesuppe"
     # „Früher“ zeigt ebenso viele Tage bis gestern.
-    past = response["vergangen"]
+    past = response["past"]
     assert len(past) == len(days)
-    assert past[0]["datum"] == (today - timedelta(days=14)).isoformat()
-    assert past[-1]["datum"] == (today - timedelta(days=1)).isoformat()
+    assert past[0]["date"] == (today - timedelta(days=14)).isoformat()
+    assert past[-1]["date"] == (today - timedelta(days=1)).isoformat()
 
-    assert response["fenster_liste"] == "todo.planned_dishes"
+    assert response["window_list"] == "todo.planned_meals"
     # Der Sensor heißt im Test-HA englisch; die Karte nimmt die Adresse aus der Antwort.
-    sensors = [e for e in response["entitaeten"] if e.startswith("sensor.mealwish_")]
+    sensors = [e for e in response["entities"] if e.startswith("sensor.mealwish_")]
     assert len(sensors) == 1
-    assert set(response["entitaeten"]) - set(sensors) == {
-        "todo.planned_dishes",
+    assert set(response["entities"]) - set(sensors) == {
+        "todo.planned_meals",
         "todo.wishes_kind_eins",
         "todo.wishes_kind_zwei",
     }
@@ -137,13 +140,13 @@ async def test_role_of_the_caller(hass: HomeAssistant, loaded_entry: MockConfigE
     """Die Karte erfährt, wer sie bedient, und blendet danach Personenwahl und Knöpfe aus."""
     kitchen = await hass.auth.async_create_user("Küche")
     response = await _catalog(hass, Context(user_id=kitchen.id))
-    assert response["ich"] == {"rolle": "shared", "person": None}
+    assert response["me"] == {"role": "shared", "person": None}
 
     kid_user = await hass.auth.async_create_user("Kind Eins")
     state = hass.states.get(KID_1)
     hass.states.async_set(KID_1, state.state, {**state.attributes, "user_id": kid_user.id})
     response = await _catalog(hass, Context(user_id=kid_user.id))
-    assert response["ich"] == {"rolle": "kid", "person": KID_1}
+    assert response["me"] == {"role": "kid", "person": KID_1}
 
 
 async def test_wish_day_is_a_hint(
@@ -170,17 +173,17 @@ async def test_wish_day_is_a_hint(
     assert items["todo.wishes_kind_eins"]["items"][0]["due"] == day.isoformat()
 
     response = await _catalog(hass)
-    one = next(k for k in response["kinder"] if k["person"] == KID_1)
-    assert one["wuensche"][0]["wunschtag"] == day.isoformat()
-    hint_day = next(d for d in response["tage"] if d["datum"] == day.isoformat())
-    assert hint_day["wunschtage"] == [
-        {"person": KID_1, "gericht": NUDELN},
-        {"person": KID_2, "gericht": NUDELN},
+    one = next(k for k in response["kids"] if k["person"] == KID_1)
+    assert one["wishes"][0]["wish_day"] == day.isoformat()
+    hint_day = next(d for d in response["days"] if d["date"] == day.isoformat())
+    assert hint_day["wish_days"] == [
+        {"person": KID_1, "meal": NUDELN},
+        {"person": KID_2, "meal": NUDELN},
     ]
     # Mealie bekommt nichts: Der Tag ist nur ein Hinweis.
     assert hint_day["name"] is None
-    entry = next(e for e in response["fenster"] if e["gericht"] == NUDELN)
-    assert "wünscht sich" in entry["beschreibung"]
+    entry = next(e for e in response["window"] if e["meal"] == NUDELN)
+    assert "wünscht sich" in entry["description"]
 
 
 async def test_link_to_mealie(
@@ -190,8 +193,8 @@ async def test_link_to_mealie(
     aioclient_mock.get(f"{MEALIE_HOST}/api/groups/self", json={"slug": "familie"})
     for _ in range(2):
         response = await _catalog(hass)
-    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
-    assert dish["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
+    meal = next(d for d in response["meals"] if d["id"] == SCHNITZEL)
+    assert meal["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
     assert aioclient_mock.call_count == 1
     assert aioclient_mock.mock_calls[0][3]["Authorization"] == f"Bearer {MEALIE_TOKEN}"
 
@@ -211,8 +214,8 @@ async def test_link_external_address(
     await hass.async_block_till_done()
     aioclient_mock.get("http://mealie:9000/api/groups/self", json={"slug": "familie"})
     response = await _catalog(hass)
-    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
-    assert dish["mealie"] == "https://mealie.example.test/g/familie/r/schnitzel"
+    meal = next(d for d in response["meals"] if d["id"] == SCHNITZEL)
+    assert meal["mealie"] == "https://mealie.example.test/g/familie/r/schnitzel"
 
 
 async def test_link_ignores_internal_address(
@@ -225,8 +228,8 @@ async def test_link_ignores_internal_address(
     await hass.async_block_till_done()
     aioclient_mock.get("http://mealie:9000/api/groups/self", json={"slug": "familie"})
     response = await _catalog(hass)
-    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
-    assert dish["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
+    meal = next(d for d in response["meals"] if d["id"] == SCHNITZEL)
+    assert meal["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
 
 
 async def test_link_without_group(
@@ -236,6 +239,20 @@ async def test_link_without_group(
     aioclient_mock.get(f"{MEALIE_HOST}/api/groups/self", status=500)
     for _ in range(2):
         response = await _catalog(hass)
-    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
-    assert dish["mealie"] == f"{MEALIE_HOST}/g/home/r/schnitzel"
+    meal = next(d for d in response["meals"] if d["id"] == SCHNITZEL)
+    assert meal["mealie"] == f"{MEALIE_HOST}/g/home/r/schnitzel"
     assert aioclient_mock.call_count == 2
+
+
+def test_card_uses_service_field_names() -> None:
+    """Die Karte schickt nur Felder, die die Aktionen kennen (z. B. „date“, nicht „datum“)."""
+    root = Path(__file__).parent.parent / "custom_components" / DOMAIN
+    services = yaml.safe_load((root / "services.yaml").read_text(encoding="utf-8"))
+    known = {field for spec in services.values() for field in ((spec or {}).get("fields") or {})}
+    known |= {"item", "status"}  # todo.update_item / todo.remove_item
+    source = (root / "frontend" / "mealwish-card.js").read_text(encoding="utf-8")
+    used = set(re.findall(r"\b(?:data|fix)\.(\w+) = ", source))
+    for body in re.findall(r"const (?:data|fix) = \{([^}]*)\}", source):
+        used |= set(re.findall(r"(\w+):", body))
+    assert used, "keine Aufrufe gefunden"
+    assert used <= known, used - known

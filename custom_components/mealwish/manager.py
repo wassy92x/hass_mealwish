@@ -54,7 +54,7 @@ from .window import (
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_TYPE = f"{DOMAIN}_event"
-TYPE_IN_WINDOW = "dish_planned"
+TYPE_IN_WINDOW = "meal_planned"
 TYPE_FULFILLED = "wish_fulfilled"
 TYPE_COOKED = "cooked_today"
 TRIGGER_TYPES = (TYPE_IN_WINDOW, TYPE_FULFILLED, TYPE_COOKED)
@@ -181,7 +181,7 @@ class PlanningManager:
                 try:
                     await self._mealie("delete_mealplan", {"mealplan_id": entry_id})
                 except HomeAssistantError:
-                    _LOGGER.debug("Eintrag %s ließ sich nicht entfernen", entry_id)
+                    _LOGGER.debug("Could not remove entry %s", entry_id)
             raise
         return mealplan_id
 
@@ -239,7 +239,7 @@ class PlanningManager:
                 {
                     "type": TYPE_IN_WINDOW,
                     "recipe_id": entry.recipe_id,
-                    "dish": catalog.name_of(entry.recipe_id) or entry.recipe_id,
+                    "meal": catalog.name_of(entry.recipe_id) or entry.recipe_id,
                     "origin": entry.origin.value,
                     "description": self.describe(entry),
                 },
@@ -250,7 +250,7 @@ class PlanningManager:
                 {
                     "type": TYPE_FULFILLED,
                     "recipe_id": wish.recipe_id,
-                    "dish": catalog.name_of(wish.recipe_id) or wish.recipe_id,
+                    "meal": catalog.name_of(wish.recipe_id) or wish.recipe_id,
                     "person": wish.person,
                     "child": self.person_name(wish.person),
                 },
@@ -261,7 +261,7 @@ class PlanningManager:
                 {
                     "type": TYPE_COOKED,
                     "recipe_id": recipe_id,
-                    "dish": catalog.name_of(recipe_id) or recipe_id,
+                    "meal": catalog.name_of(recipe_id) or recipe_id,
                 },
             )
 
@@ -332,7 +332,7 @@ class PlanningManager:
                 try:
                     await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
                 except ServiceValidationError:
-                    _LOGGER.debug("Eintrag %s war in Mealie schon weg", plan_entry.mealplan_id)
+                    _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
                 strike_planned(draft, plan_entry.mealplan_id)
             return Outcome()
 
@@ -344,7 +344,7 @@ class PlanningManager:
             try:
                 await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
             except ServiceValidationError:
-                _LOGGER.debug("Eintrag %s war in Mealie schon weg", plan_entry.mealplan_id)
+                _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
 
     async def async_move(self, actor: Actor, day: date, to_day: date | None) -> None:
         """Festes Gericht eines Tages auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten."""

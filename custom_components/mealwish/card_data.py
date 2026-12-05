@@ -79,23 +79,23 @@ def build_situation(
             {
                 "person": person,
                 "name": manager.person_name(person),
-                "bild": person_state.attributes.get("entity_picture") if person_state else None,
-                "liste": _entity_id(hass, f"{entry.entry_id}_wishes_{person}", "todo"),
-                "wartet_tage": (today - dt_util.as_local(start).date()).days if start else None,
-                "wuensche": [
+                "image": person_state.attributes.get("entity_picture") if person_state else None,
+                "list": _entity_id(hass, f"{entry.entry_id}_wishes_{person}", "todo"),
+                "waiting_days": (today - dt_util.as_local(start).date()).days if start else None,
+                "wishes": [
                     {
                         "uid": wish.uid,
-                        "gericht": wish.recipe_id,
-                        "beilagen": list(wish.side_ids),
-                        "wunschtag": wish.day.isoformat() if wish.day else None,
+                        "meal": wish.recipe_id,
+                        "sides": list(wish.side_ids),
+                        "wish_day": wish.day.isoformat() if wish.day else None,
                     }
                     for wish in own
                 ],
-                "frei": budget.free,
-                "einfach_frei": budget.quick_free,
-                "aufwendig_frei": budget.elaborate_free,
-                "beliebt": dict(counts.get(person, {})),
-                "beilage_vorauswahl": favourite.get(person, {}),
+                "free": budget.free,
+                "easy_free": budget.quick_free,
+                "elaborate_free": budget.elaborate_free,
+                "popular": dict(counts.get(person, {})),
+                "preferred_sides": favourite.get(person, {}),
             }
         )
 
@@ -106,32 +106,32 @@ def build_situation(
     window = [
         {
             "uid": item.uid,
-            "gericht": item.recipe_id,
-            "herkunft": item.origin.value,
-            "art": item.slot_type.value,
-            "beilagen_fest": list(item.fixed_side_ids),
-            "beilagen": [{"person": s.person, "beilagen": list(s.side_ids)} for s in item.sides],
-            "beschreibung": manager.describe(item),
+            "meal": item.recipe_id,
+            "origin": item.origin.value,
+            "slot_type": item.slot_type.value,
+            "fixed_sides": list(item.fixed_side_ids),
+            "sides": [{"person": s.person, "sides": list(s.side_ids)} for s in item.sides],
+            "description": manager.describe(item),
         }
         for item in sorted(state.window, key=lambda e: (e.origin.value != "fixed", e.created))
     ]
 
-    window_list = _entity_id(hass, f"{entry.entry_id}_planned_dishes", "todo")
+    window_list = _entity_id(hass, f"{entry.entry_id}_planned_meals", "todo")
     window_days = int(entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
     absent = manager.absent_days()
 
     def plan_day(day: date) -> dict[str, Any]:
         meal = lunch_on(ctx.plan, day)
         return {
-            "datum": day.isoformat(),
-            "gericht": meal.recipe_id if meal else None,
+            "date": day.isoformat(),
+            "meal": meal.recipe_id if meal else None,
             "name": meal.title if meal else None,
-            "beilagen": list(meal.side_ids) if meal else [],
-            "beilage_name": (join_names(hass, meal.side_titles) or None) if meal else None,
-            "abwesend": day in absent,
+            "sides": list(meal.side_ids) if meal else [],
+            "side_names": (join_names(hass, meal.side_titles) or None) if meal else None,
+            "away": day in absent,
             # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
-            "wunschtage": [
-                {"person": w.person, "gericht": w.recipe_id}
+            "wish_days": [
+                {"person": w.person, "meal": w.recipe_id}
                 for w in state.wishes
                 if w.status is WishStatus.OPEN and w.day == day
             ],
@@ -143,28 +143,28 @@ def build_situation(
     past = [plan_day(today - timedelta(days=i)) for i in range(len(days), 0, -1)]
 
     return {
-        "ich": {"rolle": actor.role.value, "person": actor.person},
-        "grenzen": {
-            "wuensche": ctx.limits.max_wishes,
-            "einfach": ctx.limits.max_quick
+        "me": {"role": actor.role.value, "person": actor.person},
+        "limits": {
+            "wishes": ctx.limits.max_wishes,
+            "easy": ctx.limits.max_quick
             if ctx.limits.max_quick is not None
             else ctx.limits.max_wishes,
-            "aufwendig": ctx.limits.max_elaborate,
-            "sperrtage": ctx.limits.block_days,
-            "tage": window_days,
+            "elaborate": ctx.limits.max_elaborate,
+            "block_days": ctx.limits.block_days,
+            "days": window_days,
         },
-        "kinder": kids,
-        "familie_beliebt": dict(family),
-        "fenster": window,
-        "tage": days,
-        "vergangen": past,
-        "fenster_liste": window_list,
-        "entitaeten": [
+        "kids": kids,
+        "family_popular": dict(family),
+        "window": window,
+        "days": days,
+        "past": past,
+        "window_list": window_list,
+        "entities": [
             entity_id
             for entity_id in (
                 window_list,
                 _entity_id(hass, f"{entry.entry_id}_meal_today", "sensor"),
-                *(kid["liste"] for kid in kids),
+                *(kid["list"] for kid in kids),
             )
             if entity_id
         ],

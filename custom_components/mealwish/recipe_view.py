@@ -74,7 +74,7 @@ class RecipePdfView(HomeAssistantView):
                 if response.status == HTTPStatus.NOT_FOUND:
                     return web.Response(status=HTTPStatus.NOT_FOUND)
                 if response.status != HTTPStatus.OK:
-                    _LOGGER.debug("Mealie antwortet mit %s auf %s", response.status, url)
+                    _LOGGER.debug("Mealie answered %s for %s", response.status, url)
                     return web.Response(status=HTTPStatus.BAD_GATEWAY)
                 if response.content_type != "application/pdf":
                     return web.Response(status=HTTPStatus.BAD_GATEWAY)
@@ -82,7 +82,7 @@ class RecipePdfView(HomeAssistantView):
                     return web.Response(status=HTTPStatus.BAD_GATEWAY)
                 body = await response.read()
         except (ClientError, TimeoutError) as err:
-            _LOGGER.debug("PDF nicht abrufbar (%s): %s", url, err)
+            _LOGGER.debug("Could not fetch PDF (%s): %s", url, err)
             return web.Response(status=HTTPStatus.BAD_GATEWAY)
         file_name = re.sub(r"[^A-Za-z0-9._-]", "_", slug) + ".pdf"
         return web.Response(

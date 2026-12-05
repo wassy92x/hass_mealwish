@@ -81,9 +81,9 @@ class WishBudget:
 def wish_budget(state: PlanningState, catalog: Catalog, limits: Limits, person: str) -> WishBudget:
     """Freie Wünsche insgesamt und je Art; die Arten sind durch „insgesamt“ gedeckelt."""
     own = _open_wishes(state, person)
-    quick = sum(1 for w in own if (d := catalog.dishes.get(w.recipe_id)) is not None and d.quick)
+    quick = sum(1 for w in own if (d := catalog.meals.get(w.recipe_id)) is not None and d.quick)
     elaborate = sum(
-        1 for w in own if (d := catalog.dishes.get(w.recipe_id)) is not None and not d.quick
+        1 for w in own if (d := catalog.meals.get(w.recipe_id)) is not None and not d.quick
     )
     free = max(limits.max_wishes - len(own), 0)
     max_quick = limits.max_wishes if limits.max_quick is None else limits.max_quick
@@ -129,30 +129,30 @@ def add_wish(
     """
     replaced = check_removable(state, replaces, person=person) if replaces else None
 
-    dish = ctx.catalog.dishes.get(recipe_id)
-    if dish is None:
-        raise RuleError("unknown_dish")
-    if any(side_id not in dish.side_ids for side_id in side_ids):
-        raise RuleError("invalid_side", dish=dish.name)
+    meal = ctx.catalog.meals.get(recipe_id)
+    if meal is None:
+        raise RuleError("unknown_meal")
+    if any(side_id not in meal.side_ids for side_id in side_ids):
+        raise RuleError("invalid_side", meal=meal.name)
 
     others = [w for w in _open_wishes(state, person) if replaced is None or w.uid != replaced.uid]
     if any(w.recipe_id == recipe_id for w in others):
-        raise RuleError("already_wished", dish=dish.name)
+        raise RuleError("already_wished", meal=meal.name)
     if len(others) >= ctx.limits.max_wishes:
         raise RuleError("too_many_wishes", max=str(ctx.limits.max_wishes))
-    if dish.quick and ctx.limits.max_quick is not None:
+    if meal.quick and ctx.limits.max_quick is not None:
         quick = sum(
             1
             for w in others
-            if (other := ctx.catalog.dishes.get(w.recipe_id)) is not None and other.quick
+            if (other := ctx.catalog.meals.get(w.recipe_id)) is not None and other.quick
         )
         if quick >= ctx.limits.max_quick:
             raise RuleError("too_many_quick", max=str(ctx.limits.max_quick))
-    if not dish.quick:
+    if not meal.quick:
         elaborate = sum(
             1
             for w in others
-            if (other := ctx.catalog.dishes.get(w.recipe_id)) is not None and not other.quick
+            if (other := ctx.catalog.meals.get(w.recipe_id)) is not None and not other.quick
         )
         if elaborate >= ctx.limits.max_elaborate:
             raise RuleError("too_many_elaborate", max=str(ctx.limits.max_elaborate))
@@ -162,14 +162,14 @@ def add_wish(
             raise RuleError("invalid_wish_day", first=ctx.today.isoformat(), last=last.isoformat())
         if taken := next((w for w in others if w.day == day), None):
             name = ctx.catalog.name_of(taken.recipe_id) or taken.recipe_id
-            raise RuleError("wish_day_taken", day=day.isoformat(), dish=name)
+            raise RuleError("wish_day_taken", day=day.isoformat(), meal=name)
 
     if until := blocked_until(ctx, recipe_id):
-        raise RuleError("recently_cooked", dish=dish.name, until=until.isoformat())
+        raise RuleError("recently_cooked", meal=meal.name, until=until.isoformat())
     if planned := planned_after(ctx.plan, ctx.today).get(recipe_id):
-        raise RuleError("already_planned", dish=dish.name, day=planned.isoformat())
+        raise RuleError("already_planned", meal=meal.name, day=planned.isoformat())
     if any(e.origin is Origin.FIXED and e.recipe_id == recipe_id for e in state.window):
-        raise RuleError("already_fixed", dish=dish.name)
+        raise RuleError("already_fixed", meal=meal.name)
 
     if replaced is not None:
         state.wishes.remove(replaced)

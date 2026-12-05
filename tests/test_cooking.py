@@ -42,7 +42,7 @@ from .conftest import (
     plan_item,
 )
 
-WINDOW = "todo.planned_dishes"
+WINDOW = "todo.planned_meals"
 LIST_1 = "todo.wishes_kind_eins"
 BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "mealwish"
 
@@ -100,8 +100,8 @@ async def test_wish_enters_window(hass: HomeAssistant, loaded_entry: MockConfigE
     (item,) = await _window(hass)
     assert item["summary"] == "Schnitzel"
     assert item["description"] == "Wunsch: Mia (wartete 0 Tage); Beilage: Pommes (Mia)"
-    assert [e.data["type"] for e in events] == ["dish_planned"]
-    assert events[0].data["dish"] == "Schnitzel"
+    assert [e.data["type"] for e in events] == ["meal_planned"]
+    assert events[0].data["meal"] == "Schnitzel"
 
 
 async def test_cook_today(
@@ -150,11 +150,11 @@ async def test_only_adults(hass: HomeAssistant, loaded_entry: MockConfigEntry) -
     (item,) = await _window(hass)
     kitchen = await _kitchen(hass)
     calls = [
-        (f"{DOMAIN}.plan_dish", {"recipe_id": SUPPE}),
+        (f"{DOMAIN}.plan_meal", {"recipe_id": SUPPE}),
         (f"{DOMAIN}.cook_today", {"recipe_id": SUPPE}),
         ("todo.update_item", {"entity_id": WINDOW, "item": item["uid"], "status": "completed"}),
         ("todo.remove_item", {"entity_id": WINDOW, "item": item["uid"]}),
-        (f"{DOMAIN}.move_dish", {"date": "2026-12-06"}),
+        (f"{DOMAIN}.move_meal", {"date": "2026-12-06"}),
     ]
     for service, data in calls:
         with pytest.raises(ServiceValidationError) as err:
@@ -213,14 +213,14 @@ async def test_fix_with_day_and_strike(
     """Festlegen mit Tag erfüllt den Wunsch; Streichen gibt ihn zurück."""
     uid = await _wish(hass, KID_1, SUPPE)
     day = today + timedelta(days=3)
-    await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=SUPPE, date=day.isoformat())
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE, date=day.isoformat())
     await hass.async_block_till_done()
     assert _lunches(fake_mealie) == [(day, "lunch", SUPPE)]
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
     assert all(i["summary"] != "Gemüsesuppe" for i in await _window(hass))
 
     with pytest.raises(ServiceValidationError) as err:
-        await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=NUDELN, date=day.isoformat())
+        await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=NUDELN, date=day.isoformat())
     assert err.value.translation_key == "day_taken"
 
     await _call(hass, f"{DOMAIN}.clear_day", date=day.isoformat())
@@ -237,12 +237,12 @@ async def test_move_to_other_day_and_back_to_list(
     uid = await _wish(hass, KID_1, SCHNITZEL, POMMES)
     day = today + timedelta(days=2)
     await _call(
-        hass, f"{DOMAIN}.plan_dish", recipe_id=SCHNITZEL, side_ids=POMMES, date=day.isoformat()
+        hass, f"{DOMAIN}.plan_meal", recipe_id=SCHNITZEL, side_ids=POMMES, date=day.isoformat()
     )
     await hass.async_block_till_done()
 
     target = today + timedelta(days=4)
-    await _call(hass, f"{DOMAIN}.move_dish", date=day.isoformat(), new_date=target.isoformat())
+    await _call(hass, f"{DOMAIN}.move_meal", date=day.isoformat(), new_date=target.isoformat())
     await hass.async_block_till_done()
     assert sorted(_lunches(fake_mealie)) == [(target, "lunch", SCHNITZEL), (target, "side", POMMES)]
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
@@ -263,11 +263,11 @@ async def test_move_to_other_day_and_back_to_list(
         ),
     ):
         with pytest.raises(ServiceValidationError) as err:
-            await _call(hass, f"{DOMAIN}.move_dish", **data)
+            await _call(hass, f"{DOMAIN}.move_meal", **data)
         assert err.value.translation_key == key
 
     # Ohne neuen Tag: zu den geplanten Gerichten; der Wunsch bleibt erfüllt.
-    await _call(hass, f"{DOMAIN}.move_dish", date=target.isoformat())
+    await _call(hass, f"{DOMAIN}.move_meal", date=target.isoformat())
     await hass.async_block_till_done()
     assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
     state = loaded_entry.runtime_data.store.state
@@ -305,7 +305,7 @@ async def test_several_sides(
     day = today + timedelta(days=2)
     await _call(
         hass,
-        f"{DOMAIN}.plan_dish",
+        f"{DOMAIN}.plan_meal",
         recipe_id=SCHNITZEL,
         side_ids=[POMMES, REIS],
         date=day.isoformat(),
@@ -316,7 +316,7 @@ async def test_several_sides(
     )
 
     target = today + timedelta(days=4)
-    await _call(hass, f"{DOMAIN}.move_dish", date=day.isoformat(), new_date=target.isoformat())
+    await _call(hass, f"{DOMAIN}.move_meal", date=day.isoformat(), new_date=target.isoformat())
     await hass.async_block_till_done()
     assert sorted(_lunches(fake_mealie)) == sorted(
         [(target, "lunch", SCHNITZEL), (target, "side", POMMES), (target, "side", REIS)]
@@ -329,8 +329,8 @@ async def test_move_to_today_counts_as_cooked(
     """Auf heute verschoben zählt wie heute gekocht."""
     events = async_capture_events(hass, EVENT_TYPE)
     day = today + timedelta(days=1)
-    await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=SUPPE, date=day.isoformat())
-    await _call(hass, f"{DOMAIN}.move_dish", date=day.isoformat(), new_date=today.isoformat())
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE, date=day.isoformat())
+    await _call(hass, f"{DOMAIN}.move_meal", date=day.isoformat(), new_date=today.isoformat())
     await hass.async_block_till_done()
     assert _lunches(fake_mealie) == [(today, "lunch", SUPPE)]
     assert [e.data["type"] for e in events if e.data["type"] == "cooked_today"] == ["cooked_today"]
@@ -347,14 +347,14 @@ async def test_move_from_past_day(
 
     target = today + timedelta(days=3)
     await _call(
-        hass, f"{DOMAIN}.move_dish", date=yesterday.isoformat(), new_date=target.isoformat()
+        hass, f"{DOMAIN}.move_meal", date=yesterday.isoformat(), new_date=target.isoformat()
     )
     await hass.async_block_till_done()
     assert _lunches(fake_mealie) == [(target, "lunch", SUPPE)]
 
     fake_mealie.plan.append(plan_item(61, yesterday, "lunch", SCHNITZEL, "Schnitzel"))
     await loaded_entry.runtime_data.coordinator.async_refresh()
-    await _call(hass, f"{DOMAIN}.move_dish", date=yesterday.isoformat())
+    await _call(hass, f"{DOMAIN}.move_meal", date=yesterday.isoformat())
     await hass.async_block_till_done()
     assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
     entry = next(
@@ -366,7 +366,7 @@ async def test_move_from_past_day(
 async def test_fix_without_day(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Fest ohne Tag steht im Fenster; Löschen dort gibt den Wunsch zurück."""
     uid = await _wish(hass, KID_2, SUPPE)
-    await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=SUPPE)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE)
     (item,) = await _window(hass)
     assert item["description"] == "Fest (Erwachsene)"
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
@@ -383,10 +383,10 @@ async def test_fixed_without_day_gets_a_day(
 ) -> None:
     """Ein geplantes Gericht ohne Tag bekommt einen Tag; Beilage und Wunsch ziehen mit."""
     uid = await _wish(hass, KID_1, SCHNITZEL, POMMES)
-    await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=SCHNITZEL, side_ids=POMMES)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SCHNITZEL, side_ids=POMMES)
     day = today + timedelta(days=2)
     await _call(
-        hass, f"{DOMAIN}.plan_dish", recipe_id=SCHNITZEL, side_ids=POMMES, date=day.isoformat()
+        hass, f"{DOMAIN}.plan_meal", recipe_id=SCHNITZEL, side_ids=POMMES, date=day.isoformat()
     )
     await hass.async_block_till_done()
     assert sorted(_lunches(fake_mealie)) == [(day, "lunch", SCHNITZEL), (day, "side", POMMES)]
@@ -412,7 +412,7 @@ async def test_deleted_directly_in_mealie(
     """Löscht jemand das Gericht direkt in Mealie, kommt der Wunsch zurück."""
     uid = await _wish(hass, KID_1, SUPPE)
     await _call(
-        hass, f"{DOMAIN}.plan_dish", recipe_id=SUPPE, date=(today + timedelta(days=2)).isoformat()
+        hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE, date=(today + timedelta(days=2)).isoformat()
     )
     fake_mealie.plan.clear()
     await loaded_entry.runtime_data.coordinator.async_refresh()
@@ -432,12 +432,12 @@ async def test_entered_directly_in_mealie(
     assert await _window(hass) == []
 
 
-async def test_dish_deleted_in_mealie(
+async def test_meal_deleted_in_mealie(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
 ) -> None:
     """Wird ein fest geplantes Gericht in Mealie gelöscht, verschwindet es aus dem Fenster."""
     uid = await _wish(hass, KID_1, SUPPE)
-    await _call(hass, f"{DOMAIN}.plan_dish", recipe_id=SUPPE)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE)
     fake_mealie.recipes = [r for r in fake_mealie.recipes if r["recipe_id"] != SUPPE]
     assert await hass.config_entries.async_reload(loaded_entry.entry_id)
     await hass.async_block_till_done()
@@ -466,7 +466,7 @@ async def test_device_trigger(hass: HomeAssistant, loaded_entry: MockConfigEntry
     """„Heute gekocht“ steht als Auslöser des Geräts zur Wahl und löst aus."""
     (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), loaded_entry.entry_id)
     triggers = await device_trigger.async_get_triggers(hass, device.id)
-    assert {t["type"] for t in triggers} == {"dish_planned", "wish_fulfilled", "cooked_today"}
+    assert {t["type"] for t in triggers} == {"meal_planned", "wish_fulfilled", "cooked_today"}
 
     calls = async_mock_service(hass, "test", "automation")
     assert await async_setup_component(
@@ -489,7 +489,7 @@ async def test_device_trigger(hass: HomeAssistant, loaded_entry: MockConfigEntry
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("name", ["dish_planned", "reminder", "announcement"])
+@pytest.mark.parametrize("name", ["meal_planned", "reminder", "announcement"])
 def test_blueprints_are_valid(name: str) -> None:
     """Die mitgelieferten Blaupausen lassen sich laden."""
     blueprint = Blueprint(

@@ -36,14 +36,14 @@ def _catalog(limit: int = 500):
     return parse_catalog({"recipes": {"items": default_recipes()}}, limit=limit, **TAGS)
 
 
-def test_sides_and_dishes() -> None:
+def test_sides_and_meals() -> None:
     """Rezepte mit dem Beilagen-Tag sind Beilagen, alle anderen Hauptgerichte."""
     catalog = _catalog()
     assert set(catalog.sides) == {POMMES, REIS}
-    assert set(catalog.dishes) == {NUDELN, SCHNITZEL, SUPPE}
-    assert catalog.dishes[NUDELN].quick
-    assert not catalog.dishes[SUPPE].quick
-    assert catalog.dishes[SUPPE].categories == ("Suppe", "Vegetarisch")
+    assert set(catalog.meals) == {NUDELN, SCHNITZEL, SUPPE}
+    assert catalog.meals[NUDELN].quick
+    assert not catalog.meals[SUPPE].quick
+    assert catalog.meals[SUPPE].categories == ("Suppe", "Vegetarisch")
     assert catalog.name_of(POMMES) == "Pommes"
     assert catalog.image_of(SCHNITZEL) == "img2222"
     assert catalog.knows(REIS)
@@ -52,7 +52,7 @@ def test_sides_and_dishes() -> None:
 
 def test_side_tags_ignore_case_and_spaces() -> None:
     """„beilage:  reis“ passt zur Beilage „Reis“."""
-    assert _catalog().dishes[SCHNITZEL].side_ids == (POMMES, REIS)
+    assert _catalog().meals[SCHNITZEL].side_ids == (POMMES, REIS)
 
 
 def test_unknown_side_tags() -> None:
@@ -70,7 +70,7 @@ def test_recipes_without_id_or_name_are_skipped() -> None:
     """Unvollständige Rezepte werden übergangen statt einen Fehler auszulösen."""
     response = {"recipes": {"items": [{"recipe_id": None, "name": "x"}, {"recipe_id": "a"}]}}
     catalog = parse_catalog(response, limit=500, **TAGS)
-    assert not catalog.dishes and not catalog.sides
+    assert not catalog.meals and not catalog.sides
 
 
 @pytest.mark.parametrize(
@@ -136,9 +136,9 @@ def test_quick_criteria(criteria: list[str], quick: set[str]) -> None:
         quick_minutes=30,
         **TAGS,
     )
-    assert {rid for rid, dish in catalog.dishes.items() if dish.quick} == quick
-    assert catalog.dishes["a"].minutes == 15
-    assert catalog.dishes["d"].minutes is None
+    assert {rid for rid, meal in catalog.meals.items() if meal.quick} == quick
+    assert catalog.meals["a"].minutes == 15
+    assert catalog.meals["d"].minutes is None
     assert catalog.slug_of("a") == "schnell-und-kurz"
 
 

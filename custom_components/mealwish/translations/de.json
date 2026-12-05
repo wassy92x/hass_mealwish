@@ -97,7 +97,7 @@
           "planned": {
             "name": "Geplant"
           },
-          "dish": {
+          "meal": {
             "name": "Gericht"
           },
           "recipe_id": {
@@ -133,7 +133,7 @@
       "wishes": {
         "name": "Wünsche {name}"
       },
-      "planned_dishes": {
+      "planned_meals": {
         "name": "Geplante Gerichte"
       }
     }
@@ -174,14 +174,14 @@
     "not_own_wish": {
       "message": "Das ist nicht dein Wunsch."
     },
-    "unknown_dish": {
+    "unknown_meal": {
       "message": "Dieses Gericht gibt es nicht (mehr) im Katalog."
     },
     "invalid_side": {
-      "message": "Diese Beilage passt nicht zu {dish}."
+      "message": "Diese Beilage passt nicht zu {meal}."
     },
     "already_wished": {
-      "message": "{dish} steht schon auf deiner Wunschliste."
+      "message": "{meal} steht schon auf deiner Wunschliste."
     },
     "too_many_wishes": {
       "message": "Du hast schon {max} offene Wünsche. Nimm erst einen zurück."
@@ -190,13 +190,13 @@
       "message": "Du hast schon {max} aufwendige Wünsche. Wähle ein schnelles Gericht oder nimm einen aufwendigen Wunsch zurück."
     },
     "recently_cooked": {
-      "message": "{dish} gab es gerade erst. Wünschen geht wieder ab {until}."
+      "message": "{meal} gab es gerade erst. Wünschen geht wieder ab {until}."
     },
     "already_planned": {
-      "message": "{dish} ist schon fest für den {day} geplant."
+      "message": "{meal} ist schon fest für den {day} geplant."
     },
     "already_fixed": {
-      "message": "{dish} kommt schon sicher."
+      "message": "{meal} kommt schon sicher."
     },
     "wish_not_found": {
       "message": "Diesen Wunsch gibt es nicht."
@@ -232,7 +232,7 @@
       "message": "Ein Wunschtag muss zwischen {first} und {last} liegen."
     },
     "wish_day_taken": {
-      "message": "Für den {day} ist schon {dish} gewünscht. Jedes Kind kann sich pro Tag nur ein Gericht wünschen."
+      "message": "Für den {day} ist schon {meal} gewünscht. Jedes Kind kann sich pro Tag nur ein Gericht wünschen."
     },
     "too_many_quick": {
       "message": "Du hast schon {max} einfache Wünsche. Wähle ein aufwendiges Gericht oder nimm einen einfachen Wunsch zurück."
@@ -269,7 +269,7 @@
         }
       }
     },
-    "plan_dish": {
+    "plan_meal": {
       "name": "Festlegen",
       "description": "Legt ein Gericht fest: mit Datum im Mealie-Essensplan, ohne Datum bei den geplanten Gerichten. Passende Wünsche gelten als erfüllt. Nur für Erwachsene.",
       "fields": {
@@ -311,7 +311,7 @@
         }
       }
     },
-    "move_dish": {
+    "move_meal": {
       "name": "Verschieben",
       "description": "Verschiebt das feste Gericht eines Tages mit seiner Beilage auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten. Erfüllte Wünsche bleiben erfüllt. Nur für Erwachsene.",
       "fields": {
@@ -328,7 +328,7 @@
   },
   "device_automation": {
     "trigger_type": {
-      "dish_planned": "Gericht kommt zu den geplanten Gerichten",
+      "meal_planned": "Gericht kommt zu den geplanten Gerichten",
       "wish_fulfilled": "Wunsch erfüllt",
       "cooked_today": "Heute gekocht"
     }

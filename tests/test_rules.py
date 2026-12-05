@@ -184,9 +184,9 @@ def test_side_must_match() -> None:
     """Nur passende Beilagen; Beilagen selbst sind kein Wunsch."""
     with _rule("invalid_side"):
         _wish(PlanningState(), NUDELN, side_id=POMMES)
-    with _rule("unknown_dish"):
+    with _rule("unknown_meal"):
         _wish(PlanningState(), POMMES)
-    with _rule("unknown_dish"):
+    with _rule("unknown_meal"):
         _wish(PlanningState(), "gibt-es-nicht")
 
 
@@ -202,7 +202,7 @@ def test_replace_at_limit_keeps_waiting_time() -> None:
     assert state.wait_start[KID] == NOW - timedelta(days=9)
 
 
-def test_replace_same_dish_other_side() -> None:
+def test_replace_same_meal_other_side() -> None:
     """Beim Ersetzen zählt der ersetzte Wunsch nicht als doppelt."""
     state = PlanningState()
     old = _wish(state, SCHNITZEL, side_id=POMMES)
@@ -271,7 +271,7 @@ def test_wish_day_one_per_kid_and_day() -> None:
     assert first.day == day
     with _rule("wish_day_taken") as err:
         _wish(state, QUICK[1], day=day)
-    assert err.value.placeholders == {"day": day.isoformat(), "dish": "Schnell 0"}
+    assert err.value.placeholders == {"day": day.isoformat(), "meal": "Schnell 0"}
     assert _wish(state, QUICK[1], person=OTHER, day=day).day == day
     assert _wish(state, QUICK[2], day=day + timedelta(days=1)).day == day + timedelta(days=1)
     # Wer seinen Wunsch für den Tag ersetzt, darf den Tag behalten.

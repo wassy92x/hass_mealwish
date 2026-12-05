@@ -1,119 +1,123 @@
-# MealWish for Mealie – Essensplanung für Home Assistant
+# MealWish for Mealie – meal planning for Home Assistant
 
-Kinder wünschen sich Gerichte aus Mealie, Erwachsene legen fest und kochen. Fair über
-Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bildern aus Mealie.
+Kids wish for meals from Mealie, adults decide and cook. Fair about waiting times, with a
+rolling meal plan for the next days and pictures from Mealie.
 
-## Was dabei ist
+## What's included
 
 - **Integration** `custom_components/mealwish`
-  - To-do-Liste je Kind (`todo.wishes_<person>`, `<person>` = ID der Person ohne `person.`) und die geplanten Gerichte (`todo.planned_dishes`)
-  - `sensor.mealwish_meal_today` (Essen heute) mit Bild
-  - `sensor.wishes_left_<person>` (Wünsche übrig) je Kind: freie Wünsche, davon einfach und aufwendig
-  - Sensoren und To-do-Listen zeigen das Icon `mdi:food-fork-drink`
-  - Aktionen `mealwish.wish`, `plan_dish`, `cook_today`, `clear_day`, `move_dish`, `get_catalog`
-  - Geräte-Auslöser „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“, „Heute gekocht“
-  - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
-  - Nach einem Neustart, auch nach Tagen ohne Home Assistant, gleicht die Integration sofort mit
-    Mealie ab: Was in der Pause in Mealie eingetragen wurde, erfüllt passende Wünsche, und
-    vergangene Wunschtage werden geleert.
-- **Karten**, die die Integration selbst im Frontend anmeldet:
-  - `custom:mealwish-card` mit `mode: kids` (Wünschen) oder `mode: adults` (Festlegen und Kochen)
-  - `custom:mealwish-plan-card`: der Speiseplan der nächsten Tage; mit `days: 10`
-    (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
-    `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
-    Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag zu den
-    geplanten Gerichten verschieben oder streichen. Die Leiste beginnt mit heute; der Knopf
-    „Früher“ am linken Rand blendet die letzten 7 Tage ein. Auch deren Gerichte können
-    Erwachsene noch verschieben. Darunter stehen die geplanten Gerichte ohne Tag: ein Tipp
-    ordnet ein Gericht einem Tag zu, die Icon-Knöpfe haken es als heute gekocht ab oder
-    entfernen es. Wünsche gelten erst als geplant, wenn ein Erwachsener sie festlegt; bis
-    dahin kann ein Kind seinen Wunsch jederzeit zurücknehmen, indem es ihn in der
-    Kinder-Karte noch einmal antippt. Mit `view: read_only` (in den Karteneinstellungen „Nur ansehen“) zeigt die
-    Karte auch Erwachsenen keine Knöpfe zum Ändern; Standard ist `edit`. Eine Überschrift
-    setzt `title`.
-  - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup, mit Link
-    auf die Rezeptseite in Mealie
-  - Sprache: Karten, Editor und selbst erzeugte Texte gibt es auf Deutsch und Englisch.
-    Die Karten folgen der Sprache des Benutzers, Beschreibungen in To-do-Listen und der
-    Sensorzustand der Systemsprache; fehlt eine Sprache, gilt Englisch.
-- **Blaupausen** in `blueprints/automation/mealwish`: Push bei neu geplantem Gericht,
-  Erinnerung, Ansage
-- **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,
-  Anleitung in [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md)
+  - A to-do list per kid (`todo.wishes_<person>`, `<person>` = the person's ID without
+    `person.`) and the planned meals (`todo.planned_meals`)
+  - `sensor.mealwish_meal_today` (meal today) with picture
+  - `sensor.wishes_left_<person>` (wishes left) per kid: free wishes, of which easy and elaborate
+  - Sensors and to-do lists show the icon `mdi:food-fork-drink`
+  - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `clear_day`, `move_meal`, `get_catalog`
+  - Device triggers “Meal added to the planned meals”, “Wish fulfilled”, “Cooked today”
+  - Pictures and recipes from Mealie passed through Home Assistant (recipe as PDF, Mealie 3.31
+    or newer)
+  - After a restart, even after days without Home Assistant, the integration syncs with Mealie
+    right away: whatever was entered in Mealie during the break fulfils matching wishes, and
+    past wish days are cleared.
+- **Cards** that the integration registers in the frontend itself:
+  - `custom:mealwish-card` with `mode: kids` (wishing) or `mode: adults` (deciding and cooking)
+  - `custom:mealwish-plan-card`: the meal plan for the next days; `days: 10` (1–14) sets how
+    many days the card shows. The days support `tap_action`, `hold_action` and
+    `double_tap_action` like the standard cards (see below). Adults can move a meal to another
+    free day or, without a day, to the planned meals, or remove it. The strip starts with
+    today; the “Earlier” button on the left switches to the same number of past days
+    (scrolled to yesterday), and “Today” on the right switches back. Adults can still move
+    past meals. Below are the planned meals without a day: a tap assigns a meal to a day, the
+    icon buttons mark it as cooked today or remove it. Wishes only count as planned once an
+    adult confirms them; until then a kid can take back a wish at any time by tapping it
+    again in the kids card. With `view: read_only` (“View only” in the card settings) the
+    card shows no buttons for changes, not even to adults; the default is `edit`. `title`
+    sets a heading.
+  - In the meal grid, easy and quick meals are marked with a rabbit.
+  - Tapping the “i” of a meal opens the recipe as a PDF in a popup, with a link to the recipe
+    page in Mealie
+  - Language: cards, editor and generated texts are available in English and German. The
+    cards follow the user's language, descriptions in to-do lists and the sensor state follow
+    the system language; if a language is missing, English is used.
+- **Blueprints** in `blueprints/automation/mealwish`: push notification for a newly planned
+  meal, reminder, announcement
+- **Dashboard** `dashboards/essen.yaml` with the views “Wish” and “Plan”, instructions (in
+  German) in [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md)
 
-## Voraussetzungen
+## Requirements
 
-- Home Assistant 2026.10 oder neuer (getestet mit 2026.10.4)
-- Mealie mit der offiziellen Mealie-Integration in Home Assistant
-- Personen für alle Kinder und Erwachsenen; Erwachsene mit Home-Assistant-Benutzer
-- Für das Küchen-Tablet optional Browser Mod
+- Home Assistant 2026.10 or newer (tested with 2026.10.4)
+- Mealie with the official Mealie integration in Home Assistant
+- Persons for all kids and adults; adults with a Home Assistant user
+- Optionally Browser Mod for the kitchen tablet
 
 ## Installation
 
-**HACS:** HACS → Menü ⋮ → „Benutzerdefinierte Repositories“ →
-`https://github.com/wassy92x/hass_mealwish`, Typ „Integration“. Danach „MealWish for Mealie“
-herunterladen und Home Assistant neu starten. Oder direkt:
+**HACS:** HACS → menu ⋮ → “Custom repositories” →
+`https://github.com/wassy92x/hass_mealwish`, type “Integration”. Then download
+“MealWish for Mealie” and restart Home Assistant. Or directly:
 
-[![In HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wassy92x&repository=hass_mealwish&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wassy92x&repository=hass_mealwish&category=integration)
 
-**Von Hand:** Den Ordner `custom_components/mealwish` nach
-`/config/custom_components/mealwish` kopieren und Home Assistant neu starten.
+**Manually:** Copy the folder `custom_components/mealwish` to
+`/config/custom_components/mealwish` and restart Home Assistant.
 
-## Einrichtung
+## Setup
 
-Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „MealWish for Mealie“:
+Settings → Devices & services → “Add integration” → “MealWish for Mealie”:
 
-- Mealie-Integration
-- Kinder und Erwachsene
-- Mealie-Adresse für Bilder (so, wie Home Assistant Mealie erreicht)
+- Mealie integration
+- Kids and adults
 
-Unter „Konfigurieren“ lassen sich ändern:
+Under “Configure” you can change:
 
-- Personen, Abwesenheits-Helfer, interne Mealie-Adresse für Bilder, externe Mealie-Adresse
-  für den Link „In Mealie öffnen“ (leer: Adresse der Mealie-Integration)
-- Zeitraum der geplanten Gerichte, offene Wünsche je Kind, davon höchstens einfache und aufwendige
-- Woran ein einfaches Gericht erkannt wird: an der Dauer (Höchstdauer in Minuten), am Tag
-  oder an beidem; mindestens eins muss gewählt sein, bei beiden müssen beide passen.
-  Rezepte ohne lesbare Dauer in Mealie gelten als aufwendig.
-- Sperre nach dem Kochen und Zeitraum für „Beliebt“ (Vorgabe 180 Tage)
-- Tags für Beilagen
+- Persons, absence helpers, internal Mealie address for pictures (how Home Assistant reaches
+  Mealie), external Mealie address for the “Open in Mealie” link (empty: the address of the
+  Mealie integration)
+- Period of the planned meals, open wishes per kid, of which at most easy and elaborate
+- How an easy meal is recognised: by its duration (maximum in minutes), by a tag or by both;
+  at least one must be chosen, with both, both must match. The duration is the total time in
+  Mealie, otherwise preparation plus cooking time; recipes without a readable duration count
+  as elaborate.
+- Block after cooking and period for “Popular” (default 180 days)
+- Tags for side dishes: recipes with the tag `Beilage` are side dishes; a meal with the tag
+  `Beilage: <name of the side dish>` offers that side dish (both configurable)
 
-Danach das Dashboard nach [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) anlegen und
-die Blaupausen importieren:
+Then create the dashboard following [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) and
+import the blueprints:
 
-- [Push, wenn ein Gericht zu den geplanten Gerichten kommt](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fdish_planned.yaml)
-- [Erinnerung, wenn heute nichts eingetragen ist](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Freminder.yaml)
-- [Ansage „Heute gibt es …“](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fannouncement.yaml)
+- [Push when a meal is added to the planned meals](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fmeal_planned.yaml)
+- [Reminder when nothing is planned for today](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Freminder.yaml)
+- [Announcement “Today we have …”](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2Fwassy92x%2Fhass_mealwish%2Fmain%2Fblueprints%2Fautomation%2Fmealwish%2Fannouncement.yaml)
 
-## Interaktionen der Speiseplan-Karte
+## Meal plan card interactions
 
-Ohne eigene `tap_action` öffnet ein Tipp auf einen Tag das Rezept. Mit Aktionen lassen sich
-Datum und Gericht des Tages weitergeben: In allen Texten der Aktion werden
-`{{ date }}` (z. B. 2026-12-06), `{{ recipe_id }}`, `{{ dish }}`, `{{ side_ids }}` und
-`{{ sides }}` ersetzt. Ein Gericht kann beliebig viele Beilagen haben: `{{ side_ids }}`
-enthält dann die IDs mit Komma getrennt, `{{ sides }}` die Namen („Pommes und Reis“). Steht ein Platzhalter allein in einem Wert und ist an dem Tag leer,
-fällt der Wert weg; so ist die Rezept-ID optional.
+Without a `tap_action` of its own, tapping a day opens the recipe. With actions you can pass
+on the day's date and meal: in all texts of the action, `{{ date }}` (e.g. 2026-12-06),
+`{{ recipe_id }}`, `{{ meal }}`, `{{ side_ids }}` and `{{ sides }}` are replaced. A meal can
+have any number of side dishes: `{{ side_ids }}` then holds the IDs separated by commas,
+`{{ sides }}` the names (“Fries and rice”). If a placeholder stands alone in a value and is
+empty on that day, the value is dropped; this makes the recipe ID optional.
 
 ```yaml
 type: custom:mealwish-plan-card
 days: 7
 tap_action:
   action: perform-action
-  perform_action: script.essen_tag
+  perform_action: script.meal_day
   data:
     date: "{{ date }}"
     recipe_id: "{{ recipe_id }}"
 hold_action:
   action: navigate
-  navigation_path: /essen/plan?tag={{ date }}
+  navigation_path: /meals/plan?day={{ date }}
 ```
 
-Die Aktionen führt Home Assistant selbst aus, mit allem, was die Standard-Karten können
-(auch `confirmation`). Der Knopf „Streichen“ löst keine Aktion aus.
+Home Assistant runs the actions itself, with everything the standard cards can do (including
+`confirmation`). The “Remove” button does not trigger an action.
 
-## Entwicklung
+## Development
 
-Home Assistant läuft nur unter Linux. Unter Linux oder macOS:
+Home Assistant only runs on Linux. On Linux or macOS:
 
 ```bash
 python -m venv .venv
@@ -121,15 +125,15 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-Unter Windows im Docker-Container:
+On Windows in a Docker container:
 
 ```bash
 docker run --rm -v "$PWD:/src:ro" python:3.14 bash -c \
   "cp -r /src/. /work && cd /work && pip install -q -r requirements_test.txt && pytest -p no:cacheprovider"
 ```
 
-Die Tests nutzen nur frei erfundene Daten.
+The tests only use made-up data.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)

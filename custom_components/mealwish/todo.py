@@ -145,7 +145,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
     """Inhalt des Fensters mit Herkunft; der Zustand ist die Belegung."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "planned_dishes"
+    _attr_translation_key = "planned_meals"
     _attr_icon = "mdi:food-fork-drink"
     _attr_supported_features = (
         TodoListEntityFeature.DELETE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
@@ -155,7 +155,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         """Fenster-Liste anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_planned_dishes"
+        self._attr_unique_id = f"{entry.entry_id}_planned_meals"
         self.entity_id = WINDOW_ENTITY_ID
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 

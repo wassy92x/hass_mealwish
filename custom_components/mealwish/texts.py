@@ -17,7 +17,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "en": {
         "and": "and",
         "with": "with {sides}",
-        "dish_with": "{dish} with {sides}",
+        "meal_with": "{meal} with {sides}",
         "fixed": "Fixed (adults)",
         "fixed_with": "Fixed (adults), with {sides}",
         "idea": "Idea",
@@ -32,7 +32,7 @@ TEXTS: dict[str, dict[str, str]] = {
     "de": {
         "and": "und",
         "with": "mit {sides}",
-        "dish_with": "{dish} mit {sides}",
+        "meal_with": "{meal} mit {sides}",
         "fixed": "Fest (Erwachsene)",
         "fixed_with": "Fest (Erwachsene), mit {sides}",
         "idea": "Idee",

@@ -55,7 +55,7 @@ async def test_english_sensor_and_ids(hass: HomeAssistant, loaded_entry: MockCon
         "sensor.mealwish_meal_today",
         "sensor.wishes_left_kind_eins",
         LIST_1,
-        "todo.planned_dishes",
+        "todo.planned_meals",
     ):
         assert hass.states.get(entity_id).attributes["icon"] == "mdi:food-fork-drink"
 

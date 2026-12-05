@@ -222,7 +222,7 @@ def test_reconcile_with_mealie() -> None:
     assert [link.mealplan_id for link in state.plan_links] == [77]
 
 
-def test_dish_deleted_in_mealie() -> None:
+def test_meal_deleted_in_mealie() -> None:
     """Fehlt ein Gericht im Katalog, verschwindet es aus dem Fenster; Wünsche kommen zurück."""
     state = PlanningState(wishes=[_wish("a", A, SUPPE), _wish("b", B, QUICK[0])])
     ctx = _ctx()

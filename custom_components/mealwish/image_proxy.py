@@ -157,7 +157,7 @@ async def async_recipe_page_base(hass: HomeAssistant, entry: MealWishConfigEntry
                     if slug:
                         runtime.mealie_group = group = str(slug)
         except Exception as err:  # noqa: BLE001 - ein fehlender Link ist kein Fehler
-            _LOGGER.debug("Gruppe in Mealie nicht abrufbar: %s", err)
+            _LOGGER.debug("Could not fetch the group from Mealie: %s", err)
     return f"{str(link_base).rstrip('/')}/g/{quote(group or DEFAULT_GROUP, safe='')}/r/"
 
 
@@ -215,12 +215,12 @@ class RecipeImageView(HomeAssistantView):
                 if response.status == HTTPStatus.NOT_FOUND:
                     return web.Response(status=HTTPStatus.NOT_FOUND)
                 if response.status != HTTPStatus.OK:
-                    _LOGGER.debug("Mealie antwortet mit %s auf %s", response.status, url)
+                    _LOGGER.debug("Mealie answered %s for %s", response.status, url)
                     return web.Response(status=HTTPStatus.BAD_GATEWAY)
                 body = await response.read()
                 content_type = response.content_type or "image/webp"
         except (ClientError, TimeoutError) as err:
-            _LOGGER.debug("Bild nicht abrufbar (%s): %s", url, err)
+            _LOGGER.debug("Could not fetch image (%s): %s", url, err)
             return web.Response(status=HTTPStatus.BAD_GATEWAY)
 
         if not content_type.startswith("image/"):

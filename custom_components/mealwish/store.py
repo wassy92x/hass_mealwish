@@ -88,4 +88,4 @@ class PlanningStore:
             try:
                 listener()
             except Exception:  # Ein fehlerhafter Zuhörer darf die anderen nicht aufhalten.
-                _LOGGER.exception("Fehler beim Aktualisieren nach einer Änderung")
+                _LOGGER.exception("Error while updating after a change")

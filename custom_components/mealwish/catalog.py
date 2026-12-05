@@ -30,7 +30,7 @@ class Side:
 
 
 @dataclass(frozen=True, slots=True)
-class Dish:
+class Meal:
     """Ein Hauptgericht."""
 
     recipe_id: str
@@ -50,7 +50,7 @@ class Dish:
 class Catalog:
     """Alle Gerichte und Beilagen."""
 
-    dishes: dict[str, Dish] = field(default_factory=dict)
+    meals: dict[str, Meal] = field(default_factory=dict)
     sides: dict[str, Side] = field(default_factory=dict)
     # Tags „Beilage: X“, zu denen es kein Beilagen-Rezept gibt: Tag -> Gerichte
     unknown_side_tags: dict[str, tuple[str, ...]] = field(default_factory=dict)
@@ -59,28 +59,28 @@ class Catalog:
 
     def image_of(self, recipe_id: str) -> str | None:
         """Bildschlüssel eines Gerichts oder einer Beilage."""
-        if dish := self.dishes.get(recipe_id):
-            return dish.image
+        if meal := self.meals.get(recipe_id):
+            return meal.image
         if side := self.sides.get(recipe_id):
             return side.image
         return None
 
     def knows(self, recipe_id: str) -> bool:
         """Gibt es dieses Rezept im Katalog?"""
-        return recipe_id in self.dishes or recipe_id in self.sides
+        return recipe_id in self.meals or recipe_id in self.sides
 
     def slug_of(self, recipe_id: str) -> str | None:
         """Mealie-Slug eines Gerichts oder einer Beilage."""
-        if dish := self.dishes.get(recipe_id):
-            return dish.slug
+        if meal := self.meals.get(recipe_id):
+            return meal.slug
         if side := self.sides.get(recipe_id):
             return side.slug
         return None
 
     def name_of(self, recipe_id: str) -> str | None:
         """Name eines Gerichts oder einer Beilage."""
-        if dish := self.dishes.get(recipe_id):
-            return dish.name
+        if meal := self.meals.get(recipe_id):
+            return meal.name
         if side := self.sides.get(recipe_id):
             return side.name
         return None
@@ -227,7 +227,7 @@ def parse_catalog(
             mains.append((item, tags))
 
     side_by_name = {_norm(side.name): side.recipe_id for side in sides.values()}
-    dishes: dict[str, Dish] = {}
+    meals: dict[str, Meal] = {}
     unknown: dict[str, list[str]] = {}
     for item, tags in mains:
         side_ids: list[str] = []
@@ -251,7 +251,7 @@ def parse_catalog(
         if "duration" in criteria:
             checks.append(minutes is not None and minutes <= quick_minutes)
         description = str(item.get("description") or "").strip()
-        dishes[recipe_id] = Dish(
+        meals[recipe_id] = Meal(
             recipe_id=recipe_id,
             name=str(item["name"]),
             image=item.get("image") or None,
@@ -264,7 +264,7 @@ def parse_catalog(
         )
 
     return Catalog(
-        dishes=dishes,
+        meals=meals,
         sides=sides,
         unknown_side_tags={tag: tuple(names) for tag, names in sorted(unknown.items())},
         maybe_truncated=len(items) >= limit,

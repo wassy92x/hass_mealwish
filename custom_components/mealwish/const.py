@@ -88,7 +88,7 @@ PLAN_DAYS_AHEAD: Final = 30
 CARD_DAYS_MAX: Final = 14
 
 # Liste der geplanten Gerichte.
-WINDOW_ENTITY_ID: Final = "todo.planned_dishes"
+WINDOW_ENTITY_ID: Final = "todo.planned_meals"
 PLAN_UPDATE_INTERVAL: Final = timedelta(minutes=15)
 CATALOG_HOUR: Final = 3
 CATALOG_MINUTE: Final = 0

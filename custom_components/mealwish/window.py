@@ -100,17 +100,17 @@ def restore(state: PlanningState, wish_uids: Iterable[str]) -> None:
 # --- Prüfungen für Erwachsene ------------------------------------------------------
 
 
-def _check_dish(ctx: RuleContext, recipe_id: str, side_ids: list[str]) -> None:
-    dish = ctx.catalog.dishes.get(recipe_id)
-    if dish is None:
-        raise RuleError("unknown_dish")
-    if any(side_id not in dish.side_ids for side_id in side_ids):
-        raise RuleError("invalid_side", dish=dish.name)
+def _check_meal(ctx: RuleContext, recipe_id: str, side_ids: list[str]) -> None:
+    meal = ctx.catalog.meals.get(recipe_id)
+    if meal is None:
+        raise RuleError("unknown_meal")
+    if any(side_id not in meal.side_ids for side_id in side_ids):
+        raise RuleError("invalid_side", meal=meal.name)
 
 
 def check_planned_day(ctx: RuleContext, recipe_id: str, side_ids: list[str], day: date) -> None:
     """Festlegen mit Tag oder heute kochen: Tag frei, nicht in der Vergangenheit."""
-    _check_dish(ctx, recipe_id, side_ids)
+    _check_meal(ctx, recipe_id, side_ids)
     if day < ctx.today:
         raise RuleError("past_day")
     if day in lunch_days(ctx.plan):
@@ -146,14 +146,14 @@ def fix_without_day(
     now: datetime,
 ) -> Outcome:
     """Fest ohne Tag: Gericht ist geplant, Wünsche dazu sind sofort erfüllt."""
-    _check_dish(ctx, recipe_id, side_ids)
+    _check_meal(ctx, recipe_id, side_ids)
     if planned := planned_after(ctx.plan, ctx.today - timedelta(days=1)).get(recipe_id):
         raise RuleError(
-            "already_planned", dish=ctx.catalog.dishes[recipe_id].name, day=planned.isoformat()
+            "already_planned", meal=ctx.catalog.meals[recipe_id].name, day=planned.isoformat()
         )
     entry = next((e for e in state.window if e.recipe_id == recipe_id), None)
     if entry is not None and entry.origin is Origin.FIXED:
-        raise RuleError("already_fixed", dish=ctx.catalog.dishes[recipe_id].name)
+        raise RuleError("already_fixed", meal=ctx.catalog.meals[recipe_id].name)
     if entry is None:
         entry = WindowEntry(uid, recipe_id, Origin.FIXED, SlotType.WEEKEND, now)
         state.window.append(entry)
@@ -232,7 +232,7 @@ def unschedule_planned(
     """Mealie-Eintrag ohne Tag weiter: festes Gericht bei den geplanten Gerichten, Wünsche bleiben erfüllt."""
     existing = next((e for e in state.window if e.recipe_id == recipe_id), None)
     if existing is not None and existing.origin is Origin.FIXED:
-        raise RuleError("already_fixed", dish=ctx.catalog.name_of(recipe_id) or recipe_id)
+        raise RuleError("already_fixed", meal=ctx.catalog.name_of(recipe_id) or recipe_id)
     uids = _take_links(state, mealplan_id)
     if existing is not None:
         # Ein Wunsch oder eine Idee zum selben Gericht geht im festen Eintrag auf.
@@ -310,14 +310,14 @@ def reconcile(state: PlanningState, ctx: RuleContext, now: datetime, history_day
 
 
 def _quick(ctx: RuleContext, recipe_id: str) -> bool:
-    dish = ctx.catalog.dishes.get(recipe_id)
-    return bool(dish and dish.quick)
+    meal = ctx.catalog.meals.get(recipe_id)
+    return bool(meal and meal.quick)
 
 
 def _unavailable(ctx: RuleContext, recipe_id: str) -> bool:
     """Gesperrt, mit Tag geplant oder nicht (mehr) im Katalog."""
     return (
-        recipe_id not in ctx.catalog.dishes
+        recipe_id not in ctx.catalog.meals
         or blocked_until(ctx, recipe_id) is not None
         or recipe_id in planned_after(ctx.plan, ctx.today - timedelta(days=1))
     )
@@ -350,7 +350,7 @@ def plan_window(
     kept: list[WindowEntry] = []
     for entry in state.window:
         if entry.origin is Origin.FIXED:
-            if entry.recipe_id in ctx.catalog.dishes:
+            if entry.recipe_id in ctx.catalog.meals:
                 kept.append(entry)
             else:  # Gericht direkt in Mealie gelöscht
                 restore(state, entry.wish_uids)

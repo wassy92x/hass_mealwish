@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up meal planning",
-        "description": "Kids wish for dishes from Mealie, adults decide. Everything else can be changed later under “Configure”.",
+        "description": "Kids wish for meals from Mealie, adults decide. Everything else can be changed later under “Configure”.",
         "data": {
           "mealie_entry_id": "Mealie integration",
           "kids": "Kids",
@@ -11,8 +11,8 @@
         },
         "data_description": {
           "mealie_entry_id": "Recipes are read and the meal plan is written through this integration.",
-          "kids": "People who may wish for dishes.",
-          "adults": "People who may fix dishes and log cooking. Each needs a Home Assistant user."
+          "kids": "People who may wish for meals.",
+          "adults": "People who may fix meals and log cooking. Each needs a Home Assistant user."
         }
       },
       "reconfigure": {
@@ -47,17 +47,17 @@
           "mealie_external_url": "External Mealie address for links",
           "absence_from": "Away from",
           "absence_to": "Away until",
-          "tag_quick": "Tag for easy dishes",
+          "tag_quick": "Tag for easy meals",
           "tag_side": "Tag for side dishes",
           "tag_side_prefix": "Prefix for matching side dishes",
           "max_wishes": "Open wishes per kid",
-          "max_elaborate": "Of which elaborate dishes",
+          "max_elaborate": "Of which elaborate meals",
           "block_days": "Block after cooking (days)",
-          "window_days": "Planned dishes period (days)",
+          "window_days": "Planned meals period (days)",
           "history_days": "Period for “popular” (days)",
-          "max_quick": "Of which easy dishes",
-          "quick_criteria": "Recognise easy dishes by",
-          "quick_minutes": "Maximum time for easy dishes (minutes)"
+          "max_quick": "Of which easy meals",
+          "quick_criteria": "Recognise easy meals by",
+          "quick_minutes": "Maximum time for easy meals (minutes)"
         },
         "data_description": {
           "kids": "Removing a kid also deletes their wishes.",
@@ -67,11 +67,11 @@
           "absence_to": "Only together with “Away from”.",
           "tag_quick": "Only needed when “Tag” is picked.",
           "tag_side": "Recipes with this tag are side dishes.",
-          "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
-          "quick_criteria": "Pick at least one. If both are picked, both must match. Easy dishes may be planned on weekdays.",
+          "tag_side_prefix": "A main meal tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
+          "quick_criteria": "Pick at least one. If both are picked, both must match. Easy meals may be planned on weekdays.",
           "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
-          "max_quick": "How many open wishes may be easy dishes.",
-          "max_elaborate": "How many open wishes may be elaborate dishes.",
+          "max_quick": "How many open wishes may be easy meals.",
+          "max_elaborate": "How many open wishes may be elaborate meals.",
           "history_days": "How far back wishes and cooking are counted."
         }
       }
@@ -97,8 +97,8 @@
           "planned": {
             "name": "Planned"
           },
-          "dish": {
-            "name": "Dish"
+          "meal": {
+            "name": "Meal"
           },
           "recipe_id": {
             "name": "Recipe ID"
@@ -133,8 +133,8 @@
       "wishes": {
         "name": "Wishes {name}"
       },
-      "planned_dishes": {
-        "name": "Planned dishes"
+      "planned_meals": {
+        "name": "Planned meals"
       }
     }
   },
@@ -174,29 +174,29 @@
     "not_own_wish": {
       "message": "This is not your wish."
     },
-    "unknown_dish": {
-      "message": "This dish is not (or no longer) in the catalog."
+    "unknown_meal": {
+      "message": "This meal is not (or no longer) in the catalog."
     },
     "invalid_side": {
-      "message": "This side dish does not go with {dish}."
+      "message": "This side dish does not go with {meal}."
     },
     "already_wished": {
-      "message": "{dish} is already on your wish list."
+      "message": "{meal} is already on your wish list."
     },
     "too_many_wishes": {
       "message": "You already have {max} open wishes. Withdraw one first."
     },
     "too_many_elaborate": {
-      "message": "You already have {max} elaborate wishes. Pick a quick dish or withdraw an elaborate wish."
+      "message": "You already have {max} elaborate wishes. Pick a quick meal or withdraw an elaborate wish."
     },
     "recently_cooked": {
-      "message": "{dish} was cooked recently. It can be wished for again from {until}."
+      "message": "{meal} was cooked recently. It can be wished for again from {until}."
     },
     "already_planned": {
-      "message": "{dish} is already planned for {day}."
+      "message": "{meal} is already planned for {day}."
     },
     "already_fixed": {
-      "message": "{dish} is already confirmed."
+      "message": "{meal} is already confirmed."
     },
     "wish_not_found": {
       "message": "This wish does not exist."
@@ -211,19 +211,19 @@
       "message": "This day is in the past."
     },
     "day_taken": {
-      "message": "There is already a dish in Mealie for {day}. Please remove it first."
+      "message": "There is already a meal in Mealie for {day}. Please remove it first."
     },
     "today_taken": {
-      "message": "There is already a dish in Mealie for today. Please remove it first."
+      "message": "There is already a meal in Mealie for today. Please remove it first."
     },
     "nothing_planned": {
       "message": "Nothing is planned for {day}."
     },
     "entry_not_found": {
-      "message": "This entry is not (or no longer) among the planned dishes."
+      "message": "This entry is not (or no longer) among the planned meals."
     },
     "window_readonly": {
-      "message": "Dish and origin of planned dishes come from the rules and cannot be renamed."
+      "message": "Meal and origin of planned meals come from the rules and cannot be renamed."
     },
     "mealie_failed": {
       "message": "Mealie did not accept the change ({error}). Nothing was changed in Home Assistant."
@@ -232,16 +232,16 @@
       "message": "A wish day must be between {first} and {last}."
     },
     "wish_day_taken": {
-      "message": "{dish} is already wished for {day}. Each kid can wish for only one dish per day."
+      "message": "{meal} is already wished for {day}. Each kid can wish for only one meal per day."
     },
     "too_many_quick": {
-      "message": "You already have {max} easy wishes. Pick an elaborate dish or withdraw an easy wish."
+      "message": "You already have {max} easy wishes. Pick an elaborate meal or withdraw an easy wish."
     }
   },
   "services": {
     "get_catalog": {
       "name": "Get catalog",
-      "description": "Returns all dishes and side dishes with image addresses, categories, last cooked date and blocks. Used by the dashboard card."
+      "description": "Returns all meals and side dishes with image addresses, categories, last cooked date and blocks. Used by the dashboard card."
     },
     "wish": {
       "name": "Wish",
@@ -253,7 +253,7 @@
         },
         "recipe_id": {
           "name": "Recipe ID",
-          "description": "ID of the dish in Mealie."
+          "description": "ID of the meal in Mealie."
         },
         "side_ids": {
           "name": "Side dish ID",
@@ -265,17 +265,17 @@
         },
         "wish_day": {
           "name": "Wish day",
-          "description": "Optional: day the kid would like the dish. Only a hint for the adults; one wish per kid and day."
+          "description": "Optional: day the kid would like the meal. Only a hint for the adults; one wish per kid and day."
         }
       }
     },
-    "plan_dish": {
-      "name": "Fix a dish",
-      "description": "Fixes a dish: with a date in the Mealie meal plan, without a date among the planned dishes. Matching wishes count as fulfilled. Adults only.",
+    "plan_meal": {
+      "name": "Fix a meal",
+      "description": "Fixes a meal: with a date in the Mealie meal plan, without a date among the planned meals. Matching wishes count as fulfilled. Adults only.",
       "fields": {
         "recipe_id": {
           "name": "Recipe ID",
-          "description": "ID of the dish in Mealie."
+          "description": "ID of the meal in Mealie."
         },
         "side_ids": {
           "name": "Side dish ID",
@@ -289,11 +289,11 @@
     },
     "cook_today": {
       "name": "Cook today",
-      "description": "Adds a dish for today to Mealie, even if it is not among the planned dishes. Adults only.",
+      "description": "Adds a meal for today to Mealie, even if it is not among the planned meals. Adults only.",
       "fields": {
         "recipe_id": {
           "name": "Recipe ID",
-          "description": "ID of the dish in Mealie."
+          "description": "ID of the meal in Mealie."
         },
         "side_ids": {
           "name": "Side dish ID",
@@ -303,32 +303,32 @@
     },
     "clear_day": {
       "name": "Remove",
-      "description": "Removes the fixed dish of a day from Mealie; fulfilled wishes come back with their old waiting time. Adults only.",
+      "description": "Removes the fixed meal of a day from Mealie; fulfilled wishes come back with their old waiting time. Adults only.",
       "fields": {
         "date": {
           "name": "Date",
-          "description": "Day whose dish is removed."
+          "description": "Day whose meal is removed."
         }
       }
     },
-    "move_dish": {
+    "move_meal": {
       "name": "Move",
-      "description": "Moves a day's fixed dish with its side to another day, or without a day to the planned dishes. Fulfilled wishes stay fulfilled. Adults only.",
+      "description": "Moves a day's fixed meal with its side to another day, or without a day to the planned meals. Fulfilled wishes stay fulfilled. Adults only.",
       "fields": {
         "date": {
           "name": "Date",
-          "description": "Day whose dish is moved."
+          "description": "Day whose meal is moved."
         },
         "new_date": {
           "name": "New day",
-          "description": "Leave empty to keep the dish without a day."
+          "description": "Leave empty to keep the meal without a day."
         }
       }
     }
   },
   "device_automation": {
     "trigger_type": {
-      "dish_planned": "Dish is added to the planned dishes",
+      "meal_planned": "Meal is added to the planned meals",
       "wish_fulfilled": "Wish fulfilled",
       "cooked_today": "Cooked today"
     }

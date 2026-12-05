@@ -153,7 +153,7 @@ async def _async_forget_removed_kids(store: PlanningStore, kids: list[str]) -> N
         for person in removed:
             draft.remove_person(person)
 
-    _LOGGER.info("Entferne Daten von nicht mehr eingerichteten Kindern: %s", sorted(removed))
+    _LOGGER.info("Removing data of kids that are no longer configured: %s", sorted(removed))
     await store.async_update(forget)
 
 

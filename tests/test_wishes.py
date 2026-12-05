@@ -90,7 +90,7 @@ async def test_rule_errors_are_translated(
     with pytest.raises(ServiceValidationError) as err:
         await _wish(hass, person=KID_1, recipe_id=NUDELN)  # vor 3 Tagen gekocht
     assert err.value.translation_key == "recently_cooked"
-    assert err.value.translation_placeholders["dish"] == "Nudeln mit Soße"
+    assert err.value.translation_placeholders["meal"] == "Nudeln mit Soße"
 
     with pytest.raises(ServiceValidationError) as err:
         await _wish(hass, person="person.erwachsener_eins", recipe_id=SCHNITZEL)

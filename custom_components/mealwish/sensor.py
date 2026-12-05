@@ -81,7 +81,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         if (meal := self._meal()) is None:
             return None
         if sides := join_names(self.hass, meal.side_titles):
-            return text(self.hass, "dish_with", dish=meal.title, sides=sides)
+            return text(self.hass, "meal_with", meal=meal.title, sides=sides)
         return meal.title
 
     @property
@@ -105,7 +105,7 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
             return {"planned": False}
         return {
             "planned": True,
-            "dish": meal.title,
+            "meal": meal.title,
             "recipe_id": meal.recipe_id,
             "sides": join_names(self.hass, meal.side_titles) or None,
             "side_recipe_ids": list(meal.side_ids),

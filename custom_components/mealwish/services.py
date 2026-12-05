@@ -31,16 +31,16 @@ ATTR_SIDES = "side_ids"
 ATTR_REPLACES = "replaces"
 ATTR_DATE = "date"
 ATTR_WISH_DAY = "wish_day"
-SERVICE_PLAN_DISH = "plan_dish"
+SERVICE_PLAN_MEAL = "plan_meal"
 SERVICE_COOK_TODAY = "cook_today"
 SERVICE_CLEAR_DAY = "clear_day"
-SERVICE_MOVE_DISH = "move_dish"
+SERVICE_MOVE_MEAL = "move_meal"
 ATTR_NEW_DATE = "new_date"
 
 # Beilagen: eine ID oder eine Liste, beliebig viele.
 SIDES = vol.Any(None, "", cv.string, [cv.string])
 
-PLAN_DISH_SCHEMA = vol.Schema(
+PLAN_MEAL_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_RECIPE): cv.string,
         vol.Optional(ATTR_SIDES): SIDES,
@@ -55,7 +55,7 @@ COOK_TODAY_SCHEMA = vol.Schema(
 )
 CLEAR_DAY_SCHEMA = vol.Schema({vol.Required(ATTR_DATE): cv.date})
 # Ohne „new_date“ kommt das Gericht zu den geplanten Gerichten ohne Tag.
-MOVE_DISH_SCHEMA = vol.Schema(
+MOVE_MEAL_SCHEMA = vol.Schema(
     {vol.Required(ATTR_DATE): cv.date, vol.Optional(ATTR_NEW_DATE): vol.Any(None, "", cv.date)}
 )
 
@@ -93,30 +93,30 @@ def build_catalog_response(
     cooked = last_cooked(data.plan, today)
     planned = planned_after(data.plan, today)
 
-    dishes: list[dict[str, Any]] = []
-    for dish in sorted(catalog.dishes.values(), key=lambda item: item.name.casefold()):
-        last = cooked.get(dish.recipe_id)
+    meals: list[dict[str, Any]] = []
+    for meal in sorted(catalog.meals.values(), key=lambda item: item.name.casefold()):
+        last = cooked.get(meal.recipe_id)
         blocked_until = last + timedelta(days=block_days) if last else None
         if blocked_until and blocked_until <= today:
             blocked_until = None
-        dishes.append(
+        meals.append(
             {
-                "id": dish.recipe_id,
-                "name": dish.name,
-                "schnell": dish.quick,
-                "dauer": dish.minutes,
-                "beschreibung": dish.description,
-                "rezept": dish.slug is not None,
-                "mealie": f"{page_base}{quote(dish.slug, safe='')}"
-                if page_base and dish.slug
+                "id": meal.recipe_id,
+                "name": meal.name,
+                "quick": meal.quick,
+                "minutes": meal.minutes,
+                "description": meal.description,
+                "recipe": meal.slug is not None,
+                "mealie": f"{page_base}{quote(meal.slug, safe='')}"
+                if page_base and meal.slug
                 else None,
-                "kategorien": list(dish.categories),
-                "beilagen": list(dish.side_ids),
-                "bild": image_path(dish.recipe_id, "small", dish.image),
-                "bild_gross": image_path(dish.recipe_id, "large", dish.image),
-                "zuletzt_gekocht": _iso(last),
-                "gesperrt_bis": _iso(blocked_until),
-                "geplant_am": _iso(planned.get(dish.recipe_id)),
+                "categories": list(meal.categories),
+                "sides": list(meal.side_ids),
+                "image": image_path(meal.recipe_id, "small", meal.image),
+                "image_large": image_path(meal.recipe_id, "large", meal.image),
+                "last_cooked": _iso(last),
+                "blocked_until": _iso(blocked_until),
+                "planned_on": _iso(planned.get(meal.recipe_id)),
             }
         )
 
@@ -124,19 +124,19 @@ def build_catalog_response(
         {
             "id": side.recipe_id,
             "name": side.name,
-            "bild": image_path(side.recipe_id, "small", side.image),
+            "image": image_path(side.recipe_id, "small", side.image),
         }
         for side in sorted(catalog.sides.values(), key=lambda item: item.name.casefold())
     ]
     categories = sorted(
-        {category for dish in catalog.dishes.values() for category in dish.categories},
+        {category for meal in catalog.meals.values() for category in meal.categories},
         key=str.casefold,
     )
     return {
-        "heute": today.isoformat(),
-        "kategorien": categories,
-        "gerichte": dishes,
-        "beilagen": sides,
+        "today": today.isoformat(),
+        "categories": categories,
+        "meals": meals,
+        "sides": sides,
     }
 
 
@@ -180,7 +180,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await entry.runtime_data.manager.async_replan()
         return {"wish": wish.uid}
 
-    async def plan_dish(call: ServiceCall) -> None:
+    async def plan_meal(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         await entry.runtime_data.manager.async_fix(
             resolve_actor(call.hass, entry, call.context),
@@ -205,7 +205,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
             resolve_actor(call.hass, entry, call.context), day
         )
 
-    async def move_dish(call: ServiceCall) -> None:
+    async def move_meal(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         day = as_date(call.data[ATTR_DATE])
         assert day is not None
@@ -215,10 +215,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
             as_date(call.data.get(ATTR_NEW_DATE)),
         )
 
-    hass.services.async_register(DOMAIN, SERVICE_PLAN_DISH, plan_dish, schema=PLAN_DISH_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_PLAN_MEAL, plan_meal, schema=PLAN_MEAL_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_COOK_TODAY, cook_today, schema=COOK_TODAY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_DAY, clear_day, schema=CLEAR_DAY_SCHEMA)
-    hass.services.async_register(DOMAIN, SERVICE_MOVE_DISH, move_dish, schema=MOVE_DISH_SCHEMA)
+    hass.services.async_register(DOMAIN, SERVICE_MOVE_MEAL, move_meal, schema=MOVE_MEAL_SCHEMA)
 
     hass.services.async_register(
         DOMAIN,

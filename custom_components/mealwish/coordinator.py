@@ -148,10 +148,9 @@ class MealieCoordinator(DataUpdateCoordinator[MealieData]):
     def _update_catalog_issues(self, catalog: Catalog) -> None:
         if catalog.unknown_side_tags:
             listing = ", ".join(
-                f"„{tag}“ ({', '.join(dishes)})"
-                for tag, dishes in catalog.unknown_side_tags.items()
+                f"„{tag}“ ({', '.join(meals)})" for tag, meals in catalog.unknown_side_tags.items()
             )
-            _LOGGER.warning("Beilagen-Tags ohne passendes Beilagen-Rezept: %s", listing)
+            _LOGGER.warning("Side dish tags without a matching side dish recipe: %s", listing)
             ir.async_create_issue(
                 self.hass,
                 DOMAIN,
