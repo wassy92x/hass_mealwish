@@ -4,7 +4,7 @@
  * mealwish-card mit „mode“:
  *   kids        Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
  *               Bildraster, Beilagen, Wünschen
- *   adults      Bildauswahl, Fest hinzufügen, Heute kochen und offene Wünsche
+ *   adults      Bildauswahl, Planen, Heute kochen und offene Wünsche
  * mealwish-plan-card:
  *   view: edit (Standard) oder read_only; bei read_only gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
@@ -88,15 +88,13 @@ const TEXTS = {
     noOpenWishes: "No open wishes.",
     favourites: "Your favourites",
     timesWished: "{n}× wished",
-    swapTitle: "List full – which wish do you swap for {meal}?",
+    swapTitle: "{name}, your list is full – which wish do you swap for it?",
     cancel: "Cancel",
     whichSides: "Which side dishes?",
     any: "any",
     none: "none",
     alreadyTaken: "Already taken: {name}",
     forDay: "For a specific day?",
-    dayHint: "The day is just a hint for the adults.",
-    wishButton: "Wish",
     all: "All",
     searchMeal: "Search meal",
     easy: "Easy",
@@ -110,11 +108,12 @@ const TEXTS = {
     loadMore: "Loading more …",
     easyFlagTitle: "Easy and quick",
     moreMeals: "More meals",
+    wishAs: "Wish as {name}",
     adultsOnly: "Fixing and cooking is for adults only. Here you see the overview.",
     day: "Day",
     emptyNoDay: "empty = no day",
     suggestedByWishDay: " · suggested by the wish day",
-    addFixed: "Add as fixed",
+    addFixed: "Plan",
     cookToday: "Cook today",
     fixedDone: "Fixed",
     cookDone: "Added for today",
@@ -223,15 +222,13 @@ const TEXTS = {
     noOpenWishes: "Keine offenen Wünsche.",
     favourites: "Deine Lieblinge",
     timesWished: "{n}× gewünscht",
-    swapTitle: "Liste voll – welchen Wunsch tauschst du gegen {meal}?",
+    swapTitle: "{name}, deine Liste ist voll – welchen Wunsch tauschst du dafür?",
     cancel: "Abbrechen",
     whichSides: "Welche Beilagen?",
     any: "egal",
     none: "ohne",
     alreadyTaken: "Schon belegt: {name}",
     forDay: "Für einen bestimmten Tag?",
-    dayHint: "Der Tag ist nur ein Hinweis für die Erwachsenen.",
-    wishButton: "Wünschen",
     all: "Alle",
     searchMeal: "Gericht suchen",
     easy: "Einfach",
@@ -245,11 +242,12 @@ const TEXTS = {
     loadMore: "Weitere laden …",
     easyFlagTitle: "Einfach und schnell",
     moreMeals: "Weitere Gerichte",
+    wishAs: "Als {name} wünschen",
     adultsOnly: "Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.",
     day: "Tag",
     emptyNoDay: "leer = ohne Tag",
     suggestedByWishDay: " · vorgeschlagen vom Wunschtag",
-    addFixed: "Fest hinzufügen",
+    addFixed: "Planen",
     cookToday: "Heute kochen",
     fixedDone: "Festgelegt",
     cookDone: "Für heute eingetragen",
@@ -1088,16 +1086,20 @@ class MealWishCard extends HTMLElement {
     if (!pending) return "";
     const meal = this._meal(pending.meal);
     const kid = this._kid;
+    const title = `<div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>`;
+    // Wer wünscht, steht dort, wo man tippt: Profilbild und Name im Knopf bzw. in der Frage,
+    // damit niemand aus Versehen für ein anderes Kind wünscht.
+    const avatar = `<span slot="start" class="btnavatar">${this._avatar(kid, "badge")}</span>`;
     if (pending.swap) {
       const open = kid.wishes;
-      return `<div class="panel"><div class="paneltitle">${esc(t("swapTitle", { meal: meal.name }))}</div>
+      return `<div class="panel">${title}<div class="sub wisher">${this._avatar(kid, "badge")}<span>${esc(t("swapTitle", { name: kid.name }))}</span></div>
         <div class="row">${open
           .map(
             (w) =>
               `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.meal, w.sides)}</button>`,
           )
           .join("")}</div>
-        ${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div>`;
+        <div class="actions">${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div></div>`;
     }
     const chosen = pending.sides ?? [];
     const sideButtons = meal.sides
@@ -1123,12 +1125,11 @@ class MealWishCard extends HTMLElement {
         return haChip(pending.day === day.date, taken, `data-action="wish-day" data-day="${day.date}"`, `${label}${taken ? " ✓" : ""}`, title);
       })
       .join("");
-    return `<div class="panel"><div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
+    return `<div class="panel">${title}
       ${sides}
       <div class="sub">${t("forDay")}</div>
       <div class="chips">${haChip(!pending.day, false, `data-action="wish-day" data-day=""`, t("any"))}${dayChips}</div>
-      <div class="muted">${t("dayHint")}</div>
-      <div class="actions">${haButton("primary", `data-action="confirm-wish"`, t("wishButton"))}${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div></div>`;
+      <div class="actions">${haButton("primary", `data-action="confirm-wish"`, `${avatar}${esc(t("wishAs", { name: kid.name }))}`)}${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div></div>`;
   }
 
   _controlsHtml() {
@@ -1579,6 +1580,16 @@ class MealWishCard extends HTMLElement {
     if (isHaDialog(dialog)) {
       body.innerHTML = html;
       slotInto(dialog, body, ".paneltitle", "headerTitle");
+      // „Rezept ansehen“ aus dem Titel als Augen-Symbol rechts im Kopf.
+      dialog.querySelectorAll(':scope > [slot="headerActionItems"]').forEach((el) => el.remove());
+      const recipe = dialog.querySelector('[slot="headerTitle"] [data-action="recipe"]');
+      if (recipe) {
+        recipe.remove();
+        dialog.insertAdjacentHTML(
+          "beforeend",
+          haIconButton("recipeicon", `slot="headerActionItems" data-action="recipe" data-meal="${esc(recipe.dataset.meal)}"`, "mdi:eye-outline", t("viewRecipe")),
+        );
+      }
       slotInto(dialog, body, ".actions", "footer");
     } else {
       body.innerHTML = `${haIconButton("close pickclose", `data-action="cancel"`, "mdi:close", t("close"))}${html}`;
@@ -1980,6 +1991,9 @@ const STYLE = `
   .person.active { border-color: var(--primary-color); background: var(--secondary-background-color); }
   .avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
   .avatar.big { width: 64px; height: 64px; }
+  .wisher { display: flex; align-items: center; gap: 8px; }
+  .btnavatar { display: inline-flex; margin-right: 6px; vertical-align: middle; }
+  .btnavatar .badge { width: 26px; height: 26px; border-width: 1px; }
   .initials { display: inline-flex; align-items: center; justify-content: center; background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; }
   .avatar.big.initials { font-size: 1.4em; }
   .kidhead { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; }
