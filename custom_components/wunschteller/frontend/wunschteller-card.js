@@ -567,20 +567,41 @@ class WunschtellerCard extends HTMLElement {
       : `Noch ${kid.frei} ${kid.frei === 1 ? "Wunsch" : "Wünsche"} frei: ${kid.einfach_frei ?? kid.frei} einfach, ${kid.aufwendig_frei} aufwendig.`;
   }
 
-  // Offene Wünsche aller Kinder: eigene per Tipp zurücknehmen, fremde per Tipp mitwünschen.
-  _allWishesHtml(kid) {
-    const items = this._data.kinder.flatMap((k) => k.wuensche.map((wish) => ({ k, wish })));
-    if (!items.length) return "";
-    const tiles = items
+  // Offene Wünsche aller Kinder, je Gericht und Beilage einmal; darunter alle, die es sich wünschen.
+  _wishGroups() {
+    const groups = new Map();
+    for (const k of this._data.kinder) {
+      for (const wish of k.wuensche) {
+        const key = `${wish.gericht}|${wish.beilage ?? ""}`;
+        if (!groups.has(key)) groups.set(key, { gericht: wish.gericht, beilage: wish.beilage, entries: [] });
+        groups.get(key).entries.push({ k, wish });
+      }
+    }
+    return [...groups.values()];
+  }
+
+  _whoHtml(entries) {
+    return entries
       .map(({ k, wish }) => {
-        const day = wish.wunschtag ? `<div class="wishday">Wunschtag ${esc(shortDay(wish.wunschtag))}</div>` : "";
-        const inner = this._miniTile(wish.gericht, wish.beilage, `<div class="who">${this._avatar(k, "badge")} ${esc(k.name)}</div>${day}`);
-        if (k.person === kid.person) {
-          return `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`;
+        const day = wish.wunschtag ? ` <span class="wishday" title="Wunschtag">${esc(shortDay(wish.wunschtag))}</span>` : "";
+        return `<div class="who">${this._avatar(k, "badge")}<span class="nowrap">${esc(k.name)}</span>${day}</div>`;
+      })
+      .join("");
+  }
+
+  // Eigene Wünsche per Tipp zurücknehmen, die der anderen per Tipp mitwünschen.
+  _allWishesHtml(kid) {
+    const groups = this._wishGroups();
+    if (!groups.length) return "";
+    const tiles = groups
+      .map((g) => {
+        const inner = this._miniTile(g.gericht, g.beilage, this._whoHtml(g.entries));
+        if (g.entries.some(({ k }) => k.person === kid.person)) {
+          return `<button class="tilebtn" data-action="dish" data-dish="${esc(g.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`;
         }
         // Hat das Kind das Gericht selbst schon gewünscht, würde ein Tipp den eigenen Wunsch zurücknehmen.
-        if (kid.wuensche.some((w) => w.gericht === wish.gericht)) return inner;
-        return `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Auch wünschen">${inner}</button>`;
+        if (kid.wuensche.some((w) => w.gericht === g.gericht)) return inner;
+        return `<button class="tilebtn" data-action="dish" data-dish="${esc(g.gericht)}" title="Auch wünschen">${inner}</button>`;
       })
       .join("");
     return `<div class="sub">Offene Wünsche</div><div class="row">${tiles}</div>`;
@@ -745,15 +766,15 @@ class WunschtellerCard extends HTMLElement {
   }
 
   _openWishesHtml(adult) {
-    const items = this._data.kinder.flatMap((kid) => kid.wuensche.map((wish) => ({ kid, wish })));
-    if (!items.length) return `<div class="sub">Offene Wünsche</div><div class="muted">Keine offenen Wünsche.</div>`;
-    const tiles = items
-      .map(({ kid, wish }) => {
-        const day = wish.wunschtag ? `<div class="wishday">Wunschtag ${esc(shortDay(wish.wunschtag))}</div>` : "";
-        const extra = `<div class="who">${this._avatar(kid, "badge")} ${esc(kid.name)}</div>${day}`;
-        const inner = this._miniTile(wish.gericht, wish.beilage, extra);
+    const groups = this._wishGroups();
+    if (!groups.length) return `<div class="sub">Offene Wünsche</div><div class="muted">Keine offenen Wünsche.</div>`;
+    const tiles = groups
+      .map((g) => {
+        const inner = this._miniTile(g.gericht, g.beilage, this._whoHtml(g.entries));
+        // Der erste Wunschtag dient als Vorschlag für das Datum.
+        const day = g.entries.find(({ wish }) => wish.wunschtag)?.wish.wunschtag ?? "";
         return adult
-          ? `<button class="tilebtn" data-action="take-wish" data-dish="${esc(wish.gericht)}" data-side="${esc(wish.beilage ?? "")}" data-day="${esc(wish.wunschtag ?? "")}">${inner}</button>`
+          ? `<button class="tilebtn" data-action="take-wish" data-dish="${esc(g.gericht)}" data-side="${esc(g.beilage ?? "")}" data-day="${esc(day)}">${inner}</button>`
           : inner;
       })
       .join("");
@@ -1340,7 +1361,9 @@ const STYLE = `
   .mini { width: 120px; flex: none; display: flex; flex-direction: column; gap: 4px; }
   .miniimg { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; }
   .mininame { font-size: 0.85em; line-height: 1.2; }
-  .who { display: flex; align-items: center; gap: 4px; font-size: 0.8em; }
+  .who { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; font-size: 0.8em; }
+  .who .wishday { white-space: nowrap; font-size: 1em; }
+  .nowrap { white-space: nowrap; }
   .people { display: flex; gap: 14px; flex-wrap: wrap; }
   .person { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 14px; border: 2px solid transparent; }
   .person.active { border-color: var(--primary-color); background: var(--secondary-background-color); }
