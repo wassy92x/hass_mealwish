@@ -6,7 +6,7 @@
  *   erwachsene  Bildauswahl, Fest hinzufügen, Heute kochen,
  *               Speiseplan und offene Wünsche
  * wunschteller-speiseplan-card:
- *   Speiseplan als Tagesleiste, links scrollbar die letzten 7 Tage
+ *   Speiseplan als Tagesleiste ab heute; „Früher“ blendet links die letzten 7 Tage ein
  *   (Erwachsene: Verschieben, ab heute auch Streichen).
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
  *   allen Texten werden {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}
@@ -410,7 +410,7 @@ class WunschtellerCard extends HTMLElement {
     }
     this._indexData();
     const title = this._config.titel ?? (this._isPlanMode ? "Speiseplan" : "");
-    // Scrollstand der Tagesleiste über das Neuzeichnen retten; beim ersten Mal steht „Heute“ links.
+    // Scrollstand der Tagesleiste über das Neuzeichnen retten.
     const oldStrip = this._main.querySelector(".days");
     if (oldStrip) this._stripScroll = oldStrip.scrollLeft;
     let body;
@@ -430,18 +430,7 @@ class WunschtellerCard extends HTMLElement {
 
   _placeStrip() {
     const strip = this._main.querySelector(".days");
-    if (!strip) return;
-    if (this._stripScroll !== undefined) {
-      strip.scrollLeft = this._stripScroll;
-      return;
-    }
-    // Erst nach dem Layout ist die Breite bekannt.
-    requestAnimationFrame(() => {
-      const today = strip.querySelector(".day.today");
-      // Ein Stück vom Vortag bleibt sichtbar, damit klar ist, dass es nach links weitergeht.
-      if (today) strip.scrollLeft += today.getBoundingClientRect().left - strip.getBoundingClientRect().left - 40;
-      this._stripScroll = strip.scrollLeft;
-    });
+    if (strip && this._stripScroll !== undefined) strip.scrollLeft = this._stripScroll;
   }
 
   _renderPart(id, html) {
@@ -454,7 +443,8 @@ class WunschtellerCard extends HTMLElement {
 
   _overviewHtml() {
     const adult = !this._isKidsMode && this._data.ich.rolle === "adult";
-    const days = [...(this._data.vergangen ?? []), ...this._shownDays]
+    const pastDays = this._data.vergangen ?? [];
+    const days = [...(this._showPast ? pastDays : []), ...this._shownDays]
       .map((day) => {
         const past = day.datum < this._data.heute;
         const dish = day.gericht ? this._dish(day.gericht) : null;
@@ -496,7 +486,13 @@ class WunschtellerCard extends HTMLElement {
           )
           .join("")}</div>`
       : "";
-    return `<div class="days">${days}</div>${fixedRow}`;
+    // Vergangene Tage nur auf Wunsch: ein schmaler Knopf am linken Rand der Leiste.
+    const toggle = !pastDays.length
+      ? ""
+      : this._showPast
+        ? `<button class="pasttoggle" data-action="past" title="Vergangene Tage ausblenden" aria-label="Vergangene Tage ausblenden"><ha-icon icon="mdi:chevron-double-right"></ha-icon><span>Ab heute</span></button>`
+        : `<button class="pasttoggle" data-action="past" title="Die letzten ${pastDays.length} Tage zeigen" aria-label="Die letzten ${pastDays.length} Tage zeigen"><ha-icon icon="mdi:chevron-left"></ha-icon><span>Früher</span></button>`;
+    return `<div class="days${toggle ? " withpast" : ""}">${toggle}${days}</div>${fixedRow}`;
   }
 
   _miniTile(dishId, sideId, extra = "") {
@@ -863,6 +859,12 @@ class WunschtellerCard extends HTMLElement {
         this._run(done, () => this._hass.callService(DOMAIN, "verschieben", data), () => this._closePick());
         break;
       }
+      case "past":
+        this._showPast = !this._showPast;
+        // Eingeblendet: ganz nach links zu den vergangenen Tagen; ausgeblendet: wieder ab heute.
+        this._stripScroll = 0;
+        this._render();
+        break;
       case "strike":
         if (confirm(`Gericht am ${shortDay(el.dataset.day)} aus dem Essensplan streichen?`)) {
           this._run("Gestrichen", () => this._hass.callService(DOMAIN, "streichen", { datum: el.dataset.day }));
@@ -1291,6 +1293,9 @@ const STYLE = `
   img.broken { visibility: hidden; }
   .noimg { display: flex; align-items: center; justify-content: center; background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); font-weight: 600; }
   .day.past { opacity: 0.75; }
+  .days.withpast { grid-template-columns: 44px; }
+  .pasttoggle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; border: 1px dashed var(--divider-color, #ccc); border-radius: 12px; background: none; color: var(--secondary-text-color); font: inherit; font-size: 0.7em; cursor: pointer; }
+  .pasttoggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
   .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .day { border-radius: 12px; background: var(--secondary-background-color, #f3f3f3); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
   .day.today { outline: 2px solid var(--primary-color); outline-offset: -2px; }

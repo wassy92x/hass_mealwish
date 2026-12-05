@@ -18,8 +18,9 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
     (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt. Die Tage unterstützen
     `tap_action`, `hold_action` und `double_tap_action` wie die Standard-Karten (siehe unten).
     Erwachsene können dort ein Gericht auf einen anderen freien Tag oder ohne Tag nach
-    „Kommt sicher, Tag noch offen“ verschieben oder streichen. Nach links lassen sich die
-    letzten 7 Tage einblenden; auch deren Gerichte können Erwachsene noch verschieben.
+    „Kommt sicher, Tag noch offen“ verschieben oder streichen. Die Leiste beginnt mit heute;
+    der Knopf „Früher“ am linken Rand blendet die letzten 7 Tage ein. Auch deren Gerichte
+    können Erwachsene noch verschieben.
   - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
   Erinnerung, Ansage
