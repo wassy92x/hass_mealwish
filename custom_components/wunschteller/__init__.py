@@ -37,6 +37,7 @@ from .frontend import async_register_card
 from .image_proxy import RecipeImageView
 from .manager import PlanningManager
 from .models import PlanningState
+from .recipe_view import RecipePdfView
 from .rules import clean_up
 from .services import async_setup_services
 from .store import PlanningStore
@@ -49,9 +50,10 @@ ISSUES = (ISSUE_MEALIE_UNAVAILABLE, ISSUE_UNKNOWN_SIDE_TAGS, ISSUE_RECIPE_LIMIT)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Aktionen und Bild-Durchleitung einmalig anmelden."""
+    """Aktionen, Bild- und PDF-Durchleitung einmalig anmelden."""
     async_setup_services(hass)
     hass.http.register_view(RecipeImageView(hass))
+    hass.http.register_view(RecipePdfView(hass))
     await async_register_card(hass)
     return True
 

@@ -46,23 +46,31 @@
           "mealie_url": "Internal Mealie address for images",
           "absence_from": "Away from",
           "absence_to": "Away until",
-          "tag_quick": "Tag for quick dishes",
+          "tag_quick": "Tag for easy dishes",
           "tag_side": "Tag for side dishes",
           "tag_side_prefix": "Prefix for matching side dishes",
           "max_wishes": "Open wishes per kid",
           "max_elaborate": "Of which elaborate dishes",
           "block_days": "Block after cooking (days)",
           "window_days": "Menu length (days)",
-          "history_days": "Learning period for “Popular” (days)"
+          "history_days": "Period for “popular” (days)",
+          "max_quick": "Of which easy dishes",
+          "quick_criteria": "Recognise easy dishes by",
+          "quick_minutes": "Maximum time for easy dishes (minutes)"
         },
         "data_description": {
           "kids": "Removing a kid also deletes their wishes.",
           "mealie_url": "Optional. Images are fetched by Home Assistant and passed on to browsers and the app. Leave empty to use the address of the Mealie integration; only needed if Home Assistant reaches Mealie under a different address, e.g. http://mealie:9000.",
           "absence_from": "Optional: existing date helper. Days within the absence do not count as meal slots.",
           "absence_to": "Only together with “Away from”.",
-          "tag_quick": "Dishes with this tag count as quick and may enter the menu on weekdays.",
+          "tag_quick": "Only needed when “Tag” is picked.",
           "tag_side": "Recipes with this tag are side dishes.",
-          "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”."
+          "tag_side_prefix": "A main dish tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
+          "quick_criteria": "Pick at least one. If both are picked, both must match. Easy dishes may go on the menu on weekdays.",
+          "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
+          "max_quick": "How many open wishes may be easy dishes.",
+          "max_elaborate": "How many open wishes may be elaborate dishes.",
+          "history_days": "How far back wishes and cooking are counted."
         }
       }
     },
@@ -74,7 +82,9 @@
       "invalid_url": "Please enter a full address starting with http:// or https://.",
       "absence_incomplete": "Please select both absence helpers or leave both empty.",
       "empty_tag": "The tag must not be empty.",
-      "elaborate_above_max": "Elaborate wishes cannot exceed the total number of wishes."
+      "elaborate_above_max": "Elaborate wishes cannot exceed the total number of wishes.",
+      "no_quick_criteria": "Please pick at least one criterion.",
+      "quick_above_max": "Easy wishes cannot exceed the total number of wishes."
     }
   },
   "entity": {
@@ -96,6 +106,23 @@
           },
           "beilage_rezept_id": {
             "name": "Side dish recipe ID"
+          }
+        }
+      },
+      "wuensche_uebrig": {
+        "name": "Wishes left {name}",
+        "state_attributes": {
+          "einfach": {
+            "name": "Of which easy"
+          },
+          "aufwendig": {
+            "name": "Of which elaborate"
+          },
+          "offen": {
+            "name": "Open wishes"
+          },
+          "maximal": {
+            "name": "Maximum"
           }
         }
       }
@@ -207,6 +234,9 @@
     },
     "wish_day_taken": {
       "message": "{dish} is already wished for {day}. Each kid can wish for only one dish per day."
+    },
+    "too_many_quick": {
+      "message": "You already have {max} easy wishes. Pick an elaborate dish or withdraw an easy wish."
     }
   },
   "services": {
@@ -288,6 +318,14 @@
       "ins_fenster": "Dish is added to the menu",
       "wunsch_erfuellt": "Wish fulfilled",
       "heute_gekocht": "Cooked today"
+    }
+  },
+  "selector": {
+    "quick_criteria": {
+      "options": {
+        "dauer": "Time",
+        "tag": "Tag"
+      }
     }
   }
 }

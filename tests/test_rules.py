@@ -23,6 +23,7 @@ from custom_components.wunschteller.rules import (
     add_wish,
     clean_up,
     remove_wishes,
+    wish_budget,
 )
 
 from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, default_recipes, plan_item, recipe
@@ -110,6 +111,36 @@ def test_third_elaborate_rejected() -> None:
     with _rule("too_many_elaborate"):
         _wish(state, ELABORATE[2])
     _wish(state, NUDELN)
+
+
+def test_too_many_quick_rejected() -> None:
+    """Höchstens so viele einfache Wünsche wie eingestellt; aufwendige gehen trotzdem."""
+    ctx = _ctx()
+    ctx = RuleContext(
+        catalog=ctx.catalog,
+        plan=ctx.plan,
+        today=ctx.today,
+        limits=Limits(max_wishes=7, max_elaborate=2, block_days=14, history_days=180, max_quick=2),
+    )
+    state = PlanningState()
+    _wish(state, QUICK[0], ctx=ctx)
+    _wish(state, QUICK[1], ctx=ctx)
+    with _rule("too_many_quick") as err:
+        _wish(state, QUICK[2], ctx=ctx)
+    assert err.value.placeholders["max"] == "2"
+    _wish(state, ELABORATE[0], ctx=ctx)
+    budget = wish_budget(state, ctx.catalog, ctx.limits, KID)
+    assert (budget.open, budget.free, budget.quick_free, budget.elaborate_free) == (3, 4, 0, 1)
+
+
+def test_budget_capped_by_total() -> None:
+    """Freie einfache und aufwendige Wünsche sind nie mehr als die freien insgesamt."""
+    ctx = _ctx()
+    state = PlanningState()
+    for rid in QUICK[:6]:
+        _wish(state, rid, ctx=ctx)
+    budget = wish_budget(state, ctx.catalog, ctx.limits, KID)
+    assert (budget.free, budget.quick_free, budget.elaborate_free) == (1, 1, 1)
 
 
 def test_cooked_five_days_ago_blocked() -> None:

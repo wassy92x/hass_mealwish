@@ -17,9 +17,12 @@ from custom_components.wunschteller.const import (
     CONF_ADULTS,
     CONF_KIDS,
     CONF_MAX_ELABORATE,
+    CONF_MAX_QUICK,
     CONF_MAX_WISHES,
     CONF_MEALIE_ENTRY_ID,
     CONF_MEALIE_URL,
+    CONF_QUICK_CRITERIA,
+    CONF_QUICK_MINUTES,
     CONF_TAG_QUICK,
     DEFAULT_OPTIONS,
     DOMAIN,
@@ -151,13 +154,24 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        _options_input(**{CONF_MAX_WISHES: 5.0, CONF_TAG_QUICK: " Schnell "}),
+        _options_input(
+            **{
+                CONF_MAX_WISHES: 5.0,
+                CONF_MAX_QUICK: 4,
+                CONF_TAG_QUICK: " Schnell ",
+                CONF_QUICK_CRITERIA: ["tag", "dauer"],
+                CONF_QUICK_MINUTES: 25.0,
+            }
+        ),
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_KIDS] == [KID_1]
     assert config_entry.options[CONF_MAX_WISHES] == 5
     assert isinstance(config_entry.options[CONF_MAX_WISHES], int)
     assert config_entry.options[CONF_TAG_QUICK] == "Schnell"
+    assert config_entry.options[CONF_QUICK_CRITERIA] == ["dauer", "tag"]
+    assert config_entry.options[CONF_QUICK_MINUTES] == 25
+    assert config_entry.options[CONF_MAX_QUICK] == 4
     assert CONF_ABSENCE_FROM not in config_entry.options
 
 
@@ -169,9 +183,15 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
             CONF_ABSENCE_TO,
             "absence_incomplete",
         ),
-        ({CONF_TAG_QUICK: "  "}, CONF_TAG_QUICK, "empty_tag"),
+        ({CONF_TAG_QUICK: "  ", CONF_QUICK_CRITERIA: ["tag"]}, CONF_TAG_QUICK, "empty_tag"),
+        ({CONF_QUICK_CRITERIA: []}, CONF_QUICK_CRITERIA, "no_quick_criteria"),
+        ({CONF_MAX_WISHES: 3}, CONF_MAX_QUICK, "quick_above_max"),
         ({CONF_MEALIE_URL: "mealie:9000"}, CONF_MEALIE_URL, "invalid_url"),
-        ({CONF_MAX_WISHES: 2, CONF_MAX_ELABORATE: 3}, CONF_MAX_ELABORATE, "elaborate_above_max"),
+        (
+            {CONF_MAX_WISHES: 2, CONF_MAX_QUICK: 2, CONF_MAX_ELABORATE: 3},
+            CONF_MAX_ELABORATE,
+            "elaborate_above_max",
+        ),
     ],
 )
 async def test_options_errors(
@@ -184,6 +204,18 @@ async def test_options_errors(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {field: error}
+
+
+async def test_options_tag_not_needed_for_duration(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Wird nur nach Dauer erkannt, darf der Tag leer bleiben."""
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], _options_input(**{CONF_TAG_QUICK: "", CONF_QUICK_CRITERIA: ["dauer"]})
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_QUICK_CRITERIA] == ["dauer"]
 
 
 async def test_options_absence(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:

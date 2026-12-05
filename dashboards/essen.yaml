@@ -2,13 +2,13 @@
 #
 #   /essen/wuensche  Wünschen für die Kinder; erste Ansicht, also Startseite
 #                    des Dashboards und damit die Seite auf dem Küchen-Tablet
-#   /essen/plan      Festlegen und Kochen für euch, mit dem Mealie-Kalender
+#   /essen/plan      Festlegen und Kochen für euch
 #
 # Einfügen: Einstellungen → Dashboards → „Essen“ öffnen → Stift →
 # Menü ⋮ → „Raw-Konfigurationseditor“ → alles ersetzen → Speichern.
 #
 # Beide Ansichten im Panel-Modus. Panel-Modus zeigt genau eine Karte; deshalb
-# stehen Wunschteller-Karte und Kalender in der zweiten Ansicht in einem vertikalen Stapel.
+# stehen Speiseplan-Karte und Wunschteller-Karte in einem vertikalen Stapel.
 title: Essen
 views:
   - title: Wünschen
@@ -16,8 +16,11 @@ views:
     icon: mdi:food-fork-drink
     type: panel
     cards:
-      - type: custom:wunschteller-card
-        modus: kinder
+      - type: vertical-stack
+        cards:
+          - type: custom:wunschteller-speiseplan-card
+          - type: custom:wunschteller-card
+            modus: kinder
 
   - title: Planen
     path: plan
@@ -32,11 +35,6 @@ views:
     cards:
       - type: vertical-stack
         cards:
+          - type: custom:wunschteller-speiseplan-card
           - type: custom:wunschteller-card
             modus: erwachsene
-          - type: calendar
-            title: Mealie-Essensplan
-            initial_view: listWeek
-            entities:
-              - calendar.mealie_mittagessen
-              - calendar.mealie_beilage

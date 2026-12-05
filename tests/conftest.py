@@ -51,29 +51,42 @@ REIS = "55555555-5555-5555-5555-555555555555"
 
 
 def recipe(
-    recipe_id: str, name: str, *, tags: list[str] = (), categories: list[str] = ()
+    recipe_id: str,
+    name: str,
+    *,
+    tags: list[str] = (),
+    categories: list[str] = (),
+    total_time: str | None = None,
 ) -> dict[str, Any]:
     """Rezept so, wie es mealie.get_recipes liefert (gekürzt)."""
     return {
         "recipe_id": recipe_id,
         "name": name,
+        "slug": name.casefold().replace(" ", "-"),
         "image": f"img{recipe_id[:4]}",
         "tags": [{"name": tag} for tag in tags],
         "categories": [{"name": category} for category in categories],
+        "total_time": total_time,
     }
 
 
 def default_recipes() -> list[dict[str, Any]]:
     """Kleiner Katalog mit Haupt- und Beilagen-Rezepten."""
     return [
-        recipe(NUDELN, "Nudeln mit Soße", tags=["Schnell"], categories=["Pasta"]),
+        recipe(
+            NUDELN,
+            "Nudeln mit Soße",
+            tags=["Schnell"],
+            categories=["Pasta"],
+            total_time="20 Minuten",
+        ),
         recipe(
             SCHNITZEL,
             "Schnitzel",
             tags=["Beilage: Pommes", "beilage:  reis", "Beilage: Kartoffelsalat"],
             categories=["Fleisch"],
         ),
-        recipe(SUPPE, "Gemüsesuppe", categories=["Suppe", "Vegetarisch"]),
+        recipe(SUPPE, "Gemüsesuppe", categories=["Suppe", "Vegetarisch"], total_time="1 Stunde"),
         recipe(POMMES, "Pommes", tags=["Beilage"]),
         recipe(REIS, "Reis", tags=["Beilage"]),
     ]

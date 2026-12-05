@@ -8,11 +8,15 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 - **Integration** `custom_components/wunschteller`
   - To-do-Liste je Kind (`todo.wuensche_<vorname>`) und der Speiseplan (`todo.speiseplan`)
   - `sensor.wunschteller_essen_heute` mit Bild
+  - `sensor.wuensche_uebrig_<vorname>` je Kind: freie Wünsche, davon einfach und aufwendig
   - Aktionen `wunschteller.wuenschen`, `festlegen`, `heute_kochen`, `streichen`, `katalog_abrufen`
   - Geräte-Auslöser „Gericht kommt in den Speiseplan“, „Wunsch erfüllt“, „Heute gekocht“
-  - Bild-Durchleitung von Mealie über Home Assistant
-- **Karte** `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`; die Integration
-  meldet sie selbst im Frontend an
+  - Bild- und Rezept-Durchleitung von Mealie über Home Assistant (Rezept als PDF, ab Mealie 3.31)
+- **Karten**, die die Integration selbst im Frontend anmeldet:
+  - `custom:wunschteller-card` mit den Modi `kinder` und `erwachsene`
+  - `custom:wunschteller-speiseplan-card`: der Speiseplan der nächsten Tage; mit `tage: 10`
+    (1–14) lässt sich in der Karte wählen, wie viele Tage sie zeigt
+  - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neuem Gericht im Speiseplan,
   Erinnerung, Ansage
 - **Dashboard** `dashboards/essen.yaml` mit den Ansichten „Wünschen“ und „Planen“,
@@ -44,7 +48,15 @@ Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „Wun
 - Kinder und Erwachsene
 - Mealie-Adresse für Bilder (so, wie Home Assistant Mealie erreicht)
 
-Unter „Konfigurieren“ lassen sich Personen, Abwesenheits-Helfer, Tags und Grenzen ändern.
+Unter „Konfigurieren“ lassen sich ändern:
+
+- Personen, Abwesenheits-Helfer, Mealie-Adresse
+- Länge des Speiseplans, offene Wünsche je Kind, davon höchstens einfache und aufwendige
+- Woran ein einfaches Gericht erkannt wird: an der Dauer (Höchstdauer in Minuten), am Tag
+  oder an beidem; mindestens eins muss gewählt sein, bei beiden müssen beide passen.
+  Rezepte ohne lesbare Dauer in Mealie gelten als aufwendig.
+- Sperre nach dem Kochen und Zeitraum für „Beliebt“ (Vorgabe 180 Tage)
+- Tags für Beilagen
 
 Danach das Dashboard nach [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) anlegen und
 die Blaupausen importieren:

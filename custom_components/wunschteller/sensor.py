@@ -1,4 +1,4 @@
-"""Sensor „Essen heute“."""
+"""Sensoren „Essen heute“ und „Wünsche übrig“ je Kind."""
 
 from __future__ import annotations
 
@@ -12,11 +12,13 @@ from homeassistant.helpers.event import async_track_time_change, async_track_tim
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .access import rule_context
 from .catalog import DayMeal, lunch_on
-from .const import DOMAIN, IMAGE_TOKEN_INTERVAL
+from .const import CONF_KIDS, DOMAIN, IMAGE_TOKEN_INTERVAL
 from .coordinator import MealieCoordinator
 from .data import WunschtellerConfigEntry
 from .image_proxy import image_path
+from .rules import wish_budget
 
 PARALLEL_UPDATES = 0
 
@@ -26,8 +28,10 @@ async def async_setup_entry(
     entry: WunschtellerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Sensor anlegen."""
-    async_add_entities([TodayMealSensor(entry)])
+    """Sensoren anlegen."""
+    entities: list[SensorEntity] = [TodayMealSensor(entry)]
+    entities += [WishesLeftSensor(hass, entry, kid) for kid in entry.options.get(CONF_KIDS, [])]
+    async_add_entities(entities)
 
 
 class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
@@ -102,4 +106,63 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
             "rezept_id": meal.recipe_id,
             "beilage": meal.side_title,
             "beilage_rezept_id": meal.side_id,
+        }
+
+
+class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
+    """Wie viele Wünsche ein Kind noch frei hat, mit einfach/aufwendig als Attribute."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "wuensche_uebrig"
+    _attr_icon = "mdi:food-fork-drink"
+
+    def __init__(self, hass: HomeAssistant, entry: WunschtellerConfigEntry, kid: str) -> None:
+        """Sensor für ein Kind anlegen."""
+        super().__init__(entry.runtime_data.coordinator)
+        self._entry = entry
+        self._kid = kid
+        object_id = kid.split(".", 1)[-1]
+        state = hass.states.get(kid)
+        name = state.attributes.get("friendly_name") if state else None
+        self._attr_translation_placeholders = {"name": str(name or object_id)}
+        self._attr_unique_id = f"{entry.entry_id}_wuensche_uebrig_{kid}"
+        self.entity_id = f"sensor.wuensche_uebrig_{object_id}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
+
+    async def async_added_to_hass(self) -> None:
+        """Nach jeder Änderung im Speicher neu schreiben."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._entry.runtime_data.store.async_add_listener(self.async_write_ha_state)
+        )
+
+    @property
+    def available(self) -> bool:
+        """Ohne Katalog lässt sich nicht sagen, was einfach ist."""
+        return self.coordinator.data is not None
+
+    def _budget(self) -> Any:
+        if self.coordinator.data is None:
+            return None
+        ctx = rule_context(self._entry)
+        return wish_budget(self._entry.runtime_data.store.state, ctx.catalog, ctx.limits, self._kid)
+
+    @property
+    def native_value(self) -> int | None:
+        """Freie Wünsche insgesamt."""
+        budget = self._budget()
+        return budget.free if budget else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Freie einfache und aufwendige Wünsche."""
+        budget = self._budget()
+        if budget is None:
+            return {}
+        limits = rule_context(self._entry).limits
+        return {
+            "einfach": budget.quick_free,
+            "aufwendig": budget.elaborate_free,
+            "offen": budget.open,
+            "maximal": limits.max_wishes,
         }

@@ -16,10 +16,10 @@ from homeassistant.util import dt as dt_util
 
 from .access import Actor
 from .catalog import lunch_on
-from .const import CONF_KIDS, CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, DOMAIN
+from .const import CARD_DAYS_MAX, CONF_KIDS, CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS, DOMAIN
 from .data import WunschtellerConfigEntry
 from .models import PlanningState, WishStatus
-from .rules import RuleContext, locked_wish_uids
+from .rules import RuleContext, locked_wish_uids, wish_budget
 
 
 def _entity_id(hass: HomeAssistant, unique_id: str, domain: str) -> str | None:
@@ -64,9 +64,7 @@ def build_situation(
         person_state = hass.states.get(person)
         own = [w for w in state.wishes if w.person == person and w.status is WishStatus.OPEN]
         own.sort(key=lambda wish: wish.created)
-        elaborate = sum(
-            1 for w in own if (d := catalog.dishes.get(w.recipe_id)) is not None and not d.quick
-        )
+        budget = wish_budget(state, catalog, ctx.limits, person)
         start = state.wait_start.get(person)
         kids.append(
             {
@@ -85,8 +83,9 @@ def build_situation(
                     }
                     for wish in own
                 ],
-                "frei": max(ctx.limits.max_wishes - len(own), 0),
-                "aufwendig_frei": max(ctx.limits.max_elaborate - elaborate, 0),
+                "frei": budget.free,
+                "einfach_frei": budget.quick_free,
+                "aufwendig_frei": budget.elaborate_free,
                 "beliebt": dict(counts.get(person, {})),
                 "beilage_vorauswahl": favourite.get(person, {}),
             }
@@ -113,7 +112,8 @@ def build_situation(
     window_days = int(entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
     absent = manager.absent_days()
     days: list[dict[str, Any]] = []
-    for offset in range(window_days):
+    # Mehr Tage als der Speiseplan lang ist, damit die Speiseplan-Karte weiter vorausschauen kann.
+    for offset in range(max(window_days, CARD_DAYS_MAX)):
         day = today + timedelta(days=offset)
         meal = lunch_on(ctx.plan, day)
         days.append(
@@ -137,8 +137,12 @@ def build_situation(
         "ich": {"rolle": actor.role.value, "person": actor.person},
         "grenzen": {
             "wuensche": ctx.limits.max_wishes,
+            "einfach": ctx.limits.max_quick
+            if ctx.limits.max_quick is not None
+            else ctx.limits.max_wishes,
             "aufwendig": ctx.limits.max_elaborate,
             "sperrtage": ctx.limits.block_days,
+            "tage": window_days,
         },
         "kinder": kids,
         "familie_beliebt": dict(family),

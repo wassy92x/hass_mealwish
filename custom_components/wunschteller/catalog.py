@@ -9,6 +9,7 @@ Schnittstelle kam.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
@@ -25,6 +26,7 @@ class Side:
     recipe_id: str
     name: str
     image: str | None
+    slug: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,9 +36,14 @@ class Dish:
     recipe_id: str
     name: str
     image: str | None
+    # Einfach (schnell) nach den Kriterien aus „Konfigurieren“
     quick: bool
     categories: tuple[str, ...]
     side_ids: tuple[str, ...]
+    slug: str | None = None
+    # Gesamtdauer in Minuten, None wenn in Mealie nichts Lesbares steht
+    minutes: int | None = None
+    description: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +68,14 @@ class Catalog:
     def knows(self, recipe_id: str) -> bool:
         """Gibt es dieses Rezept im Katalog?"""
         return recipe_id in self.dishes or recipe_id in self.sides
+
+    def slug_of(self, recipe_id: str) -> str | None:
+        """Mealie-Slug eines Gerichts oder einer Beilage."""
+        if dish := self.dishes.get(recipe_id):
+            return dish.slug
+        if side := self.sides.get(recipe_id):
+            return side.slug
+        return None
 
     def name_of(self, recipe_id: str) -> str | None:
         """Name eines Gerichts oder einer Beilage."""
@@ -100,6 +115,81 @@ def _as_date(value: Any) -> date:
     return date.fromisoformat(str(value)[:10])
 
 
+_ISO_DURATION = re.compile(
+    r"^P(?:(?P<d>\d+(?:[.,]\d+)?)D)?"
+    r"(?:T(?:(?P<h>\d+(?:[.,]\d+)?)H)?(?:(?P<m>\d+(?:[.,]\d+)?)M)?(?:(?P<s>\d+(?:[.,]\d+)?)S)?)?$",
+    re.IGNORECASE,
+)
+_CLOCK = re.compile(r"^(\d{1,2}):(\d{2})$")
+_PART = re.compile(r"(\d+(?:[.,]\d+)?)\s*([a-zäöü]*)", re.IGNORECASE)
+_UNITS = {
+    "d": 1440, "tag": 1440, "tage": 1440, "day": 1440, "days": 1440,
+    "h": 60, "std": 60, "stunde": 60, "stunden": 60, "hour": 60, "hours": 60, "hr": 60, "hrs": 60,
+    "m": 1, "min": 1, "mins": 1, "minute": 1, "minuten": 1, "minutes": 1,
+    "s": 1 / 60, "sek": 1 / 60, "sekunden": 1 / 60, "sec": 1 / 60, "seconds": 1 / 60,
+}  # fmt: skip
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+def parse_minutes(value: Any) -> int | None:
+    """Freitext-Dauer aus Mealie in Minuten, z. B. „1 Stunde 30 Minuten“, „PT45M“, „1:15“, „20“.
+
+    Gibt None zurück, wenn sich nichts sicher lesen lässt.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int | float):
+        return round(value) if value > 0 else None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    if match := _ISO_DURATION.match(text):
+        if not any(match.groupdict().values()):
+            return None
+        days, hours, mins, secs = (_number(match[g] or "0") for g in "dhms")
+        total = days * 1440 + hours * 60 + mins + secs / 60
+        return round(total) or None
+    if match := _CLOCK.match(text):
+        total = int(match[1]) * 60 + int(match[2])
+        return total or None
+    parts = _PART.findall(text)
+    if not parts:
+        return None
+    if len(parts) == 1 and not parts[0][1]:
+        # Nur eine Zahl: Minuten
+        total = _number(parts[0][0])
+        return round(total) or None
+    total = 0.0
+    for number, unit in parts:
+        factor = _UNITS.get(unit.rstrip("."))
+        if factor is None:
+            return None
+        total += _number(number) * factor
+    return round(total) or None
+
+
+def recipe_minutes(item: Mapping[str, Any]) -> int | None:
+    """Gesamtdauer eines Rezepts: erst die Sekundenfelder, dann der Freitext."""
+    seconds = item.get("total_time_seconds")
+    if isinstance(seconds, int | float) and not isinstance(seconds, bool) and seconds > 0:
+        return round(seconds / 60) or None
+    parts = [item.get("prep_time_seconds"), item.get("perform_time_seconds")]
+    if any(isinstance(s, int | float) and s for s in parts):
+        total = sum(s for s in parts if isinstance(s, int | float) and not isinstance(s, bool))
+        if total > 0:
+            return round(total / 60) or None
+    if minutes := parse_minutes(item.get("total_time")):
+        return minutes
+    prep = parse_minutes(item.get("prep_time"))
+    perform = parse_minutes(item.get("perform_time"))
+    if prep or perform:
+        return (prep or 0) + (perform or 0)
+    return None
+
+
 def parse_catalog(
     response: Mapping[str, Any],
     *,
@@ -107,10 +197,17 @@ def parse_catalog(
     tag_side: str,
     tag_side_prefix: str,
     limit: int,
+    quick_criteria: Iterable[str] = ("tag",),
+    quick_minutes: int = 30,
 ) -> Catalog:
-    """Antwort von mealie.get_recipes in Gerichte und Beilagen aufteilen."""
+    """Antwort von mealie.get_recipes in Gerichte und Beilagen aufteilen.
+
+    Ein Gericht ist einfach, wenn alle gewählten Kriterien passen: „dauer“ (höchstens
+    `quick_minutes` Minuten; unbekannte Dauer zählt als aufwendig) und/oder „tag“.
+    """
     items: list[Mapping[str, Any]] = list(response.get("recipes", {}).get("items", []))
     quick = _norm(tag_quick)
+    criteria = set(quick_criteria)
     side_tag = _norm(tag_side)
     prefix = _norm(tag_side_prefix)
 
@@ -123,7 +220,9 @@ def parse_catalog(
             continue
         tags = _names(item.get("tags"))
         if side_tag in {_norm(tag) for tag in tags}:
-            sides[str(recipe_id)] = Side(str(recipe_id), str(name), item.get("image") or None)
+            sides[str(recipe_id)] = Side(
+                str(recipe_id), str(name), item.get("image") or None, item.get("slug") or None
+            )
         else:
             mains.append((item, tags))
 
@@ -145,13 +244,23 @@ def parse_catalog(
                 else:
                     unknown.setdefault(tag.strip(), []).append(str(item["name"]))
         recipe_id = str(item["recipe_id"])
+        minutes = recipe_minutes(item)
+        checks: list[bool] = []
+        if "tag" in criteria:
+            checks.append(is_quick)
+        if "dauer" in criteria:
+            checks.append(minutes is not None and minutes <= quick_minutes)
+        description = str(item.get("description") or "").strip()
         dishes[recipe_id] = Dish(
             recipe_id=recipe_id,
             name=str(item["name"]),
             image=item.get("image") or None,
-            quick=is_quick,
+            quick=bool(checks) and all(checks),
             categories=tuple(_names(item.get("categories"))),
             side_ids=tuple(side_ids),
+            slug=item.get("slug") or None,
+            minutes=minutes,
+            description=description or None,
         )
 
     return Catalog(

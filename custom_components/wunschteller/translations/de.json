@@ -46,23 +46,31 @@
           "mealie_url": "Interne Mealie-Adresse für Bilder",
           "absence_from": "Abwesend von",
           "absence_to": "Abwesend bis",
-          "tag_quick": "Tag für schnelle Gerichte",
+          "tag_quick": "Tag für einfache Gerichte",
           "tag_side": "Tag für Beilagen",
           "tag_side_prefix": "Präfix für passende Beilagen",
           "max_wishes": "Offene Wünsche je Kind",
           "max_elaborate": "Davon aufwendige Gerichte",
           "block_days": "Sperre nach dem Kochen (Tage)",
           "window_days": "Länge des Speiseplans (Tage)",
-          "history_days": "Lernzeitraum für „Beliebt“ (Tage)"
+          "history_days": "Zeitraum für „Beliebt“ (Tage)",
+          "max_quick": "Davon einfache Gerichte",
+          "quick_criteria": "Einfaches Gericht erkennen an",
+          "quick_minutes": "Höchstdauer für einfache Gerichte (Minuten)"
         },
         "data_description": {
           "kids": "Wird ein Kind entfernt, werden auch seine Wünsche gelöscht.",
           "mealie_url": "Optional. Home Assistant holt die Bilder selbst und gibt sie an Browser und App weiter. Leer lassen, dann gilt die Adresse der Mealie-Integration; nur nötig, wenn Home Assistant Mealie unter einer anderen Adresse erreicht, z. B. http://mealie:9000.",
           "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zählen nicht als Essens-Plätze.",
           "absence_to": "Nur zusammen mit „Abwesend von“.",
-          "tag_quick": "Gerichte mit diesem Tag gelten als schnell und dürfen unter der Woche in den Speiseplan.",
+          "tag_quick": "Nur nötig, wenn „Tag“ gewählt ist.",
           "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
-          "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“."
+          "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“.",
+          "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen. Einfache Gerichte dürfen unter der Woche in den Speiseplan.",
+          "quick_minutes": "Gesamtdauer laut Mealie. Rezepte ohne lesbare Dauer gelten als aufwendig.",
+          "max_quick": "Wie viele der offenen Wünsche einfache Gerichte sein dürfen.",
+          "max_elaborate": "Wie viele der offenen Wünsche aufwendige Gerichte sein dürfen.",
+          "history_days": "So weit zurück zählt, wie oft ein Gericht gewünscht und gekocht wurde."
         }
       }
     },
@@ -74,7 +82,9 @@
       "invalid_url": "Bitte eine vollständige Adresse mit http:// oder https:// angeben.",
       "absence_incomplete": "Bitte beide Abwesenheits-Helfer wählen oder beide leer lassen.",
       "empty_tag": "Der Tag darf nicht leer sein.",
-      "elaborate_above_max": "Es können nicht mehr aufwendige Wünsche erlaubt sein als Wünsche insgesamt."
+      "elaborate_above_max": "Es können nicht mehr aufwendige Wünsche erlaubt sein als Wünsche insgesamt.",
+      "no_quick_criteria": "Bitte mindestens ein Kriterium wählen.",
+      "quick_above_max": "Es können nicht mehr einfache Wünsche erlaubt sein als Wünsche insgesamt."
     }
   },
   "entity": {
@@ -96,6 +106,23 @@
           },
           "beilage_rezept_id": {
             "name": "Rezept-ID der Beilage"
+          }
+        }
+      },
+      "wuensche_uebrig": {
+        "name": "Wünsche übrig {name}",
+        "state_attributes": {
+          "einfach": {
+            "name": "Davon einfach"
+          },
+          "aufwendig": {
+            "name": "Davon aufwendig"
+          },
+          "offen": {
+            "name": "Offene Wünsche"
+          },
+          "maximal": {
+            "name": "Höchstens"
           }
         }
       }
@@ -207,6 +234,9 @@
     },
     "wish_day_taken": {
       "message": "Für den {day} ist schon {dish} gewünscht. Jedes Kind kann sich pro Tag nur ein Gericht wünschen."
+    },
+    "too_many_quick": {
+      "message": "Du hast schon {max} einfache Wünsche. Wähle ein aufwendiges Gericht oder nimm einen einfachen Wunsch zurück."
     }
   },
   "services": {
@@ -288,6 +318,14 @@
       "ins_fenster": "Gericht kommt in den Speiseplan",
       "wunsch_erfuellt": "Wunsch erfüllt",
       "heute_gekocht": "Heute gekocht"
+    }
+  },
+  "selector": {
+    "quick_criteria": {
+      "options": {
+        "dauer": "Dauer",
+        "tag": "Tag"
+      }
     }
   }
 }

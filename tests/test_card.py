@@ -66,7 +66,13 @@ async def test_situation_for_the_card(
 
     response = await _catalog(hass)
     assert response["ich"] == {"rolle": "adult", "person": None}
-    assert response["grenzen"] == {"wuensche": 7, "aufwendig": 2, "sperrtage": 14}
+    assert response["grenzen"] == {
+        "wuensche": 7,
+        "einfach": 7,
+        "aufwendig": 2,
+        "sperrtage": 14,
+        "tage": 7,
+    }
 
     kids = {kid["person"]: kid for kid in response["kinder"]}
     assert set(kids) == {KID_1, KID_2}
@@ -92,7 +98,8 @@ async def test_situation_for_the_card(
     assert window[SCHNITZEL]["beschreibung"].startswith("Wunsch: Kind Eins")
 
     days = response["tage"]
-    assert len(days) == 7
+    # Mehr Tage als der Speiseplan, damit die Speiseplan-Karte weiter vorausschauen kann.
+    assert len(days) == 14
     assert days[0]["datum"] == today.isoformat()
     assert days[0]["name"] is None
     assert days[2]["gericht"] == SUPPE

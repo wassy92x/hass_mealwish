@@ -32,14 +32,20 @@ from .const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
     CONF_ADULTS,
+    CONF_BLOCK_DAYS,
+    CONF_HISTORY_DAYS,
     CONF_KIDS,
     CONF_MAX_ELABORATE,
+    CONF_MAX_QUICK,
     CONF_MAX_WISHES,
     CONF_MEALIE_ENTRY_ID,
     CONF_MEALIE_URL,
+    CONF_QUICK_CRITERIA,
+    CONF_QUICK_MINUTES,
     CONF_TAG_QUICK,
     CONF_TAG_SIDE,
     CONF_TAG_SIDE_PREFIX,
+    CONF_WINDOW_DAYS,
     DEFAULT_OPTIONS,
     DOMAIN,
     INPUT_DATETIME_DOMAIN,
@@ -47,12 +53,25 @@ from .const import (
     MEALIE_DOMAIN,
     NAME,
     PERSON_DOMAIN,
+    QUICK_BY_TAG,
+    QUICK_CRITERIA,
 )
 
 PERSON_SELECTOR = EntitySelector(EntitySelectorConfig(domain=PERSON_DOMAIN, multiple=True))
 ABSENCE_SELECTOR = EntitySelector(EntitySelectorConfig(domain=INPUT_DATETIME_DOMAIN))
 URL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 TEXT_SELECTOR = TextSelector()
+CRITERIA_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=list(QUICK_CRITERIA),
+        multiple=True,
+        mode=SelectSelectorMode.LIST,
+        translation_key=CONF_QUICK_CRITERIA,
+    )
+)
+# Reihenfolge im Formular: erst Speiseplan und Wünsche, dann die Zeiträume.
+PLAN_NUMBERS = (CONF_WINDOW_DAYS, CONF_MAX_WISHES, CONF_MAX_QUICK, CONF_MAX_ELABORATE)
+TIME_NUMBERS = (CONF_BLOCK_DAYS, CONF_HISTORY_DAYS)
 
 
 def _mealie_selector(hass: HomeAssistant) -> SelectSelector:
@@ -183,17 +202,27 @@ class WunschtellerOptionsFlow(OptionsFlow):
                 errors[CONF_MEALIE_URL] = "invalid_url"
             if bool(user_input.get(CONF_ABSENCE_FROM)) != bool(user_input.get(CONF_ABSENCE_TO)):
                 errors[CONF_ABSENCE_TO] = "absence_incomplete"
-            for key in (CONF_TAG_QUICK, CONF_TAG_SIDE):
-                if not str(user_input.get(key, "")).strip():
-                    errors[key] = "empty_tag"
+            criteria = [
+                c for c in QUICK_CRITERIA if c in (user_input.get(CONF_QUICK_CRITERIA) or [])
+            ]
+            if not criteria:
+                errors[CONF_QUICK_CRITERIA] = "no_quick_criteria"
+            tag_quick = str(user_input.get(CONF_TAG_QUICK) or "").strip()
+            if QUICK_BY_TAG in criteria and not tag_quick:
+                errors[CONF_TAG_QUICK] = "empty_tag"
+            if not str(user_input.get(CONF_TAG_SIDE, "")).strip():
+                errors[CONF_TAG_SIDE] = "empty_tag"
             numbers = {key: int(user_input[key]) for key in LIMITS}
+            if numbers[CONF_MAX_QUICK] > numbers[CONF_MAX_WISHES]:
+                errors[CONF_MAX_QUICK] = "quick_above_max"
             if numbers[CONF_MAX_ELABORATE] > numbers[CONF_MAX_WISHES]:
                 errors[CONF_MAX_ELABORATE] = "elaborate_above_max"
             if not errors:
                 options: dict[str, Any] = {
                     CONF_KIDS: user_input[CONF_KIDS],
                     CONF_ADULTS: user_input[CONF_ADULTS],
-                    CONF_TAG_QUICK: user_input[CONF_TAG_QUICK].strip(),
+                    CONF_QUICK_CRITERIA: criteria,
+                    CONF_TAG_QUICK: tag_quick,
                     CONF_TAG_SIDE: user_input[CONF_TAG_SIDE].strip(),
                     # Präfix bewusst nicht kürzen: das Leerzeichen nach dem Doppelpunkt gehört dazu.
                     CONF_TAG_SIDE_PREFIX: user_input[CONF_TAG_SIDE_PREFIX],
@@ -212,15 +241,22 @@ class WunschtellerOptionsFlow(OptionsFlow):
             vol.Optional(CONF_MEALIE_URL): URL_SELECTOR,
             vol.Optional(CONF_ABSENCE_FROM): ABSENCE_SELECTOR,
             vol.Optional(CONF_ABSENCE_TO): ABSENCE_SELECTOR,
-            vol.Required(CONF_TAG_QUICK): TEXT_SELECTOR,
+        }
+        fields |= {vol.Required(key): _number_selector(key) for key in PLAN_NUMBERS}
+        fields |= {
+            vol.Required(CONF_QUICK_CRITERIA): CRITERIA_SELECTOR,
+            vol.Required(CONF_QUICK_MINUTES): _number_selector(CONF_QUICK_MINUTES),
+            vol.Optional(CONF_TAG_QUICK): TEXT_SELECTOR,
+        }
+        fields |= {vol.Required(key): _number_selector(key) for key in TIME_NUMBERS}
+        fields |= {
             vol.Required(CONF_TAG_SIDE): TEXT_SELECTOR,
             vol.Required(CONF_TAG_SIDE_PREFIX): TEXT_SELECTOR,
         }
-        fields |= {vol.Required(key): _number_selector(key) for key in LIMITS}
+        # Ältere Einträge kennen neue Optionen noch nicht: dann die Vorgaben anzeigen.
+        suggested = user_input or {**DEFAULT_OPTIONS, **self.config_entry.options}
         return self.async_show_form(
             step_id="init",
-            data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(fields), user_input or dict(self.config_entry.options)
-            ),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), suggested),
             errors=errors,
         )

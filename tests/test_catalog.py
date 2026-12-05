@@ -5,15 +5,28 @@ from __future__ import annotations
 from datetime import date
 from enum import StrEnum
 
+import pytest
+
 from custom_components.wunschteller.catalog import (
     last_cooked,
     lunch_on,
     parse_catalog,
     parse_mealplan,
+    parse_minutes,
     planned_after,
+    recipe_minutes,
 )
 
-from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, default_recipes, plan_item
+from .conftest import (
+    NUDELN,
+    POMMES,
+    REIS,
+    SCHNITZEL,
+    SUPPE,
+    default_recipes,
+    plan_item,
+    recipe,
+)
 
 TAGS = {"tag_quick": "Schnell", "tag_side": "Beilage", "tag_side_prefix": "Beilage: "}
 DAY = date(2026, 12, 5)
@@ -58,6 +71,75 @@ def test_recipes_without_id_or_name_are_skipped() -> None:
     response = {"recipes": {"items": [{"recipe_id": None, "name": "x"}, {"recipe_id": "a"}]}}
     catalog = parse_catalog(response, limit=500, **TAGS)
     assert not catalog.dishes and not catalog.sides
+
+
+@pytest.mark.parametrize(
+    ("text", "minutes"),
+    [
+        ("20", 20),
+        ("20 Minuten", 20),
+        ("1 Stunde 30 Minuten", 90),
+        ("1 Std. 15 Min.", 75),
+        ("1,5 Stunden", 90),
+        ("1 hour 30 min", 90),
+        ("45 mins", 45),
+        ("1h 30m", 90),
+        ("1:15", 75),
+        ("PT1H30M", 90),
+        ("PT45M", 45),
+        ("P1D", 1440),
+        (25, 25),
+        ("", None),
+        (None, None),
+        ("über Nacht", None),
+        ("30-40 Minuten", None),
+        ("0", None),
+    ],
+)
+def test_parse_minutes(text: object, minutes: int | None) -> None:
+    """Freitext-Dauern aus Mealie werden gelesen, Unklares bleibt unbekannt."""
+    assert parse_minutes(text) == minutes
+
+
+def test_recipe_minutes_prefers_seconds() -> None:
+    """Sekundenfelder gehen vor, sonst Gesamtzeit, sonst Vorbereitung plus Kochen."""
+    assert recipe_minutes({"total_time_seconds": 1800, "total_time": "2 Stunden"}) == 30
+    assert recipe_minutes({"prep_time_seconds": 600, "perform_time_seconds": 1200}) == 30
+    assert recipe_minutes({"total_time": "40 Minuten"}) == 40
+    assert recipe_minutes({"prep_time": "10 Minuten", "perform_time": "15 Minuten"}) == 25
+    assert recipe_minutes({}) is None
+
+
+QUICK_RECIPES = [
+    recipe("a", "Schnell und kurz", tags=["Schnell"], total_time="15 Minuten"),
+    recipe("b", "Schnell, aber lang", tags=["Schnell"], total_time="1 Stunde"),
+    recipe("c", "Kurz ohne Tag", total_time="20 Minuten"),
+    recipe("d", "Ohne Dauer", tags=["Schnell"]),
+]
+
+
+@pytest.mark.parametrize(
+    ("criteria", "quick"),
+    [
+        (["dauer"], {"a", "c"}),
+        (["tag"], {"a", "b", "d"}),
+        (["dauer", "tag"], {"a"}),
+        ([], set()),
+    ],
+)
+def test_quick_criteria(criteria: list[str], quick: set[str]) -> None:
+    """Einfach nach Dauer, nach Tag oder nach beidem (dann müssen beide passen)."""
+    catalog = parse_catalog(
+        {"recipes": {"items": QUICK_RECIPES}},
+        limit=500,
+        quick_criteria=criteria,
+        quick_minutes=30,
+        **TAGS,
+    )
+    assert {rid for rid, dish in catalog.dishes.items() if dish.quick} == quick
+    assert catalog.dishes["a"].minutes == 15
+    assert catalog.dishes["d"].minutes is None
+    assert catalog.slug_of("a") == "schnell-und-kurz"
 
 
 class EntryType(StrEnum):

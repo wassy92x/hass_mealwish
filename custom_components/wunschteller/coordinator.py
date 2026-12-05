@@ -20,10 +20,14 @@ from .const import (
     CATALOG_HOUR,
     CATALOG_MINUTE,
     CONF_HISTORY_DAYS,
+    CONF_QUICK_CRITERIA,
+    CONF_QUICK_MINUTES,
     CONF_TAG_QUICK,
     CONF_TAG_SIDE,
     CONF_TAG_SIDE_PREFIX,
     DEFAULT_HISTORY_DAYS,
+    DEFAULT_QUICK_CRITERIA,
+    DEFAULT_QUICK_MINUTES,
     DEFAULT_TAG_QUICK,
     DEFAULT_TAG_SIDE,
     DEFAULT_TAG_SIDE_PREFIX,
@@ -108,6 +112,8 @@ class MealieCoordinator(DataUpdateCoordinator[MealieData]):
                     tag_side=options.get(CONF_TAG_SIDE, DEFAULT_TAG_SIDE),
                     tag_side_prefix=options.get(CONF_TAG_SIDE_PREFIX, DEFAULT_TAG_SIDE_PREFIX),
                     limit=RECIPE_LIMIT,
+                    quick_criteria=options.get(CONF_QUICK_CRITERIA, DEFAULT_QUICK_CRITERIA),
+                    quick_minutes=int(options.get(CONF_QUICK_MINUTES, DEFAULT_QUICK_MINUTES)),
                 )
                 self._catalog_due = False
                 self._update_catalog_issues(self._catalog)

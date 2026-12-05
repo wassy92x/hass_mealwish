@@ -240,3 +240,19 @@ async def test_nightly_clean_up(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert loaded_entry.runtime_data.store.state.wishes == []
+
+
+async def test_wishes_left_sensor(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Je Kind ein Sensor mit freien Wünschen, davon einfach und aufwendig."""
+    state = hass.states.get("sensor.wuensche_uebrig_kind_eins")
+    assert state.state == "7"
+    assert state.attributes["einfach"] == 7
+    assert state.attributes["aufwendig"] == 2
+    assert state.attributes["offen"] == 0
+
+    await _wish(hass, person=KID_1, rezept_id=SUPPE)
+    state = hass.states.get("sensor.wuensche_uebrig_kind_eins")
+    assert state.state == "6"
+    assert state.attributes["aufwendig"] == 1
+    assert state.attributes["einfach"] == 6
+    assert hass.states.get("sensor.wuensche_uebrig_kind_zwei").state == "7"

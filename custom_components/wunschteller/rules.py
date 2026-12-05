@@ -34,6 +34,8 @@ class Limits:
     history_days: int
     # Ein Wunschtag liegt zwischen heute und dem letzten Tag des Fensters.
     window_days: int = 7
+    # Höchstens so viele einfache Gerichte je Kind; None heißt: nur max_wishes zählt.
+    max_quick: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +71,33 @@ def _find(state: PlanningState, uid: str) -> Wish:
         if wish.uid == uid:
             return wish
     raise RuleError("wish_not_found")
+
+
+@dataclass(frozen=True, slots=True)
+class WishBudget:
+    """Wie viele Wünsche ein Kind noch frei hat."""
+
+    open: int
+    free: int
+    quick_free: int
+    elaborate_free: int
+
+
+def wish_budget(state: PlanningState, catalog: Catalog, limits: Limits, person: str) -> WishBudget:
+    """Freie Wünsche insgesamt und je Art; die Arten sind durch „insgesamt“ gedeckelt."""
+    own = _open_wishes(state, person)
+    quick = sum(1 for w in own if (d := catalog.dishes.get(w.recipe_id)) is not None and d.quick)
+    elaborate = sum(
+        1 for w in own if (d := catalog.dishes.get(w.recipe_id)) is not None and not d.quick
+    )
+    free = max(limits.max_wishes - len(own), 0)
+    max_quick = limits.max_wishes if limits.max_quick is None else limits.max_quick
+    return WishBudget(
+        open=len(own),
+        free=free,
+        quick_free=min(max(max_quick - quick, 0), free),
+        elaborate_free=min(max(limits.max_elaborate - elaborate, 0), free),
+    )
 
 
 def check_removable(state: PlanningState, uid: str, *, person: str | None = None) -> Wish:
@@ -116,6 +145,14 @@ def add_wish(
         raise RuleError("already_wished", dish=dish.name)
     if len(others) >= ctx.limits.max_wishes:
         raise RuleError("too_many_wishes", max=str(ctx.limits.max_wishes))
+    if dish.quick and ctx.limits.max_quick is not None:
+        quick = sum(
+            1
+            for w in others
+            if (other := ctx.catalog.dishes.get(w.recipe_id)) is not None and other.quick
+        )
+        if quick >= ctx.limits.max_quick:
+            raise RuleError("too_many_quick", max=str(ctx.limits.max_quick))
     if not dish.quick:
         elaborate = sum(
             1

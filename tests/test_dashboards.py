@@ -1,4 +1,4 @@
-"""Das mitgelieferte Dashboard passt zur Karte und zu den Mealie-Kalendern."""
+"""Das mitgelieferte Dashboard passt zu den Karten."""
 
 from __future__ import annotations
 
@@ -25,7 +25,5 @@ def test_one_dashboard_two_views() -> None:
         assert len(view["cards"]) == 1
         cards = _cards(view["cards"][0])
         assert [c["modus"] for c in cards if c["type"] == "custom:wunschteller-card"] == [modus]
-
-    calendars = [c for c in _cards(plan["cards"][0]) if c["type"] == "calendar"]
-    assert calendars[0]["entities"] == ["calendar.mealie_mittagessen", "calendar.mealie_beilage"]
-    assert not [c for c in _cards(wishes["cards"][0]) if c["type"] == "calendar"]
+        assert cards[1]["type"] == "custom:wunschteller-speiseplan-card"
+        assert not [c for c in cards if c["type"] == "calendar"]

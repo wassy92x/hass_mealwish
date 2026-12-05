@@ -4,14 +4,14 @@ Ein Dashboard mit zwei Ansichten:
 
 | Ansicht | Adresse | Inhalt | Wer |
 | --- | --- | --- | --- |
-| Wünschen | `/essen/wuensche` | Karte im Modus Kinder | Küchen-Tablet, Kinder mit eigenem Konto |
-| Planen | `/essen/plan` | Karte im Modus Erwachsene und Mealie-Kalender | ihr |
+| Wünschen | `/essen/wuensche` | Speiseplan-Karte und Karte im Modus Kinder | Küchen-Tablet, Kinder mit eigenem Konto |
+| Planen | `/essen/plan` | Speiseplan-Karte und Karte im Modus Erwachsene | ihr |
 
 Fertig, wenn das Tablet direkt die Wunschseite zeigt und ihr am Handy die Planungsseite habt.
 
 ## 0. Voraussetzung: Integration installiert
 
-Die Karte `wunschteller-card` kommt mit der Integration. Solange „Wunschteller“ nicht
+Die Karten `wunschteller-card` und `wunschteller-speiseplan-card` kommen mit der Integration. Solange „Wunschteller“ nicht
 eingerichtet ist, zeigt das Dashboard nur „Konfigurationsfehler: custom:wunschteller-card“.
 
 1. Ordner `custom_components/wunschteller` nach `/config/custom_components/` kopieren.
@@ -81,6 +81,7 @@ ein Lesezeichen auf `/essen/plan` direkt dorthin.
 
 - Tablet: startet direkt in „Essen“ → „Wünschen“, ohne Kopfzeile und Seitenleiste.
   Kinder tippen ihr Bild an und wünschen.
-- Handy (euer Konto): „Essen“ → „Planen“ zeigt Übersicht, Status, Speiseplan, offene
-  Wünsche, Auswahl, Bildraster und den Mealie-Kalender.
+- Handy (euer Konto): „Essen“ → „Planen“ zeigt Speiseplan, Status, offene Wünsche,
+  Auswahl und Bildraster. Wer zusätzlich den Mealie-Plan als Kalender möchte, fügt die
+  Standard-Karte „Kalender“ mit `calendar.mealie_mittagessen` hinzu.
 - Ein Kind mit eigenem Konto sieht „Wünschen“ ohne Personenwahl.
