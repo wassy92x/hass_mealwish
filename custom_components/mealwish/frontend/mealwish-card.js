@@ -109,7 +109,7 @@ const TEXTS = {
     noMatch: "No meal matches the selection.",
     loadMore: "Loading more …",
     easyFlagTitle: "Easy and quick",
-    adultHint: "Tap a wish or a meal below to fix it or to cook it today.",
+    moreMeals: "More meals",
     adultsOnly: "Fixing and cooking is for adults only. Here you see the overview.",
     day: "Day",
     emptyNoDay: "empty = no day",
@@ -244,7 +244,7 @@ const TEXTS = {
     noMatch: "Kein Gericht passt zur Auswahl.",
     loadMore: "Weitere laden …",
     easyFlagTitle: "Einfach und schnell",
-    adultHint: "Tippe einen Wunsch oder unten ein Gericht an, um es festzulegen oder heute zu kochen.",
+    moreMeals: "Weitere Gerichte",
     adultsOnly: "Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.",
     day: "Tag",
     emptyNoDay: "leer = ohne Tag",
@@ -1199,7 +1199,7 @@ class MealWishCard extends HTMLElement {
     // würde bei 100 Gerichten alles darunter weit nach unten schieben.
     return `
       <section id="wishes">${this._openWishesHtml(adult)}</section>
-      ${adult ? `<div class="hint">${t("adultHint")}</div>` : `<div class="msg">${t("adultsOnly")}</div>`}
+      ${adult ? `<div class="sub gridtitle">${t("moreMeals")}</div>` : `<div class="msg">${t("adultsOnly")}</div>`}
       ${this._controlsHtml()}
       <section id="grid" class="grid">${this._gridHtml()}</section>`;
   }
@@ -1949,6 +1949,7 @@ const STYLE = `
   .error { color: var(--error-color, #db4437); }
   .muted { color: var(--secondary-text-color); font-size: 0.9em; }
   .sub { font-weight: 600; margin: 4px 0 6px; }
+  .gridtitle { margin: 0 0 -12px; }
   button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; text-align: inherit; }
   img.broken { visibility: hidden; }
   .noimg { display: flex; align-items: center; justify-content: center; background: var(--secondary-background-color, #eee); color: var(--secondary-text-color); font-weight: 600; }
