@@ -186,8 +186,8 @@ def today(hass: HomeAssistant) -> date:
 @pytest.fixture
 def people(hass: HomeAssistant) -> None:
     """Personen-Zustände wie von der Personen-Integration."""
-    hass.states.async_set(KID_1, "home", {"friendly_name": "Kind Eins"})
-    hass.states.async_set(KID_2, "home", {"friendly_name": "Kind Zwei"})
+    hass.states.async_set(KID_1, "home", {"friendly_name": "Mia Muster"})
+    hass.states.async_set(KID_2, "home", {"friendly_name": "Ben Beispiel"})
     hass.states.async_set(ADULT_1, "home", {"friendly_name": "Erwachsener", "user_id": "user-1"})
     hass.states.async_set(ADULT_NO_USER, "home", {"friendly_name": "Ohne Benutzer"})
 

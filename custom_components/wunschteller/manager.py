@@ -31,6 +31,7 @@ from .const import (
 )
 from .data import WunschtellerConfigEntry
 from .models import Origin, PlanningState, WindowEntry
+from .names import first_name
 from .rules import RuleContext, RuleError
 from .window import (
     Outcome,
@@ -81,10 +82,8 @@ class PlanningManager:
         return int(self.entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))
 
     def person_name(self, person: str) -> str:
-        """Anzeigename einer Person."""
-        state = self.hass.states.get(person)
-        name = state.attributes.get("friendly_name") if state else None
-        return str(name or person.split(".", 1)[-1])
+        """Anzeigename einer Person: nur der Vorname."""
+        return first_name(self.hass, person)
 
     def absent_days(self) -> set[date]:
         """Tage im Abwesenheitszeitraum aus den gewählten Datums-Helfern."""

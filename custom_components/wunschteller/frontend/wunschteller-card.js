@@ -567,7 +567,7 @@ class WunschtellerCard extends HTMLElement {
       : `Noch ${kid.frei} ${kid.frei === 1 ? "Wunsch" : "Wünsche"} frei: ${kid.einfach_frei ?? kid.frei} einfach, ${kid.aufwendig_frei} aufwendig.`;
   }
 
-  // Offene Wünsche aller Kinder; die eigenen lassen sich hier per Tipp zurücknehmen.
+  // Offene Wünsche aller Kinder: eigene per Tipp zurücknehmen, fremde per Tipp mitwünschen.
   _allWishesHtml(kid) {
     const items = this._data.kinder.flatMap((k) => k.wuensche.map((wish) => ({ k, wish })));
     if (!items.length) return "";
@@ -575,9 +575,12 @@ class WunschtellerCard extends HTMLElement {
       .map(({ k, wish }) => {
         const day = wish.wunschtag ? `<div class="wishday">Wunschtag ${esc(shortDay(wish.wunschtag))}</div>` : "";
         const inner = this._miniTile(wish.gericht, wish.beilage, `<div class="who">${this._avatar(k, "badge")} ${esc(k.name)}</div>${day}`);
-        return k.person === kid.person
-          ? `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`
-          : inner;
+        if (k.person === kid.person) {
+          return `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`;
+        }
+        // Hat das Kind das Gericht selbst schon gewünscht, würde ein Tipp den eigenen Wunsch zurücknehmen.
+        if (kid.wuensche.some((w) => w.gericht === wish.gericht)) return inner;
+        return `<button class="tilebtn" data-action="dish" data-dish="${esc(wish.gericht)}" title="Auch wünschen">${inner}</button>`;
       })
       .join("");
     return `<div class="sub">Offene Wünsche</div><div class="row">${tiles}</div>`;

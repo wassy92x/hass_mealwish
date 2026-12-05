@@ -87,7 +87,7 @@ async def test_wish_enters_window(hass: HomeAssistant, loaded_entry: MockConfigE
     assert hass.states.get(WINDOW).state == "1"
     (item,) = await _window(hass)
     assert item["summary"] == "Schnitzel"
-    assert item["description"] == "Wunsch: Kind Eins (wartete 0 Tage); Beilage: Pommes (Kind Eins)"
+    assert item["description"] == "Wunsch: Mia (wartete 0 Tage); Beilage: Pommes (Mia)"
     assert [e.data["typ"] for e in events] == ["ins_fenster"]
     assert events[0].data["gericht"] == "Schnitzel"
 

@@ -77,7 +77,7 @@ async def test_situation_for_the_card(
     kids = {kid["person"]: kid for kid in response["kinder"]}
     assert set(kids) == {KID_1, KID_2}
     one = kids[KID_1]
-    assert one["name"] == "Kind Eins"
+    assert one["name"] == "Mia"  # nur der Vorname
     assert one["liste"] == "todo.wuensche_kind_eins"
     assert [w["gericht"] for w in one["wuensche"]] == [NUDELN, SCHNITZEL]
     # Wünsche im Fenster sind nur Vorschläge und bleiben zurücknehmbar.
@@ -95,7 +95,7 @@ async def test_situation_for_the_card(
     assert set(window) >= {NUDELN, SCHNITZEL}
     assert window[SCHNITZEL]["herkunft"] == "wish"
     assert window[SCHNITZEL]["beilagen"] == [{"person": KID_1, "beilage": POMMES}]
-    assert window[SCHNITZEL]["beschreibung"].startswith("Wunsch: Kind Eins")
+    assert window[SCHNITZEL]["beschreibung"].startswith("Wunsch: Mia")
 
     days = response["tage"]
     # Mehr Tage als der Speiseplan, damit die Speiseplan-Karte weiter vorausschauen kann.
