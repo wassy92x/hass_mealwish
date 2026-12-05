@@ -387,6 +387,36 @@ const minutesText = (minutes) => {
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Knöpfe wie sonst in Home Assistant (ha-button); fehlt es, ein schlichter Knopf.
+// kind: "primary" (Hauptaktion) oder "secondary" (Abbrechen, Schließen, Links).
+const haButton = (kind, attrs, label) => {
+  if (!customElements.get("ha-button")) {
+    return attrs.includes("href=")
+      ? `<a class="${kind}" ${attrs}>${label}</a>`
+      : `<button class="${kind}" ${attrs}>${label}</button>`;
+  }
+  const look = kind === "primary" ? `variant="brand" appearance="accent"` : `variant="brand" appearance="plain"`;
+  return `<ha-button class="habtn ${kind}" ${look} ${attrs}>${label}</ha-button>`;
+};
+
+// Auswahlfeld wie sonst in Home Assistant (ha-select); fehlt es, das des Browsers.
+const haSelect = (id, options, value) =>
+  customElements.get("ha-select")
+    ? `<ha-select id="${id}" class="haselect" data-options="${esc(JSON.stringify(options))}" data-value="${esc(value)}"></ha-select>`
+    : `<select id="${id}">${options
+        .map((o) => `<option value="${esc(o.value)}" ${o.value === value ? "selected" : ""}>${esc(o.label)}</option>`)
+        .join("")}</select>`;
+
+const hydrateSelects = (root) => {
+  root.querySelectorAll("ha-select.haselect").forEach((el) => {
+    el.options = JSON.parse(el.dataset.options);
+    el.value = el.dataset.value;
+  });
+  root.querySelectorAll("ha-input.hasearch").forEach((el) => {
+    el.value = el.dataset.value;
+  });
+};
+
 // Home Assistant lädt seine Datumsauswahl (ha-date-input) erst bei Bedarf. Ein kurz
 // eingehängter Datums-Selektor holt sie nach; bis dahin dient das Datumsfeld des Browsers.
 let dateInputLoading;
@@ -767,6 +797,7 @@ class MealWishCard extends HTMLElement {
         ${body}
       </ha-card>`;
     this._bind();
+    hydrateSelects(this._main);
     this._hydrateImages(this._main);
     this._observeSentinel();
     if (this._isPlanMode) this._placeStrip();
@@ -996,7 +1027,7 @@ class MealWishCard extends HTMLElement {
               `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.meal, w.sides)}</button>`,
           )
           .join("")}</div>
-        <button class="secondary" data-action="cancel">${t("cancel")}</button></div>`;
+        ${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div>`;
     }
     const chosen = pending.sides ?? [];
     const sideButtons = meal.sides
@@ -1027,7 +1058,7 @@ class MealWishCard extends HTMLElement {
       <div class="sub">${t("forDay")}</div>
       <div class="chips"><button class="chip ${pending.day ? "" : "active"}" data-action="wish-day" data-day="">${t("any")}</button>${dayChips}</div>
       <div class="muted">${t("dayHint")}</div>
-      <div class="actions"><button class="primary" data-action="confirm-wish">${t("wishButton")}</button><button class="secondary" data-action="cancel">${t("cancel")}</button></div></div>`;
+      <div class="actions">${haButton("primary", `data-action="confirm-wish"`, t("wishButton"))}${haButton("secondary", `data-action="cancel"`, t("cancel"))}</div></div>`;
   }
 
   _controlsHtml() {
@@ -1035,18 +1066,26 @@ class MealWishCard extends HTMLElement {
     const tabs = ["", ...this._data.categories]
       .map(
         (c) =>
-          `<button class="tab ${c === tab ? "active" : ""}" data-action="tab" data-tab="${esc(c)}">${esc(c || t("all"))}</button>`,
+          customElements.get("ha-label")
+            ? `<ha-label dense role="button" tabindex="0" class="tab ${c === tab ? "active" : ""}" data-action="tab" data-tab="${esc(c)}">${esc(c || t("all"))}</ha-label>`
+            : `<button class="tab ${c === tab ? "active" : ""}" data-action="tab" data-tab="${esc(c)}">${esc(c || t("all"))}</button>`,
       )
       .join("");
-    const option = (value, label, current) =>
-      `<option value="${value}" ${value === current ? "selected" : ""}>${label}</option>`;
     return `<section class="controls">
       <div class="tabs">${tabs}</div>
       <div class="filters">
-        <input id="search" type="search" placeholder="${t("searchMeal")}" value="${esc(search)}">
-        <select id="filter">${option("all", t("all"), filter)}${option("easy", t("easy"), filter)}${option("elaborate", t("elaborate"), filter)}</select>
-        <select id="sort">${option("popular", t("popular"), sort)}${option("az", "A–Z", sort)}${option("long", t("notEatenLong"), sort)}</select>
-        <label class="check"><input id="hide" type="checkbox" ${hideBlocked ? "checked" : ""}> ${t("hideUnavailable")}</label>
+        ${
+          customElements.get("ha-input")
+            ? `<ha-input id="search" class="hasearch" appearance="material" with-clear placeholder="${t("searchMeal")}" data-value="${esc(search)}"></ha-input>`
+            : `<input id="search" type="search" placeholder="${t("searchMeal")}" value="${esc(search)}">`
+        }
+        ${haSelect("filter", [{ value: "all", label: t("all") }, { value: "easy", label: t("easy") }, { value: "elaborate", label: t("elaborate") }], filter)}
+        ${haSelect("sort", [{ value: "popular", label: t("popular") }, { value: "az", label: "A–Z" }, { value: "long", label: t("notEatenLong") }], sort)}
+        ${
+          customElements.get("ha-checkbox")
+            ? `<ha-checkbox id="hide" ${hideBlocked ? "checked" : ""}>${t("hideUnavailable")}</ha-checkbox>`
+            : `<label class="check"><input id="hide" type="checkbox" ${hideBlocked ? "checked" : ""}> ${t("hideUnavailable")}</label>`
+        }
       </div></section>`;
   }
 
@@ -1119,9 +1158,9 @@ class MealWishCard extends HTMLElement {
         ${sideRow}
         <div class="daypick">${this._dateField("day", t("day"), sel.day, true)} <span class="muted">${t("emptyNoDay")}${sel.day ? t("suggestedByWishDay") : ""}</span></div>
         <div class="actions">
-          <button class="primary" data-action="fix" ${this._busy ? "disabled" : ""}>${t("addFixed")}</button>
-          <button class="primary" data-action="cook" ${this._busy ? "disabled" : ""}>${t("cookToday")}</button>
-          <button class="secondary" data-action="unselect">${t("cancel")}</button>
+          ${haButton("primary", `data-action="fix" ${this._busy ? "disabled" : ""}`, t("addFixed"))}
+          ${haButton("primary", `data-action="cook" ${this._busy ? "disabled" : ""}`, t("cookToday"))}
+          ${haButton("secondary", `data-action="unselect"`, t("cancel"))}
         </div>
       </div></div>`;
   }
@@ -1148,6 +1187,13 @@ class MealWishCard extends HTMLElement {
     const root = this.shadowRoot;
     const card = root.querySelector("ha-card");
     card.addEventListener("click", (ev) => this._onClick(ev));
+    // Kategorie-Badges (ha-label) sind keine echten Knöpfe: Enter und Leertaste nachreichen.
+    card.addEventListener("keydown", (ev) => {
+      if ((ev.key === "Enter" || ev.key === " ") && ev.target.localName === "ha-label") {
+        ev.preventDefault();
+        ev.target.click();
+      }
+    });
     if (this._isPlanMode) this._bindDays(card);
     const search = root.getElementById("search");
     search?.addEventListener("input", () => {
@@ -1160,11 +1206,14 @@ class MealWishCard extends HTMLElement {
       ["sort", "sort"],
     ]) {
       const el = root.getElementById(id);
-      el?.addEventListener("change", () => {
-        this._ui[key] = el.value;
+      const choose = (value) => {
+        this._ui[key] = value;
         this._ui.shown = CHUNK;
+        if (el.localName === "ha-select") el.value = value;
         this._renderPart("grid", this._gridHtml());
-      });
+      };
+      el?.addEventListener("change", () => choose(el.value));
+      el?.addEventListener("selected", (ev) => choose(ev.detail.value));
     }
     const hide = root.getElementById("hide");
     hide?.addEventListener("change", () => {
@@ -1442,8 +1491,8 @@ class MealWishCard extends HTMLElement {
       <div class="chips"><button class="chip ${move.to === "" ? "active" : ""}" data-action="move-to" data-day="">${t("openChip")}</button></div>`}
       <div class="muted">${t("moveNote")}</div>
       <div class="actions">
-        <button class="primary" data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}>${entry ? t("fixButton") : t("moveButton")}${target ? ` ${esc(target)}` : ""}</button>
-        <button class="secondary" data-action="cancel">${t("cancel")}</button>
+        ${haButton("primary", `data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}`, `${entry ? t("fixButton") : t("moveButton")}${target ? ` ${esc(target)}` : ""}`)}
+        ${haButton("secondary", `data-action="cancel"`, t("cancel"))}
       </div></div>`;
   }
 
@@ -1502,7 +1551,7 @@ class MealWishCard extends HTMLElement {
     if (!meal || !dialog) return;
     const meta = [minutesText(meal.minutes), meal.quick ? t("easyLower") : t("elaborateLower")].filter(Boolean).join(" · ");
     const mealie = meal.mealie
-      ? `<a class="secondary" href="${esc(meal.mealie)}" target="_blank" rel="noopener">${t("openMealie")}</a>`
+      ? haButton("secondary", `href="${esc(meal.mealie)}" target="_blank" rel="noopener"`, t("openMealie"))
       : "";
     const token = Symbol("recipe");
     this._recipeToken = token;
@@ -1514,7 +1563,7 @@ class MealWishCard extends HTMLElement {
       ${
         meal.recipe
           ? `<div class="rbody"><div class="rwait">${t("recipeLoading")}</div></div>
-             <div class="ractions">${mealie}<a class="secondary pdf" target="_blank" rel="noopener" hidden>${t("openPdf")}</a><button class="secondary" data-close>${t("close")}</button></div>`
+             <div class="ractions">${mealie}${haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf"))}${haButton("secondary", "data-close", t("close"))}</div>`
           : `<div class="rbody"><div class="rwait">${t("noRecipe")}</div></div>${mealie ? `<div class="ractions">${mealie}</div>` : ""}`
       }`;
     this._hydrateImages(dialog);
@@ -1527,7 +1576,7 @@ class MealWishCard extends HTMLElement {
       wait.textContent = t("recipeUnavailable");
       return;
     }
-    const link = dialog.querySelector("a.pdf");
+    const link = dialog.querySelector(".pdf");
     link.href = url;
     link.hidden = false;
     try {
@@ -1710,6 +1759,25 @@ class MealWishPlanCardEditor extends HTMLElement {
   }
 }
 
+// Editor der Wunsch-Karte, wie der Speiseplan-Editor mit ha-form.
+const cardEditorSchema = () => [
+  {
+    name: "mode",
+    required: true,
+    selector: {
+      select: {
+        mode: "dropdown",
+        options: [
+          { value: "kids", label: t("edModeKids") },
+          { value: "adults", label: t("edModeAdults") },
+        ],
+      },
+    },
+  },
+  { name: "title", selector: { text: {} } },
+];
+const CARD_EDITOR_LABELS = { mode: "edMode", title: "edHeading" };
+
 class MealWishCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = { mode: "kids", ...config };
@@ -1719,32 +1787,32 @@ class MealWishCardEditor extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const lang = setLanguage(hass);
-    if (lang !== this._lang && this._config) this._render();
+    if (this._form && lang !== this._lang) {
+      this._lang = lang;
+      this._form.schema = cardEditorSchema();
+    }
+    if (this._form) this._form.hass = hass;
   }
 
   _render() {
-    this._lang = LANG;
-    const c = this._config;
-    this.innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:12px;padding:8px 0">
-        <label>${t("edMode")}<br>
-          <select id="mode" style="width:100%;padding:8px">
-            <option value="kids" ${c.mode === "kids" ? "selected" : ""}>${t("edModeKids")}</option>
-            <option value="adults" ${c.mode === "adults" ? "selected" : ""}>${t("edModeAdults")}</option>
-          </select>
-        </label>
-        <label>${t("edHeading")}<br>
-          <input id="title" style="width:100%;padding:8px;box-sizing:border-box" value="${esc(c.title ?? "")}">
-        </label>
-      </div>`;
-    this.querySelector("#mode").addEventListener("change", (ev) => this._update({ mode: ev.target.value }));
-    this.querySelector("#title").addEventListener("change", (ev) => this._update({ title: ev.target.value || undefined }));
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._lang = LANG;
+      this._form.schema = cardEditorSchema();
+      this._form.computeLabel = (s) => t(CARD_EDITOR_LABELS[s.name]);
+      this._form.addEventListener("value-changed", (ev) => this._update(ev.detail.value));
+      this.appendChild(this._form);
+    }
+    if (this._hass) this._form.hass = this._hass;
+    this._form.data = this._config;
   }
 
-  _update(change) {
-    this._config = { ...this._config, ...change };
-    if (!this._config.title) delete this._config.title;
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
+  _update(value) {
+    const config = { ...value };
+    if (!config.title) delete config.title;
+    if (!config.mode) config.mode = "kids";
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 }
 
@@ -1796,6 +1864,12 @@ const STYLE = `
   .primary { background: var(--primary-color); color: var(--text-primary-color, #fff); border-radius: 10px; padding: 10px 16px; font-weight: 600; }
   .primary[disabled] { opacity: 0.5; cursor: default; }
   .secondary { border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 14px; }
+  ha-button.habtn { border: none; padding: 0; background: none; border-radius: 0; color: inherit; font-weight: inherit; }
+  ha-button.habtn[disabled] { opacity: 1; }
+  ha-button.pdf[hidden] { display: none; }
+  .haselect { min-width: 160px; }
+  /* Leere Bereiche (z. B. keine Vorschläge) sollen keinen zusätzlichen Abstand bringen. */
+  ha-card > section:empty { display: none; }
   .sidetile { width: 96px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 12px; padding: 4px; border: 2px solid transparent; }
   .sidetile.active { border-color: var(--primary-color); }
   .sideimg { width: 88px; height: 66px; object-fit: cover; border-radius: 8px; }
@@ -1803,9 +1877,11 @@ const STYLE = `
   .tabs { display: flex; gap: 6px; overflow-x: auto; }
   .tab { padding: 6px 12px; border-radius: 16px; background: var(--secondary-background-color); white-space: nowrap; }
   .tab.active { background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  ha-label.tab { padding: 0; background: none; cursor: pointer; flex: none; }
+  ha-label.tab.active { background: none; border-color: var(--primary-color); --ha-label-background-color: var(--primary-color); --ha-label-text-color: var(--text-primary-color, #fff); }
   .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .filters input[type=search], .filters select { padding: 8px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); font: inherit; }
-  .filters input[type=search] { flex: 1 1 180px; }
+  .filters input[type=search], .filters .hasearch { flex: 1 1 180px; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
   .tile { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 4px; border: 2px solid transparent; }
