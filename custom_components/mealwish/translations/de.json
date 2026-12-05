@@ -62,7 +62,7 @@
         "data_description": {
           "kids": "Wird ein Kind entfernt, werden auch seine Wünsche gelöscht.",
           "mealie_url": "Optional. Home Assistant holt die Bilder selbst und gibt sie an Browser und App weiter. Leer lassen, dann gilt die Adresse der Mealie-Integration; nur nötig, wenn Home Assistant Mealie unter einer anderen Adresse erreicht, z. B. http://mealie:9000.",
-          "mealie_external_url": "Optional. Für den Link „In Mealie öffnen“ in Browser und App, z. B. https://mealie.example.com. Leer lassen, dann gilt die Adresse der Mealie-Integration.",
+          "mealie_external_url": "Optional. Für den Link „In Mealie öffnen“ in Browser und App, also die Adresse, unter der du Mealie im Browser öffnest. Leer lassen, dann gilt die Adresse der Mealie-Integration.",
           "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zählen nicht als Essens-Plätze.",
           "absence_to": "Nur zusammen mit „Abwesend von“.",
           "tag_quick": "Nur nötig, wenn „Tag“ gewählt ist.",

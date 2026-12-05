@@ -62,7 +62,7 @@
         "data_description": {
           "kids": "Removing a kid also deletes their wishes.",
           "mealie_url": "Optional. Images are fetched by Home Assistant and passed on to browsers and the app. Leave empty to use the address of the Mealie integration; only needed if Home Assistant reaches Mealie under a different address, e.g. http://mealie:9000.",
-          "mealie_external_url": "Optional. Used for the “Open in Mealie” link in browsers and the app, e.g. https://mealie.example.com. Leave empty to use the address of the Mealie integration.",
+          "mealie_external_url": "Optional. Used for the “Open in Mealie” link in browsers and the app, i.e. the address you open Mealie with in the browser. Leave empty to use the address of the Mealie integration.",
           "absence_from": "Optional: existing date helper. Days within the absence do not count as meal slots.",
           "absence_to": "Only together with “Away from”.",
           "tag_quick": "Only needed when “Tag” is picked.",
