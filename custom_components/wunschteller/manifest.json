@@ -4,6 +4,9 @@
   "after_dependencies": [
     "mealie"
   ],
+  "categories": [
+    "productivity_information.calendars_todos"
+  ],
   "codeowners": [
     "@wassy92x"
   ],
