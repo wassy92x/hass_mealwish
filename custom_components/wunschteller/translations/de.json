@@ -104,8 +104,8 @@
           "beilage": {
             "name": "Beilage"
           },
-          "beilage_rezept_id": {
-            "name": "Rezept-ID der Beilage"
+          "beilage_rezept_ids": {
+            "name": "Rezept-IDs der Beilagen"
           }
         }
       },
@@ -255,7 +255,7 @@
         },
         "beilage_id": {
           "name": "Beilagen-ID",
-          "description": "Optional: ID der Beilage in Mealie; leer heißt „egal“."
+          "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele; leer heißt „egal“."
         },
         "ersetzt": {
           "name": "Ersetzt Wunsch",
@@ -277,7 +277,7 @@
         },
         "beilage_id": {
           "name": "Beilagen-ID",
-          "description": "Optional: ID der Beilage in Mealie."
+          "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele."
         },
         "datum": {
           "name": "Datum",
@@ -295,7 +295,7 @@
         },
         "beilage_id": {
           "name": "Beilagen-ID",
-          "description": "Optional: ID der Beilage in Mealie."
+          "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele."
         }
       }
     },

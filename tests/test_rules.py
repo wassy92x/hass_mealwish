@@ -72,7 +72,7 @@ def _wish(
         ctx or _ctx(),
         person=person,
         recipe_id=recipe_id,
-        side_id=side_id,
+        side_ids=[side_id] if side_id else [],
         uid=uid or f"w{len(state.wishes)}-{recipe_id[:4]}-{person[-4:]}",
         now=NOW,
         replaces=replaces,
@@ -88,7 +88,7 @@ def test_wish_with_side_starts_waiting() -> None:
     """Ein Wunsch wird eingetragen; die Wartezeit beginnt mit dem ersten Wunsch."""
     state = PlanningState()
     wish = _wish(state, SCHNITZEL, side_id=POMMES)
-    assert (wish.person, wish.recipe_id, wish.side_id) == (KID, SCHNITZEL, POMMES)
+    assert (wish.person, wish.recipe_id, wish.side_ids) == (KID, SCHNITZEL, [POMMES])
     assert state.wait_start == {KID: NOW}
 
 

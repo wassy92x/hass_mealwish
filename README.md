@@ -80,7 +80,8 @@ die Blaupausen importieren:
 Ohne eigene `tap_action` öffnet ein Tipp auf einen Tag das Rezept. Mit Aktionen lassen sich
 Datum und Gericht des Tages weitergeben: In allen Texten der Aktion werden
 `{{ datum }}` (z. B. 2026-12-06), `{{ rezept_id }}`, `{{ gericht }}`, `{{ beilage_id }}` und
-`{{ beilage }}` ersetzt. Steht ein Platzhalter allein in einem Wert und ist an dem Tag leer,
+`{{ beilage }}` ersetzt. Ein Gericht kann beliebig viele Beilagen haben: `{{ beilage_id }}`
+enthält dann die IDs mit Komma getrennt, `{{ beilage }}` die Namen („Pommes und Reis“). Steht ein Platzhalter allein in einem Wert und ist an dem Tag leer,
 fällt der Wert weg; so ist die Rezept-ID optional.
 
 ```yaml

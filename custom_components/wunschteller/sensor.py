@@ -77,8 +77,8 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         """Name des Gerichts, mit Beilage, z. B. „Schnitzel mit Pommes“."""
         if (meal := self._meal()) is None:
             return None
-        if meal.side_title:
-            return f"{meal.title} mit {meal.side_title}"
+        if sides := meal.side_text:
+            return f"{meal.title} mit {sides}"
         return meal.title
 
     @property
@@ -104,8 +104,8 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
             "geplant": True,
             "gericht": meal.title,
             "rezept_id": meal.recipe_id,
-            "beilage": meal.side_title,
-            "beilage_rezept_id": meal.side_id,
+            "beilage": meal.side_text,
+            "beilage_rezept_ids": list(meal.side_ids),
         }
 
 

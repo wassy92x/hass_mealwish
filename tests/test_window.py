@@ -126,7 +126,7 @@ def test_shared_wish_counts_for_both() -> None:
     _plan(state, _ctx())
     (entry,) = state.window
     assert set(entry.wish_uids) == {"a", "b"}
-    assert {(s.person, s.side_id) for s in entry.sides} == {(A, POMMES), (B, None)}
+    assert {(s.person, tuple(s.side_ids)) for s in entry.sides} == {(A, (POMMES,)), (B, ())}
 
 
 def test_fixed_days_and_entries_take_slots() -> None:
@@ -181,9 +181,9 @@ def test_fix_without_day_and_strike() -> None:
     state = PlanningState(wishes=[_wish("a", A, SCHNITZEL, side=POMMES)], wait_start={A: waited})
     ctx = _ctx()
     _plan(state, ctx)
-    outcome = fix_without_day(state, ctx, recipe_id=SCHNITZEL, side_id=POMMES, uid="f", now=NOW)
+    outcome = fix_without_day(state, ctx, recipe_id=SCHNITZEL, side_ids=[POMMES], uid="f", now=NOW)
     (entry,) = state.window
-    assert entry.origin is Origin.FIXED and entry.fixed_side_id == POMMES
+    assert entry.origin is Origin.FIXED and entry.fixed_side_ids == [POMMES]
     assert [w.uid for w in outcome.fulfilled] == ["a"]
     assert state.wait_start[A] == NOW
 
@@ -226,7 +226,7 @@ def test_dish_deleted_in_mealie() -> None:
     """Fehlt ein Gericht im Katalog, verschwindet es aus dem Fenster; Wünsche kommen zurück."""
     state = PlanningState(wishes=[_wish("a", A, SUPPE), _wish("b", B, QUICK[0])])
     ctx = _ctx()
-    fix_without_day(state, ctx, recipe_id=SUPPE, side_id=None, uid="f", now=NOW)
+    fix_without_day(state, ctx, recipe_id=SUPPE, side_ids=[], uid="f", now=NOW)
     _plan(state, ctx)
     _plan(state, _ctx(without={SUPPE, QUICK[0]}))
     assert state.window == []

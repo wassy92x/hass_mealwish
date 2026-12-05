@@ -33,21 +33,24 @@ def _entity_id(hass: HomeAssistant, unique_id: str, domain: str) -> str | None:
     return er.async_get(hass).async_get_entity_id(domain, DOMAIN, unique_id)
 
 
-def popularity(state: PlanningState) -> tuple[dict[str, Counter[str]], dict[str, dict[str, str]]]:
-    """Wie oft sich jedes Kind ein Gericht gewünscht hat, und seine häufigste Beilage dazu.
+def popularity(
+    state: PlanningState,
+) -> tuple[dict[str, Counter[str]], dict[str, dict[str, list[str]]]]:
+    """Wie oft sich jedes Kind ein Gericht gewünscht hat, und seine häufigsten Beilagen dazu.
 
     Der Speicher hält offene Wünsche und erfüllte aus dem Verlaufszeitraum; ältere räumt
     das nächtliche Aufräumen weg. Deshalb reicht es, alles zu zählen, was da ist.
     """
     counts: dict[str, Counter[str]] = defaultdict(Counter)
-    sides: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+    sides: dict[tuple[str, str], Counter[tuple[str, ...]]] = defaultdict(Counter)
     for wish in state.wishes:
         counts[wish.person][wish.recipe_id] += 1
-        if wish.side_id:
-            sides[(wish.person, wish.recipe_id)][wish.side_id] += 1
-    favourite: dict[str, dict[str, str]] = defaultdict(dict)
+        if wish.side_ids:
+            sides[(wish.person, wish.recipe_id)][tuple(wish.side_ids)] += 1
+    # Vorauswahl: die Zusammenstellung, die das Kind zu dem Gericht am häufigsten wählte.
+    favourite: dict[str, dict[str, list[str]]] = defaultdict(dict)
     for (person, recipe_id), counter in sides.items():
-        favourite[person][recipe_id] = counter.most_common(1)[0][0]
+        favourite[person][recipe_id] = list(counter.most_common(1)[0][0])
     return counts, favourite
 
 
@@ -83,7 +86,7 @@ def build_situation(
                     {
                         "uid": wish.uid,
                         "gericht": wish.recipe_id,
-                        "beilage": wish.side_id,
+                        "beilagen": list(wish.side_ids),
                         "wunschtag": wish.day.isoformat() if wish.day else None,
                     }
                     for wish in own
@@ -106,8 +109,8 @@ def build_situation(
             "gericht": item.recipe_id,
             "herkunft": item.origin.value,
             "art": item.slot_type.value,
-            "beilage": item.fixed_side_id,
-            "beilagen": [{"person": s.person, "beilage": s.side_id} for s in item.sides],
+            "beilagen_fest": list(item.fixed_side_ids),
+            "beilagen": [{"person": s.person, "beilagen": list(s.side_ids)} for s in item.sides],
             "beschreibung": manager.describe(item),
         }
         for item in sorted(state.window, key=lambda e: (e.origin.value != "fixed", e.created))
@@ -123,8 +126,8 @@ def build_situation(
             "datum": day.isoformat(),
             "gericht": meal.recipe_id if meal else None,
             "name": meal.title if meal else None,
-            "beilage": meal.side_id if meal else None,
-            "beilage_name": meal.side_title if meal else None,
+            "beilagen": list(meal.side_ids) if meal else [],
+            "beilage_name": meal.side_text if meal else None,
             "abwesend": day in absent,
             # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
             "wunschtage": [

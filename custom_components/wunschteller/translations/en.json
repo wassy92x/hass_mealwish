@@ -104,8 +104,8 @@
           "beilage": {
             "name": "Side dish"
           },
-          "beilage_rezept_id": {
-            "name": "Side dish recipe ID"
+          "beilage_rezept_ids": {
+            "name": "Side dish recipe IDs"
           }
         }
       },
@@ -255,7 +255,7 @@
         },
         "beilage_id": {
           "name": "Side dish ID",
-          "description": "Optional: ID of the side dish in Mealie; empty means “any”."
+          "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like; empty means “any”."
         },
         "ersetzt": {
           "name": "Replaces wish",
@@ -277,7 +277,7 @@
         },
         "beilage_id": {
           "name": "Side dish ID",
-          "description": "Optional: ID of the side dish in Mealie."
+          "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like."
         },
         "datum": {
           "name": "Date",
@@ -295,7 +295,7 @@
         },
         "beilage_id": {
           "name": "Side dish ID",
-          "description": "Optional: ID of the side dish in Mealie."
+          "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like."
         }
       }
     },

@@ -18,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .access import Actor, Role, as_service_error, rule_context
-from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry
+from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry, join_names
 from .const import (
     CONF_ABSENCE_FROM,
     CONF_ABSENCE_TO,
@@ -104,13 +104,13 @@ class PlanningManager:
         catalog = self.entry.runtime_data.coordinator.data.catalog
         state = self.entry.runtime_data.store.state
 
-        def side_name(side_id: str | None) -> str | None:
-            return catalog.name_of(side_id) if side_id else None
+        def side_names(side_ids: list[str]) -> str:
+            return join_names(catalog.name_of(side_id) for side_id in side_ids)
 
         if entry.origin is Origin.FIXED:
             text = "Fest (Erwachsene)"
-            if side := side_name(entry.fixed_side_id):
-                text += f", mit {side}"
+            if sides := side_names(entry.fixed_side_ids):
+                text += f", mit {sides}"
             return text
         if entry.origin is Origin.IDEA:
             return "Idee"
@@ -135,12 +135,12 @@ class PlanningManager:
             parts.append(f"{self.person_name(person)} ({text})")
         text = "Wunsch: " + ", ".join(parts)
         sides = [
-            f"{name} ({self.person_name(side.person)})"
+            f"{names} ({self.person_name(side.person)})"
             for side in entry.sides
-            if (name := side_name(side.side_id))
+            if (names := side_names(side.side_ids))
         ]
         if sides:
-            text += "; Beilage: " + ", ".join(sides)
+            text += "; Beilage: " + "; ".join(sides)
         return text
 
     @staticmethod
@@ -159,21 +159,28 @@ class PlanningManager:
         )
         return dict(response) if response else None
 
-    async def _set_meal(self, day: date, recipe_id: str, side_id: str | None) -> int:
-        """Hauptgericht als lunch und Beilage als side eintragen; ID des Hauptgerichts."""
+    async def _set_meal(self, day: date, recipe_id: str, side_ids: list[str]) -> int:
+        """Hauptgericht als lunch und jede Beilage als side eintragen; ID des Hauptgerichts."""
         response = await self._mealie(
             "set_mealplan", {"date": day, "entry_type": ENTRY_LUNCH, "recipe_id": recipe_id}
         )
         mealplan_id = int(((response or {}).get("mealplan") or {})["mealplan_id"])
-        if side_id:
-            try:
-                await self._mealie(
+        created = [mealplan_id]
+        try:
+            for side_id in side_ids:
+                side = await self._mealie(
                     "set_mealplan", {"date": day, "entry_type": ENTRY_SIDE, "recipe_id": side_id}
                 )
-            except HomeAssistantError:
-                # Kein halber Eintrag in Mealie: Hauptgericht wieder entfernen.
-                await self._mealie("delete_mealplan", {"mealplan_id": mealplan_id})
-                raise
+                if side_entry_id := ((side or {}).get("mealplan") or {}).get("mealplan_id"):
+                    created.append(int(side_entry_id))
+        except HomeAssistantError:
+            # Kein halber Eintrag in Mealie: was schon eingetragen ist, wieder entfernen.
+            for entry_id in reversed(created):
+                try:
+                    await self._mealie("delete_mealplan", {"mealplan_id": entry_id})
+                except HomeAssistantError:
+                    _LOGGER.debug("Eintrag %s ließ sich nicht entfernen", entry_id)
+            raise
         return mealplan_id
 
     async def _run(
@@ -266,7 +273,7 @@ class PlanningManager:
         await self._run(lambda draft, ctx: reconcile(draft, ctx, now, self._history_days))
 
     async def async_fix(
-        self, actor: Actor, recipe_id: str, side_id: str | None, day: date | None
+        self, actor: Actor, recipe_id: str, side_ids: list[str], day: date | None
     ) -> None:
         """Festlegen, mit Tag (Mealie) oder ohne Tag (im Fenster)."""
         self.require_adult(actor)
@@ -274,14 +281,14 @@ class PlanningManager:
         if day is None:
             await self._run(
                 lambda draft, ctx: fix_without_day(
-                    draft, ctx, recipe_id=recipe_id, side_id=side_id, uid=_new_uid(), now=now
+                    draft, ctx, recipe_id=recipe_id, side_ids=side_ids, uid=_new_uid(), now=now
                 )
             )
             return
 
         async def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
-            check_planned_day(ctx, recipe_id, side_id, day)
-            mealplan_id = await self._set_meal(day, recipe_id, side_id)
+            check_planned_day(ctx, recipe_id, side_ids, day)
+            mealplan_id = await self._set_meal(day, recipe_id, side_ids)
             return apply_planned(
                 draft,
                 recipe_id=recipe_id,
@@ -294,10 +301,10 @@ class PlanningManager:
         await self._run(change)
         await self._refresh()
 
-    async def async_cook_today(self, actor: Actor, recipe_id: str, side_id: str | None) -> None:
+    async def async_cook_today(self, actor: Actor, recipe_id: str, side_ids: list[str]) -> None:
         """Heute kochen, auch für Gerichte außerhalb des Fensters."""
         self.require_adult(actor)
-        await self.async_fix(actor, recipe_id, side_id, dt_util.now().date())
+        await self.async_fix(actor, recipe_id, side_ids, dt_util.now().date())
 
     async def async_cook_entry(self, actor: Actor, uid: str) -> None:
         """Eintrag im Fenster abhaken: heute gekocht, mit seiner Beilage."""
@@ -354,16 +361,14 @@ class PlanningManager:
                 raise RuleError("nothing_planned", day=day.isoformat())
             if to_day == day:
                 return Outcome()
-            side_id = next(
-                (e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id), None
-            )
+            side_ids = [e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id]
             if to_day is None:
                 outcome = unschedule_planned(
                     draft,
                     ctx,
                     mealplan_id=lunch.mealplan_id,
                     recipe_id=lunch.recipe_id,
-                    side_id=side_id,
+                    side_ids=side_ids,
                     uid=_new_uid(),
                     now=now,
                 )
@@ -373,7 +378,7 @@ class PlanningManager:
                 key = "today_taken" if to_day == ctx.today else "day_taken"
                 raise RuleError(key, day=to_day.isoformat())
             # Erst neu eintragen, dann den alten Tag leeren: scheitert Mealie, bleibt das Alte.
-            new_id = await self._set_meal(to_day, lunch.recipe_id, side_id)
+            new_id = await self._set_meal(to_day, lunch.recipe_id, side_ids)
             await self._delete_entries(entries)
             move_planned(
                 draft,

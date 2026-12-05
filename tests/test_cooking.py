@@ -29,9 +29,21 @@ from custom_components.wunschteller.const import (
 from custom_components.wunschteller.manager import EVENT_TYPE
 from custom_components.wunschteller.models import Origin, WishStatus
 
-from .conftest import ADULT_1, KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
+from .conftest import (
+    ADULT_1,
+    KID_1,
+    KID_2,
+    NUDELN,
+    POMMES,
+    REIS,
+    SCHNITZEL,
+    SUPPE,
+    FakeMealie,
+    plan_item,
+)
 
 WINDOW = "todo.geplante_gerichte"
+LIST_1 = "todo.wuensche_kind_eins"
 BLUEPRINTS = pathlib.Path(__file__).parent.parent / "blueprints" / "automation" / "wunschteller"
 
 
@@ -263,7 +275,7 @@ async def test_move_to_other_day_and_back_to_list(
     state = loaded_entry.runtime_data.store.state
     entry = next(e for e in state.window if e.recipe_id == SCHNITZEL)
     assert entry.origin is Origin.FIXED
-    assert entry.fixed_side_id == POMMES
+    assert entry.fixed_side_ids == [POMMES]
     assert uid in entry.wish_uids
     assert _wish_state(loaded_entry, uid) is WishStatus.FULFILLED
     assert not [link for link in state.plan_links if link.recipe_id == SCHNITZEL]
@@ -271,6 +283,46 @@ async def test_move_to_other_day_and_back_to_list(
     # Löschen aus den geplanten Gerichten gibt den Wunsch zurück wie beim festen Gericht ohne Tag.
     await _call(hass, "todo.remove_item", entity_id=WINDOW, item=entry.uid)
     assert _wish_state(loaded_entry, uid) is WishStatus.OPEN
+
+
+async def test_several_sides(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Beliebig viele Beilagen: im Wunsch, in Mealie je ein Eintrag, beim Verschieben alle."""
+    uid = await _wish(hass, KID_1, SCHNITZEL)
+    await hass.services.async_call(
+        DOMAIN,
+        "wuenschen",
+        {"person": KID_1, "rezept_id": SCHNITZEL, "beilage_id": [POMMES, REIS], "ersetzt": uid},
+        blocking=True,
+        return_response=True,
+    )
+    (wish,) = [w for w in loaded_entry.runtime_data.store.state.wishes if w.person == KID_1]
+    assert wish.side_ids == [POMMES, REIS]
+    items = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": LIST_1}, blocking=True, return_response=True
+    )
+    assert items[LIST_1]["items"][0]["description"] == "mit Pommes und Reis"
+
+    day = today + timedelta(days=2)
+    await _call(
+        hass,
+        f"{DOMAIN}.festlegen",
+        rezept_id=SCHNITZEL,
+        beilage_id=[POMMES, REIS],
+        datum=day.isoformat(),
+    )
+    await hass.async_block_till_done()
+    assert sorted(_lunches(fake_mealie)) == sorted(
+        [(day, "lunch", SCHNITZEL), (day, "side", POMMES), (day, "side", REIS)]
+    )
+
+    target = today + timedelta(days=4)
+    await _call(hass, f"{DOMAIN}.verschieben", datum=day.isoformat(), nach=target.isoformat())
+    await hass.async_block_till_done()
+    assert sorted(_lunches(fake_mealie)) == sorted(
+        [(target, "lunch", SCHNITZEL), (target, "side", POMMES), (target, "side", REIS)]
+    )
 
 
 async def test_move_to_today_counts_as_cooked(

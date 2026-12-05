@@ -19,7 +19,7 @@ from .const import CONF_BLOCK_DAYS, CONF_KIDS, DEFAULT_BLOCK_DAYS, DOMAIN
 from .data import WunschtellerConfigEntry
 from .image_proxy import image_path
 from .manager import as_date
-from .models import PlanningState, Wish
+from .models import PlanningState, Wish, side_list
 from .rules import RuleError, add_wish
 
 SERVICE_KATALOG_ABRUFEN = "katalog_abrufen"
@@ -36,17 +36,20 @@ SERVICE_STREICHEN = "streichen"
 SERVICE_VERSCHIEBEN = "verschieben"
 ATTR_NACH = "nach"
 
+# Beilagen: eine ID oder eine Liste, beliebig viele.
+BEILAGEN = vol.Any(None, "", cv.string, [cv.string])
+
 FESTLEGEN_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): vol.Any(None, cv.string),
+        vol.Optional(ATTR_BEILAGE): BEILAGEN,
         vol.Optional(ATTR_DATUM): vol.Any(None, "", cv.date),
     }
 )
 HEUTE_KOCHEN_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): vol.Any(None, cv.string),
+        vol.Optional(ATTR_BEILAGE): BEILAGEN,
     }
 )
 STREICHEN_SCHEMA = vol.Schema({vol.Required(ATTR_DATUM): cv.date})
@@ -59,7 +62,7 @@ WUENSCHEN_SCHEMA = vol.Schema(
     {
         vol.Required(ATTR_PERSON): cv.entity_domain("person"),
         vol.Required(ATTR_REZEPT): cv.string,
-        vol.Optional(ATTR_BEILAGE): vol.Any(None, cv.string),
+        vol.Optional(ATTR_BEILAGE): BEILAGEN,
         vol.Optional(ATTR_ERSETZT): vol.Any(None, cv.string),
         vol.Optional(ATTR_WUNSCHTAG): vol.Any(None, "", cv.date),
     }
@@ -157,7 +160,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     ctx,
                     person=person,
                     recipe_id=call.data[ATTR_REZEPT],
-                    side_id=call.data.get(ATTR_BEILAGE) or None,
+                    side_ids=side_list(call.data.get(ATTR_BEILAGE)),
                     replaces=call.data.get(ATTR_ERSETZT) or None,
                     day=as_date(call.data.get(ATTR_WUNSCHTAG)),
                     uid=uuid.uuid4().hex,
@@ -175,7 +178,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await entry.runtime_data.manager.async_fix(
             resolve_actor(call.hass, entry, call.context),
             call.data[ATTR_REZEPT],
-            call.data.get(ATTR_BEILAGE) or None,
+            side_list(call.data.get(ATTR_BEILAGE)),
             as_date(call.data.get(ATTR_DATUM)),
         )
 
@@ -184,7 +187,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         await entry.runtime_data.manager.async_cook_today(
             resolve_actor(call.hass, entry, call.context),
             call.data[ATTR_REZEPT],
-            call.data.get(ATTR_BEILAGE) or None,
+            side_list(call.data.get(ATTR_BEILAGE)),
         )
 
     async def streichen(call: ServiceCall) -> None:

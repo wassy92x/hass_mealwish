@@ -24,6 +24,7 @@ from .models import (
     WindowEntry,
     Wish,
     WishStatus,
+    side_list,
 )
 from .rules import RuleContext, RuleError, blocked_until
 
@@ -98,17 +99,17 @@ def restore(state: PlanningState, wish_uids: Iterable[str]) -> None:
 # --- Prüfungen für Erwachsene ------------------------------------------------------
 
 
-def _check_dish(ctx: RuleContext, recipe_id: str, side_id: str | None) -> None:
+def _check_dish(ctx: RuleContext, recipe_id: str, side_ids: list[str]) -> None:
     dish = ctx.catalog.dishes.get(recipe_id)
     if dish is None:
         raise RuleError("unknown_dish")
-    if side_id is not None and side_id not in dish.side_ids:
+    if any(side_id not in dish.side_ids for side_id in side_ids):
         raise RuleError("invalid_side", dish=dish.name)
 
 
-def check_planned_day(ctx: RuleContext, recipe_id: str, side_id: str | None, day: date) -> None:
+def check_planned_day(ctx: RuleContext, recipe_id: str, side_ids: list[str], day: date) -> None:
     """Festlegen mit Tag oder heute kochen: Tag frei, nicht in der Vergangenheit."""
-    _check_dish(ctx, recipe_id, side_id)
+    _check_dish(ctx, recipe_id, side_ids)
     if day < ctx.today:
         raise RuleError("past_day")
     if day in lunch_days(ctx.plan):
@@ -116,11 +117,11 @@ def check_planned_day(ctx: RuleContext, recipe_id: str, side_id: str | None, day
         raise RuleError(key, day=day.isoformat())
 
 
-def side_for(entry: WindowEntry) -> str | None:
-    """Beilage beim Abhaken: die festgelegte, sonst die zuerst gewünschte."""
+def side_for(entry: WindowEntry) -> list[str]:
+    """Beilagen beim Abhaken: die festgelegten, sonst alle gewünschten."""
     if entry.origin is Origin.FIXED:
-        return entry.fixed_side_id
-    return next((side.side_id for side in entry.sides if side.side_id), None)
+        return list(entry.fixed_side_ids)
+    return side_list([side_id for side in entry.sides for side_id in side.side_ids])
 
 
 def find_entry(state: PlanningState, uid: str) -> WindowEntry:
@@ -139,12 +140,12 @@ def fix_without_day(
     ctx: RuleContext,
     *,
     recipe_id: str,
-    side_id: str | None,
+    side_ids: list[str],
     uid: str,
     now: datetime,
 ) -> Outcome:
     """Fest ohne Tag: Gericht ist geplant, Wünsche dazu sind sofort erfüllt."""
-    _check_dish(ctx, recipe_id, side_id)
+    _check_dish(ctx, recipe_id, side_ids)
     if planned := planned_after(ctx.plan, ctx.today - timedelta(days=1)).get(recipe_id):
         raise RuleError(
             "already_planned", dish=ctx.catalog.dishes[recipe_id].name, day=planned.isoformat()
@@ -157,7 +158,7 @@ def fix_without_day(
         state.window.append(entry)
     # Ein Wunsch oder eine Idee im Fenster wird zum festen Gericht.
     entry.origin = Origin.FIXED
-    entry.fixed_side_id = side_id
+    entry.fixed_side_ids = list(side_ids)
     entry.sides = []
     done = fulfil(state, recipe_id, now, by=entry.uid)
     entry.wish_uids = [wish.uid for wish in done]
@@ -223,7 +224,7 @@ def unschedule_planned(
     *,
     mealplan_id: int,
     recipe_id: str,
-    side_id: str | None,
+    side_ids: list[str],
     uid: str,
     now: datetime,
 ) -> Outcome:
@@ -236,7 +237,7 @@ def unschedule_planned(
         # Ein Wunsch oder eine Idee zum selben Gericht geht im festen Eintrag auf.
         state.window.remove(existing)
     entry = WindowEntry(uid, recipe_id, Origin.FIXED, SlotType.WEEKEND, now)
-    entry.fixed_side_id = side_id
+    entry.fixed_side_ids = list(side_ids)
     for wish in state.wishes:
         if wish.uid in uids:
             wish.fulfilled_by = uid
@@ -355,7 +356,7 @@ def plan_window(
             if not matching:
                 continue
             entry.wish_uids = [w.uid for w in matching]
-            entry.sides = [SideChoice(w.person, w.side_id) for w in matching]
+            entry.sides = [SideChoice(w.person, w.side_ids) for w in matching]
         kept.append(entry)
 
     # 2. Plätze je Art; feste Gerichte zuerst.
@@ -445,7 +446,7 @@ def plan_window(
             slot_type,
             now,
             wish_uids=[w.uid for w in matching],
-            sides=[SideChoice(w.person, w.side_id) for w in matching],
+            sides=[SideChoice(w.person, w.side_ids) for w in matching],
         )
         result.append(entry)
         outcome.added.append(entry)

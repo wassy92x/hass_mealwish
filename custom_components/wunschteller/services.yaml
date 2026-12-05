@@ -12,6 +12,7 @@ wuenschen:
     beilage_id:
       selector:
         text:
+          multiple: true
     ersetzt:
       selector:
         text:
@@ -28,6 +29,7 @@ festlegen:
     beilage_id:
       selector:
         text:
+          multiple: true
     datum:
       selector:
         date:
@@ -40,6 +42,7 @@ heute_kochen:
     beilage_id:
       selector:
         text:
+          multiple: true
 streichen:
   fields:
     datum:

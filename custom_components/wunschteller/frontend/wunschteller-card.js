@@ -14,7 +14,8 @@
  *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
  *   allen Texten werden {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}
- *   und {{ beilage }} des angetippten Tages eingesetzt. Ohne tap_action öffnet ein
+ *   (bei mehreren Beilagen mit Komma getrennt) und {{ beilage }} des angetippten Tages
+ *   eingesetzt. Ohne tap_action öffnet ein
  *   Tipp das Rezept.
  *
  * Ein Tipp auf das Info-Zeichen eines Gerichts öffnet das Rezept als PDF aus Mealie,
@@ -39,6 +40,19 @@ const ACTION_KINDS = ["tap", "hold", "double_tap"];
 // Platzhalter wie {{ datum }} in einer Aktion ersetzen. Steht ein Platzhalter allein in
 // einem Wert und ist leer (z. B. kein Gericht an dem Tag), fällt der Schlüssel weg.
 const DROP = Symbol("drop");
+
+// Beilagen: beliebig viele; leere ID („egal“/„ohne“) leert die Auswahl.
+const toggleSide = (sides, id) => {
+  const list = [...(sides ?? [])];
+  if (!id) return [];
+  const at = list.indexOf(id);
+  if (at >= 0) list.splice(at, 1);
+  else list.push(id);
+  return list;
+};
+const splitSides = (text) => (text ? text.split(",").filter(Boolean) : []);
+const joinNames = (names) =>
+  names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
 const fillPlaceholders = (value, vars) => {
   if (typeof value === "string") {
     const alone = value.match(/^\s*\{\{\s*(\w+)\s*\}\}\s*$/);
@@ -490,7 +504,7 @@ class WunschtellerCard extends HTMLElement {
       entries.length
         ? `<div class="sub">${title}</div><div class="row">${entries
             .map((e) => {
-              const tile = this._miniTile(e.gericht, this._entrySide(e), `<div class="muted small">${esc(e.beschreibung)}</div>`);
+              const tile = this._miniTile(e.gericht, this._entrySides(e), `<div class="muted small">${esc(e.beschreibung)}</div>`);
               if (!adult) {
                 return this._dish(e.gericht)?.rezept
                   ? `<button class="tilebtn" data-action="recipe" data-dish="${esc(e.gericht)}" title="Rezept ansehen">${tile}</button>`
@@ -522,16 +536,22 @@ class WunschtellerCard extends HTMLElement {
   }
 
   // Beilage eines Eintrags ohne Tag: die festgelegte, sonst die zuerst gewünschte.
-  _entrySide(entry) {
-    return entry.beilage ?? entry.beilagen?.find((s) => s.beilage)?.beilage ?? null;
+  _entrySides(entry) {
+    if (entry.beilagen_fest?.length) return [...entry.beilagen_fest];
+    return [...new Set((entry.beilagen ?? []).flatMap((s) => s.beilagen ?? []))];
   }
 
-  _miniTile(dishId, sideId, extra = "") {
+  // „Pommes und Reis“; unbekannte Beilagen fallen weg.
+  _sideNames(sideIds) {
+    return joinNames((sideIds ?? []).map((id) => this._side(id)?.name).filter(Boolean));
+  }
+
+  _miniTile(dishId, sideIds = [], extra = "") {
     const dish = this._dish(dishId);
-    const side = sideId ? this._side(sideId) : null;
+    const sides = this._sideNames(sideIds);
     const name = dish?.name ?? "Unbekanntes Gericht";
     return `<div class="mini">${this._img(dish?.bild, name, "miniimg")}<div class="mininame">${esc(name)}${
-      side ? ` <span class="muted">mit ${esc(side.name)}</span>` : ""
+      sides ? ` <span class="muted">mit ${esc(sides)}</span>` : ""
     }</div>${extra}</div>`;
   }
 
@@ -572,8 +592,9 @@ class WunschtellerCard extends HTMLElement {
     const groups = new Map();
     for (const k of this._data.kinder) {
       for (const wish of k.wuensche) {
-        const key = `${wish.gericht}|${wish.beilage ?? ""}`;
-        if (!groups.has(key)) groups.set(key, { gericht: wish.gericht, beilage: wish.beilage, entries: [] });
+        const sides = wish.beilagen ?? [];
+        const key = `${wish.gericht}|${[...sides].sort().join(",")}`;
+        if (!groups.has(key)) groups.set(key, { gericht: wish.gericht, beilagen: sides, entries: [] });
         groups.get(key).entries.push({ k, wish });
       }
     }
@@ -595,7 +616,7 @@ class WunschtellerCard extends HTMLElement {
     if (!groups.length) return "";
     const tiles = groups
       .map((g) => {
-        const inner = this._miniTile(g.gericht, g.beilage, this._whoHtml(g.entries));
+        const inner = this._miniTile(g.gericht, g.beilagen, this._whoHtml(g.entries));
         if (g.entries.some(({ k }) => k.person === kid.person)) {
           return `<button class="tilebtn" data-action="dish" data-dish="${esc(g.gericht)}" title="Wunsch zurücknehmen">${inner}</button>`;
         }
@@ -633,22 +654,22 @@ class WunschtellerCard extends HTMLElement {
         <div class="row">${open
           .map(
             (w) =>
-              `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.gericht, w.beilage)}</button>`,
+              `<button class="tilebtn" data-action="swap" data-uid="${esc(w.uid)}">${this._miniTile(w.gericht, w.beilagen)}</button>`,
           )
           .join("")}</div>
         <button class="secondary" data-action="cancel">Abbrechen</button></div>`;
     }
-    const preselect = pending.side;
+    const chosen = pending.sides ?? [];
     const sideButtons = dish.beilagen
       .map((id) => this._side(id))
       .filter(Boolean)
       .map(
         (side) =>
-          `<button class="sidetile ${preselect === side.id ? "active" : ""}" data-action="side" data-side="${esc(side.id)}">${this._img(side.bild, side.name, "sideimg")}<span>${esc(side.name)}</span></button>`,
+          `<button class="sidetile ${chosen.includes(side.id) ? "active" : ""}" data-action="side" data-side="${esc(side.id)}" aria-pressed="${chosen.includes(side.id)}">${this._img(side.bild, side.name, "sideimg")}<span>${esc(side.name)}</span></button>`,
       )
       .join("");
     const sides = sideButtons
-      ? `<div class="sub">Mit welcher Beilage?</div><div class="row">${sideButtons}<button class="sidetile ${preselect === null ? "active" : ""}" data-action="side" data-side=""><div class="noimg sideimg">?</div><span>egal</span></button></div>`
+      ? `<div class="sub">Welche Beilagen?</div><div class="row">${sideButtons}<button class="sidetile ${chosen.length ? "" : "active"}" data-action="side" data-side=""><div class="noimg sideimg">?</div><span>egal</span></button></div>`
       : "";
     // Wunschtag: jeder Tag höchstens einmal je Kind; ein ersetzter Wunsch gibt seinen Tag frei.
     const used = new Map(
@@ -745,11 +766,11 @@ class WunschtellerCard extends HTMLElement {
       .filter(Boolean)
       .map(
         (side) =>
-          `<button class="sidetile ${sel.side === side.id ? "active" : ""}" data-action="adult-side" data-side="${esc(side.id)}">${this._img(side.bild, side.name, "sideimg")}<span>${esc(side.name)}</span></button>`,
+          `<button class="sidetile ${sel.sides.includes(side.id) ? "active" : ""}" data-action="adult-side" data-side="${esc(side.id)}" aria-pressed="${sel.sides.includes(side.id)}">${this._img(side.bild, side.name, "sideimg")}<span>${esc(side.name)}</span></button>`,
       )
       .join("");
     const sideRow = sides
-      ? `<div class="row">${sides}<button class="sidetile ${sel.side ? "" : "active"}" data-action="adult-side" data-side=""><div class="noimg sideimg">–</div><span>ohne</span></button></div>`
+      ? `<div class="row">${sides}<button class="sidetile ${sel.sides.length ? "" : "active"}" data-action="adult-side" data-side=""><div class="noimg sideimg">–</div><span>ohne</span></button></div>`
       : "";
     return `<div class="panel selection">
       ${this._img(dish.bild_gross, dish.name, "bigimg")}
@@ -770,11 +791,11 @@ class WunschtellerCard extends HTMLElement {
     if (!groups.length) return `<div class="sub">Offene Wünsche</div><div class="muted">Keine offenen Wünsche.</div>`;
     const tiles = groups
       .map((g) => {
-        const inner = this._miniTile(g.gericht, g.beilage, this._whoHtml(g.entries));
+        const inner = this._miniTile(g.gericht, g.beilagen, this._whoHtml(g.entries));
         // Der erste Wunschtag dient als Vorschlag für das Datum.
         const day = g.entries.find(({ wish }) => wish.wunschtag)?.wish.wunschtag ?? "";
         return adult
-          ? `<button class="tilebtn" data-action="take-wish" data-dish="${esc(g.gericht)}" data-side="${esc(g.beilage ?? "")}" data-day="${esc(day)}">${inner}</button>`
+          ? `<button class="tilebtn" data-action="take-wish" data-dish="${esc(g.gericht)}" data-sides="${esc(g.beilagen.join(","))}" data-day="${esc(day)}">${inner}</button>`
           : inner;
       })
       .join("");
@@ -846,10 +867,11 @@ class WunschtellerCard extends HTMLElement {
         this._renderPart("grid", this._gridHtml());
         break;
       case "dish":
-        this._isKidsMode ? this._kidPick(el.dataset.dish) : this._adultPick(el.dataset.dish, null);
+        this._isKidsMode ? this._kidPick(el.dataset.dish) : this._adultPick(el.dataset.dish, []);
         break;
       case "side":
-        this._pending.side = el.dataset.side || null;
+        // Antippen nimmt eine Beilage dazu oder wieder weg; „egal“ leert die Auswahl.
+        this._pending.sides = toggleSide(this._pending.sides, el.dataset.side);
         this._showPick(this._pendingHtml());
         break;
       case "wish-day":
@@ -857,11 +879,11 @@ class WunschtellerCard extends HTMLElement {
         this._showPick(this._pendingHtml());
         break;
       case "confirm-wish":
-        this._wish(this._pending.dish, this._pending.side, this._pending.replace ?? null, this._pending.day ?? null);
+        this._wish(this._pending.dish, this._pending.sides ?? [], this._pending.replace ?? null, this._pending.day ?? null);
         break;
       case "swap": {
         const dish = this._dish(this._pending.dish);
-        this._pending = { dish: dish.id, side: this._kid.beilage_vorauswahl[dish.id] ?? null, day: null, replace: el.dataset.uid };
+        this._pending = { dish: dish.id, sides: [...(this._kid.beilage_vorauswahl[dish.id] ?? [])], day: null, replace: el.dataset.uid };
         this._showPick(this._pendingHtml());
         break;
       }
@@ -869,12 +891,12 @@ class WunschtellerCard extends HTMLElement {
         this._closePick();
         break;
       case "adult-side":
-        this._selected.side = el.dataset.side || null;
+        this._selected.sides = toggleSide(this._selected.sides, el.dataset.side);
         this._showPick(this._selectionHtml());
         break;
       case "take-wish":
         // Der Wunschtag ist nur ein Vorschlag für das Datum; ihr könnt ihn ändern oder leeren.
-        this._adultPick(el.dataset.dish, el.dataset.side || null, el.dataset.day || null);
+        this._adultPick(el.dataset.dish, splitSides(el.dataset.sides), el.dataset.day || null);
         break;
       case "unselect":
         this._closePick();
@@ -910,8 +932,8 @@ class WunschtellerCard extends HTMLElement {
         const entry = this._move.entry && this._data.fenster.find((e) => e.uid === this._move.entry);
         if (entry) {
           const fix = { rezept_id: entry.gericht, datum: this._move.to };
-          const side = this._entrySide(entry);
-          if (side) fix.beilage_id = side;
+          const sides = this._entrySides(entry);
+          if (sides.length) fix.beilage_id = sides;
           this._run(`Festgelegt für ${shortDay(this._move.to)}`, () => this._hass.callService(DOMAIN, "festlegen", fix), () => this._closePick());
           break;
         }
@@ -1028,7 +1050,7 @@ class WunschtellerCard extends HTMLElement {
       datum: day.datum,
       rezept_id: day.gericht,
       gericht: day.name,
-      beilage_id: day.beilage,
+      beilage_id: (day.beilagen ?? []).join(",") || null,
       beilage: day.beilage_name,
     };
     // Der Handler von Home Assistant liest „<art>_action“ aus der Konfiguration.
@@ -1049,8 +1071,7 @@ class WunschtellerCard extends HTMLElement {
     const dishId = entry ? entry.gericht : from?.gericht;
     const dish = dishId ? this._dish(dishId) : null;
     const name = from?.name ?? dish?.name ?? "Gericht";
-    const sideId = entry ? this._entrySide(entry) : null;
-    const sideName = entry ? (sideId ? this._side(sideId)?.name : null) : from?.beilage_name;
+    const sideName = entry ? this._sideNames(this._entrySides(entry)) : from?.beilage_name;
     const side = sideName ? ` mit ${sideName}` : "";
     const chips = this._data.tage
       .filter((d) => d.datum !== move.from)
@@ -1161,14 +1182,14 @@ class WunschtellerCard extends HTMLElement {
 
   _serviceData(day) {
     const data = { rezept_id: this._selected.dish };
-    if (this._selected.side) data.beilage_id = this._selected.side;
+    if (this._selected.sides.length) data.beilage_id = this._selected.sides;
     if (day) data.datum = day;
     return data;
   }
 
-  _adultPick(dishId, sideId, day = null) {
+  _adultPick(dishId, sideIds = [], day = null) {
     if (this._data.ich.rolle !== "adult") return;
-    this._selected = { dish: dishId, side: sideId, day: day && day >= this._data.heute ? day : null };
+    this._selected = { dish: dishId, sides: [...sideIds], day: day && day >= this._data.heute ? day : null };
     this._showPick(this._selectionHtml());
     this.shadowRoot.querySelectorAll(".tile").forEach((t) => t.classList.toggle("selected", t.dataset.dish === dishId));
   }
@@ -1192,14 +1213,14 @@ class WunschtellerCard extends HTMLElement {
     if (kid.frei === 0) {
       this._pending = { dish: dish.id, swap: true };
     } else {
-      this._pending = { dish: dish.id, side: kid.beilage_vorauswahl[dish.id] ?? null, day: null };
+      this._pending = { dish: dish.id, sides: [...(kid.beilage_vorauswahl[dish.id] ?? [])], day: null };
     }
     this._showPick(this._pendingHtml());
   }
 
-  _wish(dishId, sideId, replace, day = null) {
+  _wish(dishId, sideIds, replace, day = null) {
     const data = { person: this._person, rezept_id: dishId };
-    if (sideId) data.beilage_id = sideId;
+    if (sideIds.length) data.beilage_id = sideIds;
     if (replace) data.ersetzt = replace;
     if (day) data.wunschtag = day;
     const name = this._dish(dishId)?.name ?? "Gericht";
@@ -1261,7 +1282,7 @@ const PLAN_EDITOR_LABELS = {
 };
 const PLAN_EDITOR_HELP = {
   ansicht: "Bearbeiten: Erwachsene verschieben, streichen und ordnen Tage zu. Nur ansehen: keine Knöpfe zum Ändern.",
-  tap_action: "Platzhalter: {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }}, {{ beilage }}",
+  tap_action: "Platzhalter: {{ datum }}, {{ rezept_id }}, {{ gericht }}, {{ beilage_id }} (mehrere mit Komma), {{ beilage }}",
 };
 
 class WunschtellerTitleEditor extends HTMLElement {

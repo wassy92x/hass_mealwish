@@ -42,7 +42,7 @@ async def test_sensor_today(hass: HomeAssistant, loaded_entry: MockConfigEntry) 
     assert state.attributes["gericht"] == "Schnitzel"
     assert state.attributes["rezept_id"] == SCHNITZEL
     assert state.attributes["beilage"] == "Pommes"
-    assert state.attributes["beilage_rezept_id"] == POMMES
+    assert state.attributes["beilage_rezept_ids"] == [POMMES]
     token = loaded_entry.runtime_data.image_tokens.current
     assert state.attributes["entity_picture"] == (
         f"/api/wunschteller/bild/{SCHNITZEL}/gross?v=img2222&token={token}"

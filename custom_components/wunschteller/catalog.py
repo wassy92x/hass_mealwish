@@ -291,35 +291,48 @@ def parse_mealplan(response: Mapping[str, Any]) -> list[PlanEntry]:
 
 @dataclass(frozen=True, slots=True)
 class DayMeal:
-    """Mittagessen eines Tages mit Beilage."""
+    """Mittagessen eines Tages mit seinen Beilagen."""
 
     day: date
     recipe_id: str | None
     title: str
-    side_id: str | None
-    side_title: str | None
+    side_ids: tuple[str, ...] = ()
+    side_titles: tuple[str, ...] = ()
+
+    @property
+    def side_text(self) -> str | None:
+        """Beilagen als Text, z. B. „Pommes und Salat“."""
+        return join_names(self.side_titles) or None
 
 
 def lunch_on(entries: Iterable[PlanEntry], day: date) -> DayMeal | None:
-    """Mittagessen und Beilage eines Tages; None, wenn nichts eingetragen ist."""
+    """Mittagessen und Beilagen eines Tages; None, wenn nichts eingetragen ist."""
     lunch: PlanEntry | None = None
-    side: PlanEntry | None = None
+    sides: list[PlanEntry] = []
     for entry in entries:
         if entry.day != day:
             continue
         if entry.entry_type == ENTRY_LUNCH and lunch is None:
             lunch = entry
-        elif entry.entry_type == ENTRY_SIDE and side is None:
-            side = entry
+        elif entry.entry_type == ENTRY_SIDE:
+            sides.append(entry)
     if lunch is None:
         return None
     return DayMeal(
         day=day,
         recipe_id=lunch.recipe_id,
         title=lunch.title or "",
-        side_id=side.recipe_id if side else None,
-        side_title=side.title if side else None,
+        side_ids=tuple(s.recipe_id for s in sides if s.recipe_id),
+        side_titles=tuple(s.title for s in sides if s.title),
     )
+
+
+def join_names(names: Iterable[str | None]) -> str:
+    """„A“, „A und B“, „A, B und C“."""
+    items = [name for name in names if name]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " und " + items[-1]
 
 
 def last_cooked(entries: Iterable[PlanEntry], today: date) -> dict[str, date]:

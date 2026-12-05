@@ -25,6 +25,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .access import as_service_error, resolve_actor
+from .catalog import join_names
 from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
 from .coordinator import MealieCoordinator
 from .data import WunschtellerConfigEntry
@@ -110,7 +111,9 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
             _item(
                 uid=wish.uid,
                 summary=name(wish.recipe_id),
-                description=f"mit {side}" if (side := name(wish.side_id)) else None,
+                description=f"mit {sides}"
+                if (sides := join_names(name(side_id) for side_id in wish.side_ids))
+                else None,
                 status=TodoItemStatus.NEEDS_ACTION
                 if wish.status is WishStatus.OPEN
                 else TodoItemStatus.COMPLETED,

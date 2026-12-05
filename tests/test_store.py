@@ -28,12 +28,12 @@ NOW = datetime(2026, 12, 5, 12, 0).astimezone()
 def _full_state() -> PlanningState:
     return PlanningState(
         wishes=[
-            Wish(uid="w1", person="person.a", recipe_id="r1", side_id="s1", created=NOW),
+            Wish(uid="w1", person="person.a", recipe_id="r1", side_ids=["s1"], created=NOW),
             Wish(
                 uid="w2",
                 person="person.b",
                 recipe_id="r1",
-                side_id=None,
+                side_ids=[],
                 created=NOW,
                 status=WishStatus.FULFILLED,
                 fulfilled_at=NOW,
@@ -50,7 +50,7 @@ def _full_state() -> PlanningState:
                 slot_type=SlotType.WEEKDAY,
                 created=NOW,
                 wish_uids=["w1", "w2"],
-                sides=[SideChoice("person.a", "s1"), SideChoice("person.b", None)],
+                sides=[SideChoice("person.a", ["s1"]), SideChoice("person.b", [])],
             )
         ],
         suppressions=[Suppression(recipe_id="r9", person=None, until=date(2026, 12, 12))],
@@ -111,7 +111,7 @@ async def test_changes_run_one_after_another(hass: HomeAssistant) -> None:
         async def mutation(draft: PlanningState) -> None:
             await asyncio.sleep(0)  # z. B. ein Mealie-Aufruf
             draft.wishes.append(
-                Wish(uid=uid, person="person.a", recipe_id=uid, side_id=None, created=NOW)
+                Wish(uid=uid, person="person.a", recipe_id=uid, side_ids=[], created=NOW)
             )
 
         await store.async_update(mutation)
@@ -145,3 +145,17 @@ async def test_listeners(hass: HomeAssistant) -> None:
     remove()
     await store.async_update(change("person.b"))
     assert calls == ["ok"]
+
+
+def test_single_side_from_older_store() -> None:
+    """Ältere Stände hatten eine einzelne Beilage; sie wird zur Liste."""
+    data = _full_state().to_dict()
+    data["wishes"][0].pop("side_ids")
+    data["wishes"][0]["side_id"] = "s1"
+    data["window"][0]["sides"] = [{"person": "person.a", "side_id": "s1"}]
+    data["window"][0].pop("fixed_side_ids")
+    data["window"][0]["fixed_side_id"] = "s2"
+    state = PlanningState.from_dict(data)
+    assert state.wishes[0].side_ids == ["s1"]
+    assert state.window[0].sides[0].side_ids == ["s1"]
+    assert state.window[0].fixed_side_ids == ["s2"]

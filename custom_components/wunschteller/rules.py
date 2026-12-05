@@ -116,7 +116,7 @@ def add_wish(
     *,
     person: str,
     recipe_id: str,
-    side_id: str | None,
+    side_ids: list[str],
     uid: str,
     now: datetime,
     replaces: str | None = None,
@@ -132,7 +132,7 @@ def add_wish(
     dish = ctx.catalog.dishes.get(recipe_id)
     if dish is None:
         raise RuleError("unknown_dish")
-    if side_id is not None and side_id not in dish.side_ids:
+    if any(side_id not in dish.side_ids for side_id in side_ids):
         raise RuleError("invalid_side", dish=dish.name)
 
     others = [w for w in _open_wishes(state, person) if replaced is None or w.uid != replaced.uid]
@@ -173,7 +173,9 @@ def add_wish(
 
     if replaced is not None:
         state.wishes.remove(replaced)
-    wish = Wish(uid=uid, person=person, recipe_id=recipe_id, side_id=side_id, created=now, day=day)
+    wish = Wish(
+        uid=uid, person=person, recipe_id=recipe_id, side_ids=side_ids, created=now, day=day
+    )
     state.wishes.append(wish)
     # Die Wartezeit beginnt mit dem ersten Wunsch und bleibt beim Zurücknehmen erhalten.
     state.wait_start.setdefault(person, now)

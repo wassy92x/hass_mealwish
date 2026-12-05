@@ -193,12 +193,13 @@ def test_lunch_on() -> None:
     """Mittagessen mit Beilage; Abendessen zählt nicht."""
     meal = lunch_on(_plan(), DAY)
     assert meal is not None
-    assert (meal.recipe_id, meal.title, meal.side_id, meal.side_title) == (
+    assert (meal.recipe_id, meal.title, meal.side_ids, meal.side_titles) == (
         SCHNITZEL,
         "Schnitzel",
-        POMMES,
-        "Pommes",
+        (POMMES,),
+        ("Pommes",),
     )
+    assert meal.side_text == "Pommes"
     assert lunch_on(_plan(), date(2026, 12, 2)) is None
 
 

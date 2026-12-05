@@ -52,6 +52,23 @@ def _iso(value: date | datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
+def side_list(value: Any) -> list[str]:
+    """Beilagen als Liste ohne Leere und Doppelte; nimmt auch eine einzelne ID oder None."""
+    if value is None or value == "":
+        return []
+    items = [value] if isinstance(value, str) else list(value)
+    out: list[str] = []
+    for item in items:
+        if item and str(item) not in out:
+            out.append(str(item))
+    return out
+
+
+def _stored_sides(data: dict[str, Any], key: str, legacy: str) -> list[str]:
+    """Beilagen aus dem Speicher; ältere Stände hatten eine einzelne Beilage."""
+    return side_list(data[key] if key in data else data.get(legacy))
+
+
 @dataclass(slots=True)
 class Wish:
     """Ein Wunsch eines Kindes."""
@@ -59,7 +76,8 @@ class Wish:
     uid: str
     person: str
     recipe_id: str
-    side_id: str | None
+    # Beilagen in der gewählten Reihenfolge; beliebig viele, leer = egal.
+    side_ids: list[str]
     created: datetime
     status: WishStatus = WishStatus.OPEN
     fulfilled_at: datetime | None = None
@@ -70,13 +88,16 @@ class Wish:
     # Wunschtag: nur ein Hinweis für die Erwachsenen, ohne Einfluss auf die Planung.
     day: date | None = None
 
+    def __post_init__(self) -> None:
+        self.side_ids = side_list(self.side_ids)
+
     def to_dict(self) -> dict[str, Any]:
         """Für den Speicher."""
         return {
             "uid": self.uid,
             "person": self.person,
             "recipe_id": self.recipe_id,
-            "side_id": self.side_id,
+            "side_ids": list(self.side_ids),
             "created": _iso(self.created),
             "status": self.status.value,
             "fulfilled_at": _iso(self.fulfilled_at),
@@ -92,7 +113,7 @@ class Wish:
             uid=data["uid"],
             person=data["person"],
             recipe_id=data["recipe_id"],
-            side_id=data.get("side_id"),
+            side_ids=_stored_sides(data, "side_ids", "side_id"),
             created=datetime.fromisoformat(data["created"]),
             status=WishStatus(data.get("status", WishStatus.OPEN)),
             fulfilled_at=_dt(data.get("fulfilled_at")),
@@ -104,10 +125,13 @@ class Wish:
 
 @dataclass(slots=True)
 class SideChoice:
-    """Beilage, die ein Kind zu einem Gericht im Fenster gewählt hat."""
+    """Beilagen, die ein Kind zu einem Gericht im Fenster gewählt hat."""
 
     person: str
-    side_id: str | None
+    side_ids: list[str]
+
+    def __post_init__(self) -> None:
+        self.side_ids = side_list(self.side_ids)
 
 
 @dataclass(slots=True)
@@ -122,8 +146,8 @@ class WindowEntry:
     # Wünsche, die dieses Gericht trägt (bei Origin.WISH) oder erfüllt hat (Origin.FIXED).
     wish_uids: list[str] = field(default_factory=list)
     sides: list[SideChoice] = field(default_factory=list)
-    # Beilage, die ein Erwachsener beim Festlegen gewählt hat.
-    fixed_side_id: str | None = None
+    # Beilagen, die ein Erwachsener beim Festlegen gewählt hat.
+    fixed_side_ids: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """Für den Speicher."""
@@ -135,7 +159,7 @@ class WindowEntry:
             "created": _iso(self.created),
             "wish_uids": list(self.wish_uids),
             "sides": [asdict(side) for side in self.sides],
-            "fixed_side_id": self.fixed_side_id,
+            "fixed_side_ids": list(self.fixed_side_ids),
         }
 
     @classmethod
@@ -148,8 +172,11 @@ class WindowEntry:
             slot_type=SlotType(data["slot_type"]),
             created=datetime.fromisoformat(data["created"]),
             wish_uids=list(data.get("wish_uids", [])),
-            sides=[SideChoice(**side) for side in data.get("sides", [])],
-            fixed_side_id=data.get("fixed_side_id"),
+            sides=[
+                SideChoice(side["person"], _stored_sides(side, "side_ids", "side_id"))
+                for side in data.get("sides", [])
+            ],
+            fixed_side_ids=_stored_sides(data, "fixed_side_ids", "fixed_side_id"),
         )
 
 

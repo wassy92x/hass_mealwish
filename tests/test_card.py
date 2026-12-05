@@ -85,7 +85,7 @@ async def test_situation_for_the_card(
     assert one["frei"] == 5
     assert one["aufwendig_frei"] == 1
     assert one["beliebt"] == {NUDELN: 1, SCHNITZEL: 1}
-    assert one["beilage_vorauswahl"] == {SCHNITZEL: POMMES}
+    assert one["beilage_vorauswahl"] == {SCHNITZEL: [POMMES]}
     assert one["wartet_tage"] == 0
     assert kids[KID_2]["wuensche"] == []
     assert kids[KID_2]["wartet_tage"] is None
@@ -94,7 +94,7 @@ async def test_situation_for_the_card(
     window = {entry["gericht"]: entry for entry in response["fenster"]}
     assert set(window) >= {NUDELN, SCHNITZEL}
     assert window[SCHNITZEL]["herkunft"] == "wish"
-    assert window[SCHNITZEL]["beilagen"] == [{"person": KID_1, "beilage": POMMES}]
+    assert window[SCHNITZEL]["beilagen"] == [{"person": KID_1, "beilagen": [POMMES]}]
     assert window[SCHNITZEL]["beschreibung"].startswith("Wunsch: Mia")
 
     days = response["tage"]

@@ -50,7 +50,7 @@ async def test_state_survives_restart(
 ) -> None:
     """Gespeicherte Wünsche sind nach einem Neustart wieder da."""
     state = PlanningState(
-        wishes=[Wish(uid="w1", person=KID_1, recipe_id="r1", side_id=None, created=NOW)]
+        wishes=[Wish(uid="w1", person=KID_1, recipe_id="r1", side_ids=[], created=NOW)]
     )
     hass_storage[DOMAIN] = {"version": 1, "key": DOMAIN, "data": state.to_dict()}
 
@@ -65,8 +65,8 @@ async def test_removed_kid_is_forgotten(
     """Wird ein Kind unter „Konfigurieren“ entfernt, verschwinden seine Daten."""
     state = PlanningState(
         wishes=[
-            Wish(uid="w1", person=KID_1, recipe_id="r1", side_id=None, created=NOW),
-            Wish(uid="w2", person=KID_2, recipe_id="r2", side_id=None, created=NOW),
+            Wish(uid="w1", person=KID_1, recipe_id="r1", side_ids=[], created=NOW),
+            Wish(uid="w2", person=KID_2, recipe_id="r2", side_ids=[], created=NOW),
         ],
         wait_start={KID_1: NOW, KID_2: NOW},
     )
