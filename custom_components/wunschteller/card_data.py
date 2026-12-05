@@ -26,7 +26,7 @@ from .const import (
 )
 from .data import WunschtellerConfigEntry
 from .models import PlanningState, WishStatus
-from .rules import RuleContext, locked_wish_uids, wish_budget
+from .rules import RuleContext, wish_budget
 
 
 def _entity_id(hass: HomeAssistant, unique_id: str, domain: str) -> str | None:
@@ -63,7 +63,6 @@ def build_situation(
     manager = runtime.manager
     today = ctx.today
     catalog = ctx.catalog
-    locked = locked_wish_uids(state)
     counts, favourite = popularity(state)
 
     kids: list[dict[str, Any]] = []
@@ -85,7 +84,6 @@ def build_situation(
                         "uid": wish.uid,
                         "gericht": wish.recipe_id,
                         "beilage": wish.side_id,
-                        "gesperrt": wish.uid in locked,
                         "wunschtag": wish.day.isoformat() if wish.day else None,
                     }
                     for wish in own

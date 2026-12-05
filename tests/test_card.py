@@ -80,8 +80,8 @@ async def test_situation_for_the_card(
     assert one["name"] == "Kind Eins"
     assert one["liste"] == "todo.wuensche_kind_eins"
     assert [w["gericht"] for w in one["wuensche"]] == [NUDELN, SCHNITZEL]
-    # Beide Wünsche sind sofort ins Fenster gerückt und damit gesperrt.
-    assert all(w["gesperrt"] for w in one["wuensche"])
+    # Wünsche im Fenster sind nur Vorschläge und bleiben zurücknehmbar.
+    assert all("gesperrt" not in w for w in one["wuensche"])
     assert one["frei"] == 5
     assert one["aufwendig_frei"] == 1
     assert one["beliebt"] == {NUDELN: 1, SCHNITZEL: 1}

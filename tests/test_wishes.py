@@ -143,10 +143,10 @@ def stored_state(hass_storage: dict) -> PlanningState:
 
 
 @pytest.mark.usefixtures("stored_state")
-async def test_locked_and_fulfilled_cannot_be_deleted(
+async def test_window_wish_deletable_fulfilled_not(
     hass: HomeAssistant, loaded_entry: MockConfigEntry
 ) -> None:
-    """Wunsch im Fenster und erfüllte Wünsche lassen sich im To-do-Bereich nicht löschen."""
+    """Ein Wunsch als Vorschlag im Fenster lässt sich löschen, ein erfüllter nicht."""
     items = await _items(hass, LIST_1)
     assert [(i["uid"], i["status"]) for i in items] == [
         ("im-fenster", "needs_action"),
@@ -156,16 +156,18 @@ async def test_locked_and_fulfilled_cannot_be_deleted(
 
     with pytest.raises(ServiceValidationError) as err:
         await hass.services.async_call(
-            "todo", "remove_item", {"entity_id": LIST_1, "item": "im-fenster"}, blocking=True
-        )
-    assert err.value.translation_key == "wish_locked"
-
-    with pytest.raises(ServiceValidationError) as err:
-        await hass.services.async_call(
             "todo", "remove_completed_items", {"entity_id": LIST_1}, blocking=True
         )
     assert err.value.translation_key == "wish_fulfilled"
     assert len(loaded_entry.runtime_data.store.state.wishes) == 2
+
+    # Der Vorschlag verschwindet mit dem Wunsch aus dem Fenster.
+    await hass.services.async_call(
+        "todo", "remove_item", {"entity_id": LIST_1, "item": "im-fenster"}, blocking=True
+    )
+    state = loaded_entry.runtime_data.store.state
+    assert [w.uid for w in state.wishes] == ["erfuellt"]
+    assert not [e for e in state.window if e.recipe_id == SUPPE and e.origin is Origin.WISH]
 
 
 async def test_kid_account_only_for_self(

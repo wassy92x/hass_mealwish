@@ -202,9 +202,6 @@
     "wish_fulfilled": {
       "message": "Fulfilled wishes are kept for “Popular” and disappear by themselves after the learning period."
     },
-    "wish_locked": {
-      "message": "This wish is already among the planned dishes and cannot be withdrawn."
-    },
     "adults_only": {
       "message": "Only adults can do this."
     },

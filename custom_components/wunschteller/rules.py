@@ -48,11 +48,6 @@ class RuleContext:
     limits: Limits
 
 
-def locked_wish_uids(state: PlanningState) -> set[str]:
-    """Wünsche, die gerade im Fenster stehen und deshalb gesperrt sind."""
-    return {uid for entry in state.window if entry.origin is Origin.WISH for uid in entry.wish_uids}
-
-
 def blocked_until(ctx: RuleContext, recipe_id: str) -> date | None:
     """Letzter Tag der Sperre nach dem Kochen, oder None, wenn nicht gesperrt."""
     cooked = last_cooked(ctx.plan, ctx.today).get(recipe_id)
@@ -103,6 +98,8 @@ def wish_budget(state: PlanningState, catalog: Catalog, limits: Limits, person: 
 def check_removable(state: PlanningState, uid: str, *, person: str | None = None) -> Wish:
     """Darf dieser Wunsch zurückgenommen (oder ersetzt) werden?
 
+    Ein offener Wunsch geht immer, auch wenn er schon als Vorschlag bei den geplanten
+    Gerichten steht; fest wird er erst, wenn ein Erwachsener ihn bestätigt (dann ist er erfüllt).
     person: wenn gesetzt, muss der Wunsch diesem Kind gehören.
     """
     wish = _find(state, uid)
@@ -110,8 +107,6 @@ def check_removable(state: PlanningState, uid: str, *, person: str | None = None
         raise RuleError("not_own_wish")
     if wish.status is not WishStatus.OPEN:
         raise RuleError("wish_fulfilled")
-    if wish.uid in locked_wish_uids(state):
-        raise RuleError("wish_locked")
     return wish
 
 

@@ -211,15 +211,9 @@ def test_replace_same_dish_other_side() -> None:
 
 
 def test_replace_rules() -> None:
-    """Gesperrte, fremde und unbekannte Wünsche lassen sich nicht ersetzen."""
+    """Fremde und unbekannte Wünsche lassen sich nicht ersetzen."""
     state = PlanningState()
-    mine = _wish(state, NUDELN)
     theirs = _wish(state, SUPPE, person=OTHER)
-    state.window.append(
-        WindowEntry("e1", NUDELN, Origin.WISH, SlotType.WEEKDAY, NOW, wish_uids=[mine.uid])
-    )
-    with _rule("wish_locked"):
-        _wish(state, QUICK[0], replaces=mine.uid)
     with _rule("not_own_wish"):
         _wish(state, QUICK[0], replaces=theirs.uid)
     with _rule("wish_not_found"):
@@ -227,7 +221,7 @@ def test_replace_rules() -> None:
 
 
 def test_remove_rules() -> None:
-    """Zurücknehmen: nur offene Wünsche außerhalb des Fensters, alle oder keiner."""
+    """Zurücknehmen: offene Wünsche, auch als Vorschlag im Fenster; alle oder keiner."""
     state = PlanningState()
     a = _wish(state, NUDELN)
     b = _wish(state, QUICK[0])
@@ -236,9 +230,11 @@ def test_remove_rules() -> None:
     state.window.append(
         WindowEntry("e1", QUICK[0], Origin.WISH, SlotType.WEEKDAY, NOW, wish_uids=[b.uid])
     )
-    with _rule("wish_locked"):
-        remove_wishes(state, [a.uid, b.uid], person=KID)
+    with _rule("wish_fulfilled"):
+        remove_wishes(state, [a.uid, done.uid], person=KID)
     assert a in state.wishes  # nichts geändert
+    remove_wishes(state, [b.uid], person=KID)
+    assert b not in state.wishes
     with _rule("wish_fulfilled"):
         remove_wishes(state, [done.uid], person=KID)
     with _rule("not_own_wish"):

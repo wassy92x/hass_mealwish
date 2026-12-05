@@ -22,7 +22,10 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
     „Früher“ am linken Rand blendet die letzten 7 Tage ein. Auch deren Gerichte können
     Erwachsene noch verschieben. Darunter stehen die geplanten Gerichte ohne Tag: ein Tipp
     ordnet ein Gericht einem Tag zu, die Icon-Knöpfe haken es als heute gekocht ab oder
-    entfernen es. Mit `ansicht: ansehen` (in den Karteneinstellungen „Nur ansehen“) zeigt die
+    entfernen es. Wünsche und Ideen, die die Planung für freie Plätze vorschlägt, stehen
+    getrennt unter „Vorschläge“; Erwachsene übernehmen sie (Icon-Knopf), ordnen sie einem
+    Tag zu oder entfernen sie. Bis dahin kann ein Kind seinen Wunsch jederzeit zurücknehmen,
+    indem es das Gericht in der Kinder-Karte noch einmal antippt. Mit `ansicht: ansehen` (in den Karteneinstellungen „Nur ansehen“) zeigt die
     Karte auch Erwachsenen keine Knöpfe zum Ändern; Standard ist `bearbeiten`.
   - Ein Tipp auf das „i“ eines Gerichts öffnet das Rezept als PDF in einem Popup
 - **Blaupausen** in `blueprints/automation/wunschteller`: Push bei neu geplantem Gericht,

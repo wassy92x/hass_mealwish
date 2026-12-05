@@ -202,9 +202,6 @@
     "wish_fulfilled": {
       "message": "Erfüllte Wünsche bleiben für „Beliebt“ erhalten und verschwinden nach dem Lernzeitraum von selbst."
     },
-    "wish_locked": {
-      "message": "Dieser Wunsch steht schon bei den geplanten Gerichten und kann nicht zurückgenommen werden."
-    },
     "adults_only": {
       "message": "Das dürfen nur Erwachsene."
     },
