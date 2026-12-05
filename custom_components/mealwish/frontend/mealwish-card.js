@@ -389,6 +389,29 @@ const minutesText = (minutes) => {
 const esc = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// Home Assistant lädt seine Datumsauswahl (ha-date-input) erst bei Bedarf. Ein kurz
+// eingehängter Datums-Selektor holt sie nach; bis dahin dient das Datumsfeld des Browsers.
+let dateInputLoading;
+const loadDateInput = (hass) => {
+  if (customElements.get("ha-date-input")) return Promise.resolve(true);
+  if (!dateInputLoading && hass) {
+    dateInputLoading = customElements.whenDefined("ha-selector").then(async () => {
+      const probe = document.createElement("ha-selector");
+      probe.hass = hass;
+      probe.selector = { date: {} };
+      probe.style.display = "none";
+      document.body.appendChild(probe);
+      const loaded = await Promise.race([
+        customElements.whenDefined("ha-date-input").then(() => true),
+        new Promise((resolve) => setTimeout(() => resolve(false), 10000)),
+      ]);
+      probe.remove();
+      return loaded;
+    });
+  }
+  return dateInputLoading ?? Promise.resolve(false);
+};
+
 const parseDay = (iso) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -692,12 +715,17 @@ class MealWishCard extends HTMLElement {
       if (ev.target === pick) pick.close();
       else this._onClick(ev);
     });
-    pick.addEventListener("change", (ev) => {
-      if (ev.target.id === "day" && this._selected) this._selected.day = ev.target.value || null;
-      if (ev.target.id === "movedate" && this._move) {
-        this._move.to = ev.target.value || null;
+    // Datumsfeld des Browsers meldet „change“, das von Home Assistant „value-changed“.
+    const onDate = (id, value) => {
+      if (id === "day" && this._selected) this._selected.day = value || null;
+      if (id === "movedate" && this._move) {
+        this._move.to = value || null;
         this._showPick(this._moveHtml());
       }
+    };
+    pick.addEventListener("change", (ev) => onDate(ev.target.id, ev.target.value));
+    pick.addEventListener("value-changed", (ev) => {
+      if (ev.target.localName === "ha-date-input") onDate(ev.target.id, ev.detail?.value);
     });
     pick.addEventListener("close", () => {
       this._pending = null;
@@ -1090,7 +1118,7 @@ class MealWishCard extends HTMLElement {
       <div class="selbody">
         <div class="paneltitle">${esc(dish.name)} ${this._recipeButton(dish)}</div>
         ${sideRow}
-        <label class="daypick">${t("day")} <input id="day" type="date" min="${this._data.heute}" value="${esc(sel.day ?? "")}"> <span class="muted">${t("emptyNoDay")}${sel.day ? t("suggestedByWishDay") : ""}</span></label>
+        <div class="daypick">${this._dateField("day", t("day"), sel.day, true)} <span class="muted">${t("emptyNoDay")}${sel.day ? t("suggestedByWishDay") : ""}</span></div>
         <div class="actions">
           <button class="primary" data-action="fix" ${this._busy ? "disabled" : ""}>${t("addFixed")}</button>
           <button class="primary" data-action="cook" ${this._busy ? "disabled" : ""}>${t("cookToday")}</button>
@@ -1410,7 +1438,7 @@ class MealWishCard extends HTMLElement {
       ${dish ? this._recipeButton(dish) : ""}
       <div class="sub">${t("freeDay")}</div>
       <div class="chips">${chips}</div>
-      <label class="daypick">${t("later")} <input id="movedate" type="date" min="${this._data.heute}" value="${esc(later)}"></label>
+      <div class="daypick">${this._dateField("movedate", t("later"), later)}</div>
       ${entry ? "" : `<div class="sub">${t("orNoDay")}</div>
       <div class="chips"><button class="chip ${move.to === "" ? "active" : ""}" data-action="move-to" data-day="">${t("openChip")}</button></div>`}
       <div class="muted">${t("moveNote")}</div>
@@ -1427,7 +1455,31 @@ class MealWishCard extends HTMLElement {
     if (!dialog || !html) return;
     body.innerHTML = `<button class="close pickclose" data-action="cancel" aria-label="${t("close")}" title="${t("close")}">✕</button>${html}`;
     this._hydrateImages(body);
+    this._hydrateDates(body);
     if (!dialog.open) dialog.showModal();
+  }
+
+  // Datumsfeld wie sonst in Home Assistant; bis es geladen ist, das des Browsers.
+  _dateField(id, label, value, clearable = false) {
+    if (customElements.get("ha-date-input")) {
+      return `<ha-date-input id="${id}" class="datefield" data-label="${esc(label)}" data-value="${esc(value ?? "")}"${clearable ? " data-clear" : ""}></ha-date-input>`;
+    }
+    loadDateInput(this._hass).then((loaded) => {
+      if (!loaded || !this.shadowRoot.getElementById("pick")?.open) return;
+      if (this._move) this._showPick(this._moveHtml());
+      else if (this._selected) this._showPick(this._selectionHtml());
+    });
+    return `<label class="daypick">${esc(label)} <input id="${id}" type="date" min="${this._data.heute}" value="${esc(value ?? "")}"></label>`;
+  }
+
+  _hydrateDates(root) {
+    root.querySelectorAll("ha-date-input").forEach((el) => {
+      el.locale = this._hass?.locale;
+      el.min = this._data.heute;
+      el.label = el.dataset.label;
+      el.value = el.dataset.value || undefined;
+      el.canClear = "clear" in el.dataset;
+    });
   }
 
   _closePick() {
@@ -1776,6 +1828,8 @@ const STYLE = `
   .bigimg { width: 220px; max-width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; }
   .selbody { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .daypick input { padding: 6px; border-radius: 8px; border: 1px solid var(--divider-color); font: inherit; }
+  .daypick { display: flex; flex-direction: column; gap: 4px; }
+  .datefield { display: block; max-width: 280px; }
   .tilebtn { display: block; align-self: flex-start; }
   .planned { display: flex; flex-direction: column; gap: 2px; flex: none; }
   .planned .dayactions { justify-content: center; }

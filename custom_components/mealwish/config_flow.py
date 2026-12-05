@@ -39,6 +39,7 @@ from .const import (
     CONF_MAX_QUICK,
     CONF_MAX_WISHES,
     CONF_MEALIE_ENTRY_ID,
+    CONF_MEALIE_EXTERNAL_URL,
     CONF_MEALIE_URL,
     CONF_QUICK_CRITERIA,
     CONF_QUICK_MINUTES,
@@ -200,6 +201,9 @@ class MealWishOptionsFlow(OptionsFlow):
             mealie_url = _normalize_url(user_input.get(CONF_MEALIE_URL) or "")
             if mealie_url and not mealie_url.startswith(("http://", "https://")):
                 errors[CONF_MEALIE_URL] = "invalid_url"
+            external_url = _normalize_url(user_input.get(CONF_MEALIE_EXTERNAL_URL) or "")
+            if external_url and not external_url.startswith(("http://", "https://")):
+                errors[CONF_MEALIE_EXTERNAL_URL] = "invalid_url"
             if bool(user_input.get(CONF_ABSENCE_FROM)) != bool(user_input.get(CONF_ABSENCE_TO)):
                 errors[CONF_ABSENCE_TO] = "absence_incomplete"
             criteria = [
@@ -230,6 +234,8 @@ class MealWishOptionsFlow(OptionsFlow):
                 }
                 if mealie_url:
                     options[CONF_MEALIE_URL] = mealie_url
+                if external_url:
+                    options[CONF_MEALIE_EXTERNAL_URL] = external_url
                 if user_input.get(CONF_ABSENCE_FROM):
                     options[CONF_ABSENCE_FROM] = user_input[CONF_ABSENCE_FROM]
                     options[CONF_ABSENCE_TO] = user_input[CONF_ABSENCE_TO]
@@ -239,6 +245,7 @@ class MealWishOptionsFlow(OptionsFlow):
             vol.Required(CONF_KIDS): PERSON_SELECTOR,
             vol.Required(CONF_ADULTS): PERSON_SELECTOR,
             vol.Optional(CONF_MEALIE_URL): URL_SELECTOR,
+            vol.Optional(CONF_MEALIE_EXTERNAL_URL): URL_SELECTOR,
             vol.Optional(CONF_ABSENCE_FROM): ABSENCE_SELECTOR,
             vol.Optional(CONF_ABSENCE_TO): ABSENCE_SELECTOR,
         }

@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
-from custom_components.mealwish.const import DOMAIN
+from custom_components.mealwish.const import CONF_MEALIE_EXTERNAL_URL, CONF_MEALIE_URL, DOMAIN
 from custom_components.mealwish.frontend import CARD_URL
 
 from .conftest import (
@@ -194,6 +194,39 @@ async def test_link_to_mealie(
     assert dish["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
     assert aioclient_mock.call_count == 1
     assert aioclient_mock.mock_calls[0][3]["Authorization"] == f"Bearer {MEALIE_TOKEN}"
+
+
+async def test_link_external_address(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Der Link nimmt die externe Adresse; die Gruppe holt Home Assistant über die interne."""
+    hass.config_entries.async_update_entry(
+        loaded_entry,
+        options={
+            **loaded_entry.options,
+            CONF_MEALIE_URL: "http://mealie:9000",
+            CONF_MEALIE_EXTERNAL_URL: "https://mealie.example.test",
+        },
+    )
+    await hass.async_block_till_done()
+    aioclient_mock.get("http://mealie:9000/api/groups/self", json={"slug": "familie"})
+    response = await _catalog(hass)
+    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
+    assert dish["mealie"] == "https://mealie.example.test/g/familie/r/schnitzel"
+
+
+async def test_link_ignores_internal_address(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Ohne externe Adresse gilt die der Mealie-Integration, nie die interne für Bilder."""
+    hass.config_entries.async_update_entry(
+        loaded_entry, options={**loaded_entry.options, CONF_MEALIE_URL: "http://mealie:9000"}
+    )
+    await hass.async_block_till_done()
+    aioclient_mock.get("http://mealie:9000/api/groups/self", json={"slug": "familie"})
+    response = await _catalog(hass)
+    dish = next(d for d in response["gerichte"] if d["id"] == SCHNITZEL)
+    assert dish["mealie"] == f"{MEALIE_HOST}/g/familie/r/schnitzel"
 
 
 async def test_link_without_group(

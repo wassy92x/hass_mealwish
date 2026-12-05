@@ -20,6 +20,7 @@ from custom_components.mealwish.const import (
     CONF_MAX_QUICK,
     CONF_MAX_WISHES,
     CONF_MEALIE_ENTRY_ID,
+    CONF_MEALIE_EXTERNAL_URL,
     CONF_MEALIE_URL,
     CONF_QUICK_CRITERIA,
     CONF_QUICK_MINUTES,
@@ -188,6 +189,11 @@ async def test_options(hass: HomeAssistant, config_entry: MockConfigEntry) -> No
         ({CONF_MAX_WISHES: 3}, CONF_MAX_QUICK, "quick_above_max"),
         ({CONF_MEALIE_URL: "mealie:9000"}, CONF_MEALIE_URL, "invalid_url"),
         (
+            {CONF_MEALIE_EXTERNAL_URL: "mealie.example.test"},
+            CONF_MEALIE_EXTERNAL_URL,
+            "invalid_url",
+        ),
+        (
             {CONF_MAX_WISHES: 2, CONF_MAX_QUICK: 2, CONF_MAX_ELABORATE: 3},
             CONF_MAX_ELABORATE,
             "elaborate_above_max",
@@ -242,3 +248,19 @@ async def test_options_mealie_url(hass: HomeAssistant, config_entry: MockConfigE
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_MEALIE_URL] == "http://mealie.example.test:9000"
+
+
+async def test_options_external_url(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
+    """Die externe Mealie-Adresse ist optional und wird ohne Schrägstrich gespeichert."""
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        _options_input(**{CONF_MEALIE_EXTERNAL_URL: "https://mealie.example.test/"}),
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options[CONF_MEALIE_EXTERNAL_URL] == "https://mealie.example.test"
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], _options_input())
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_MEALIE_EXTERNAL_URL not in config_entry.options

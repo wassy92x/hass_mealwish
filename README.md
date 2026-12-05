@@ -6,9 +6,9 @@ Wartezeiten, mit einem rollierenden Speiseplan für die nächsten Tage und Bilde
 ## Was dabei ist
 
 - **Integration** `custom_components/mealwish`
-  - To-do-Liste je Kind (`todo.wishes_<vorname>`) und die geplanten Gerichte (`todo.planned_dishes`)
+  - To-do-Liste je Kind (`todo.wishes_<person>`, `<person>` = ID der Person ohne `person.`) und die geplanten Gerichte (`todo.planned_dishes`)
   - `sensor.mealwish_meal_today` (Essen heute) mit Bild
-  - `sensor.wishes_left_<vorname>` (Wünsche übrig) je Kind: freie Wünsche, davon einfach und aufwendig
+  - `sensor.wishes_left_<person>` (Wünsche übrig) je Kind: freie Wünsche, davon einfach und aufwendig
   - Sensoren und To-do-Listen zeigen das Icon `mdi:food-fork-drink`
   - Aktionen `mealwish.wish`, `plan_dish`, `cook_today`, `clear_day`, `move_dish`, `get_catalog`
   - Geräte-Auslöser „Gericht kommt zu den geplanten Gerichten“, „Wunsch erfüllt“, „Heute gekocht“
@@ -69,7 +69,8 @@ Einstellungen → Geräte & Dienste → „Integration hinzufügen“ → „Mea
 
 Unter „Konfigurieren“ lassen sich ändern:
 
-- Personen, Abwesenheits-Helfer, Mealie-Adresse
+- Personen, Abwesenheits-Helfer, interne Mealie-Adresse für Bilder, externe Mealie-Adresse
+  für den Link „In Mealie öffnen“ (leer: Adresse der Mealie-Integration)
 - Zeitraum der geplanten Gerichte, offene Wünsche je Kind, davon höchstens einfache und aufwendige
 - Woran ein einfaches Gericht erkannt wird: an der Dauer (Höchstdauer in Minuten), am Tag
   oder an beidem; mindestens eins muss gewählt sein, bei beiden müssen beide passen.

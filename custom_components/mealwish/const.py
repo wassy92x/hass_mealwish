@@ -21,6 +21,7 @@ CONF_ADULTS: Final = "adults"
 # Optional: interne Mealie-Adresse für die Bild-Durchleitung, falls sie sich nicht
 # aus der Mealie-Integration lesen lässt.
 CONF_MEALIE_URL: Final = "mealie_url"
+CONF_MEALIE_EXTERNAL_URL: Final = "mealie_external_url"
 CONF_ABSENCE_FROM: Final = "absence_from"
 CONF_ABSENCE_TO: Final = "absence_to"
 CONF_TAG_QUICK: Final = "tag_quick"

@@ -25,7 +25,14 @@ from homeassistant.const import CONF_API_TOKEN, CONF_HOST, CONF_VERIFY_SSL
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_MEALIE_URL, DOMAIN, IMAGE_CACHE_SIZE, IMAGE_SIZES, IMAGE_URL_BASE
+from .const import (
+    CONF_MEALIE_EXTERNAL_URL,
+    CONF_MEALIE_URL,
+    DOMAIN,
+    IMAGE_CACHE_SIZE,
+    IMAGE_SIZES,
+    IMAGE_URL_BASE,
+)
 
 if TYPE_CHECKING:
     from .data import MealWishConfigEntry
@@ -122,11 +129,20 @@ async def async_recipe_page_base(hass: HomeAssistant, entry: MealWishConfigEntry
 
     Mealie zeigt Rezepte unter /g/<Gruppe>/r/<Slug>. Die Gruppe kommt einmalig aus
     /api/groups/self; klappt das nicht, gilt vorerst die Standardgruppe „home“.
+
+    Der Link ist für Browser und App: Er nimmt die externe Adresse aus „Konfigurieren“,
+    sonst die der Mealie-Integration, nie die interne Adresse nur für Home Assistant.
     """
     connection = mealie_connection(hass, entry)
     if connection is None:
         return None
     base, token, verify_ssl = connection
+    mealie_entry = hass.config_entries.async_get_entry(entry.runtime_data.mealie_entry_id)
+    link_base = entry.options.get(CONF_MEALIE_EXTERNAL_URL) or (
+        mealie_entry.data.get(CONF_HOST) if mealie_entry else None
+    )
+    if not link_base:
+        return None
     runtime = entry.runtime_data
     group = runtime.mealie_group
     if group is None:
@@ -142,7 +158,7 @@ async def async_recipe_page_base(hass: HomeAssistant, entry: MealWishConfigEntry
                         runtime.mealie_group = group = str(slug)
         except Exception as err:  # noqa: BLE001 - ein fehlender Link ist kein Fehler
             _LOGGER.debug("Gruppe in Mealie nicht abrufbar: %s", err)
-    return f"{base}/g/{quote(group or DEFAULT_GROUP, safe='')}/r/"
+    return f"{str(link_base).rstrip('/')}/g/{quote(group or DEFAULT_GROUP, safe='')}/r/"
 
 
 class RecipeImageView(HomeAssistantView):
