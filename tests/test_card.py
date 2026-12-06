@@ -12,9 +12,10 @@ from typing import Any
 
 import pytest
 import yaml
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.core import Context, HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
@@ -85,6 +86,7 @@ async def test_situation_for_the_card(
         "easy": 7,
         "elaborate": 2,
         "days": 7,
+        "fair_days": 7,
     }
 
     kids = {kid["person"]: kid for kid in response["kids"]}
@@ -99,6 +101,8 @@ async def test_situation_for_the_card(
     assert one["free"] == 4
     assert one["elaborate_free"] == 0
     assert one["popular"] == {NUDELN: 1, SCHNITZEL: 1}
+    # Beide Wünsche sind offen: 0 von 2 im Zeitraum erfüllt.
+    assert (one["fulfilled_recent"], one["wished_recent"]) == (0, 2)
     assert one["preferred_sides"] == {SCHNITZEL: [POMMES]}
     assert kids[KID_2]["wishes"] == []
     assert response["family_popular"] == {NUDELN: 1, SCHNITZEL: 1}
@@ -258,3 +262,30 @@ def test_card_uses_service_field_names() -> None:
         used |= set(re.findall(r"(\w+):", body))
     assert used, "keine Aufrufe gefunden"
     assert used <= known, used - known
+
+
+async def test_waiting_days(
+    hass: HomeAssistant,
+    plan_soup: None,
+    loaded_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Jeder offene Wunsch sagt, seit wie vielen Tagen das Kind auf das Gericht wartet."""
+    await hass.services.async_call(
+        DOMAIN, "wish", {"person": KID_1, "recipe_id": NUDELN}, blocking=True
+    )
+    response = await _catalog(hass)
+    one = next(k for k in response["kids"] if k["person"] == KID_1)
+    assert one["wishes"][0]["waiting_days"] == 0
+
+    freezer.tick(timedelta(days=3))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    await hass.services.async_call(
+        DOMAIN, "wish", {"person": KID_2, "recipe_id": NUDELN}, blocking=True
+    )
+
+    response = await _catalog(hass)
+    waiting = {k["person"]: [w["waiting_days"] for w in k["wishes"]] for k in response["kids"]}
+    # Jedes Kind wartet für sich: das eine seit drei Tagen, das andere seit heute.
+    assert waiting == {KID_1: [3], KID_2: [0]}

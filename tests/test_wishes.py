@@ -294,3 +294,24 @@ async def test_wishes_left_sensor(hass: HomeAssistant, loaded_entry: MockConfigE
     assert state.attributes["elaborate"] == 1
     assert state.attributes["easy"] == 6
     assert hass.states.get("sensor.wishes_left_kind_zwei").state == "7"
+    assert "fulfilled_recent" not in state.attributes
+
+
+async def test_wishes_fulfilled_sensor(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
+    """Je Kind ein Messwert: erfüllt oder eingeplant im Zeitraum, von wie vielen."""
+    state = hass.states.get("sensor.wishes_fulfilled_kind_eins")
+    assert state.state == "0"
+    assert state.attributes["state_class"] == "measurement"
+    assert state.attributes["wished"] == 0
+    assert state.attributes["days"] == 7
+
+    await _wish(hass, person=KID_1, recipe_id=SUPPE)
+    state = hass.states.get("sensor.wishes_fulfilled_kind_eins")
+    assert (state.state, state.attributes["wished"]) == ("0", 1)
+
+    # Erwachsene planen den Wunsch ohne Tag: beachtet.
+    await hass.services.async_call(DOMAIN, "plan_meal", {"recipe_id": SUPPE}, blocking=True)
+    await hass.async_block_till_done()
+    state = hass.states.get("sensor.wishes_fulfilled_kind_eins")
+    assert (state.state, state.attributes["wished"]) == ("1", 1)
+    assert hass.states.get("sensor.wishes_fulfilled_kind_zwei").state == "0"

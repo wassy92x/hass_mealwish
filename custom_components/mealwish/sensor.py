@@ -1,10 +1,10 @@
-"""Sensoren „Essen heute“ und „Wünsche übrig“ je Kind."""
+"""Sensoren „Essen heute“ sowie „Wünsche übrig“ und „Erfüllte Wünsche“ je Kind."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity
+from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -18,7 +18,7 @@ from .const import CONF_KIDS, DOMAIN, IMAGE_TOKEN_INTERVAL
 from .coordinator import MealieCoordinator
 from .data import MealWishConfigEntry
 from .image_proxy import image_path
-from .rules import wish_budget
+from .rules import Fulfilment, recent_fulfilment, wish_budget
 from .texts import join_names, text
 
 PARALLEL_UPDATES = 0
@@ -31,7 +31,8 @@ async def async_setup_entry(
 ) -> None:
     """Sensoren anlegen."""
     entities: list[SensorEntity] = [TodayMealSensor(entry)]
-    entities += [WishesLeftSensor(hass, entry, kid) for kid in entry.options.get(CONF_KIDS, [])]
+    for kid in entry.options.get(CONF_KIDS, []):
+        entities += [WishesLeftSensor(hass, entry, kid), WishesFulfilledSensor(hass, entry, kid)]
     async_add_entities(entities)
 
 
@@ -112,12 +113,12 @@ class TodayMealSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         }
 
 
-class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
-    """Wie viele Wünsche ein Kind noch frei hat, mit einfach/aufwendig als Attribute."""
+class _KidSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
+    """Gemeinsames der Sensoren je Kind; key bildet Entitäts-ID und Übersetzung."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "wishes_left"
     _attr_icon = "mdi:food-fork-drink"
+    _key: str
 
     def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry, kid: str) -> None:
         """Sensor für ein Kind anlegen."""
@@ -127,9 +128,10 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         object_id = kid.split(".", 1)[-1]
         state = hass.states.get(kid)
         name = state.attributes.get("friendly_name") if state else None
+        self._attr_translation_key = self._key
         self._attr_translation_placeholders = {"name": str(name or object_id)}
-        self._attr_unique_id = f"{entry.entry_id}_wishes_left_{kid}"
-        self.entity_id = f"sensor.wishes_left_{object_id}"
+        self._attr_unique_id = f"{entry.entry_id}_{self._key}_{kid}"
+        self.entity_id = f"sensor.{self._key}_{object_id}"
         self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)})
 
     async def async_added_to_hass(self) -> None:
@@ -141,8 +143,14 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
 
     @property
     def available(self) -> bool:
-        """Ohne Katalog lässt sich nicht sagen, was einfach ist."""
+        """Ohne Katalog und Speiseplan lässt sich nichts zählen."""
         return self.coordinator.data is not None
+
+
+class WishesLeftSensor(_KidSensor):
+    """Wie viele Wünsche ein Kind noch frei hat, mit einfach/aufwendig als Attribute."""
+
+    _key = "wishes_left"
 
     def _budget(self) -> Any:
         if self.coordinator.data is None:
@@ -162,10 +170,42 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         budget = self._budget()
         if budget is None:
             return {}
-        limits = rule_context(self._entry).limits
         return {
             "easy": budget.quick_free,
             "elaborate": budget.elaborate_free,
             "open": budget.open,
-            "maximum": limits.max_wishes,
+            "maximum": rule_context(self._entry).limits.max_wishes,
         }
+
+
+class WishesFulfilledSensor(_KidSensor):
+    """Wie viele Wünsche eines Kindes zuletzt erfüllt oder eingeplant wurden.
+
+    Der Zeitraum ist so viele Tage lang, wie ein Kind offene Wünsche haben darf, heute
+    eingeschlossen. Als Messwert bekommt der Sensor Langzeit-Statistiken, damit sich die
+    Kinder über Wochen und Monate vergleichen lassen.
+    """
+
+    _key = "wishes_fulfilled"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def _recent(self) -> tuple[Fulfilment, int] | None:
+        if self.coordinator.data is None:
+            return None
+        ctx = rule_context(self._entry)
+        recent = recent_fulfilment(self._entry.runtime_data.store.state, ctx, self._kid)
+        return recent, ctx.limits.max_wishes
+
+    @property
+    def native_value(self) -> int | None:
+        """Erfüllte oder eingeplante Wünsche im Zeitraum."""
+        recent = self._recent()
+        return recent[0].fulfilled if recent else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Von wie vielen Wünschen, und wie viele Tage gezählt werden."""
+        recent = self._recent()
+        if recent is None:
+            return {}
+        return {"wished": recent[0].wished, "days": recent[1]}

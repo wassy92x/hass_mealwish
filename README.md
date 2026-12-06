@@ -11,6 +11,13 @@ wishes; the meal plan itself lives in Mealie and is read from there, with pictur
   the adults (from today up to the set number of days ahead).
 - **Taking over:** adults plan a wished meal (or any other) for a day or without a day, cook
   it today, move it or remove it. Nothing is planned automatically.
+- **Waiting time:** the open wishes show for each kid how many days they have been waiting
+  for the meal, the longest wait first. A swapped wish starts again at 0.
+- **Fair share:** for each kid the cards show how many wishes were fulfilled in the last days
+  (as many days as “open wishes per kid”, today included) out of how many: “2/5” means 2 of the
+  wishes that were open in that period were cooked or are already planned. In the adults' card
+  the kid with open wishes who was served least often is highlighted, on a tie the one waiting
+  longest.
 - **Fulfilled:** a wish is fulfilled as soon as its meal is in the Mealie meal plan on a day
   (from the day of the wish on) or in the planned meals without a day, no matter whether this
   happened in MealWish or directly in Mealie. If the meal is removed again, the wish is open
@@ -35,6 +42,10 @@ wishes; the meal plan itself lives in Mealie and is read from there, with pictur
   - `sensor.mealwish_meal_today` (meal today) with picture
   - `sensor.wishes_left_<person>` (wishes left) per kid, with the attributes `easy` and
     `elaborate` (free easy and elaborate wishes), `open` and `maximum`
+  - `sensor.wishes_fulfilled_<person>` (wishes fulfilled) per kid: wishes cooked or already
+    planned in the last days (as many as “open wishes per kid”, today included), with the
+    attributes `wished` (out of how many) and `days`. It is a measurement with long-term
+    statistics, e.g. to compare the kids over months in a statistics graph.
   - Sensors and to-do lists show the icon `mdi:food-fork-drink`
   - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `clear_day`, `move_meal`, `get_catalog`,
     `refresh_catalog` (fetches recipes and the meal plan from Mealie right away), `get_recipe`

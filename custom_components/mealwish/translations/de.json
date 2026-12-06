@@ -132,6 +132,17 @@
             "name": "Höchstens"
           }
         }
+      },
+      "wishes_fulfilled": {
+        "name": "Erfüllte Wünsche {name}",
+        "state_attributes": {
+          "wished": {
+            "name": "Von"
+          },
+          "days": {
+            "name": "Gezählte Tage"
+          }
+        }
       }
     },
     "todo": {

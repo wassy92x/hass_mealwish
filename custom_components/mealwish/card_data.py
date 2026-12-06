@@ -24,7 +24,7 @@ from .const import (
 )
 from .data import MealWishConfigEntry
 from .models import PlanningState
-from .rules import RuleContext, open_wishes, planned_meals, wish_budget
+from .rules import RuleContext, open_wishes, planned_meals, recent_fulfilment, wish_budget
 from .texts import join_names
 
 
@@ -71,6 +71,7 @@ def build_situation(
         person_state = hass.states.get(person)
         own = open_wishes(state, ctx, person)
         budget = wish_budget(state, ctx, person)
+        recent = recent_fulfilment(state, ctx, person)
         kids.append(
             {
                 "person": person,
@@ -83,12 +84,17 @@ def build_situation(
                         "meal": wish.recipe_id,
                         "sides": list(wish.side_ids),
                         "wish_day": wish.day.isoformat() if wish.day else None,
+                        # Seit wie vielen Tagen das Kind auf dieses Gericht wartet.
+                        "waiting_days": max((today - wish.created.date()).days, 0),
                     }
                     for wish in own
                 ],
                 "free": budget.free,
                 "easy_free": budget.quick_free,
                 "elaborate_free": budget.elaborate_free,
+                # „2 von 5 erfüllt“ im eingestellten Zeitraum.
+                "fulfilled_recent": recent.fulfilled,
+                "wished_recent": recent.wished,
                 "popular": dict(counts.get(person, {})),
                 "preferred_sides": favourite.get(person, {}),
             }
@@ -138,6 +144,7 @@ def build_situation(
             else ctx.limits.max_wishes,
             "elaborate": ctx.limits.max_elaborate,
             "days": window_days,
+            "fair_days": ctx.limits.max_wishes,
         },
         "kids": kids,
         "family_popular": dict(family),

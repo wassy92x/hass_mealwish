@@ -103,6 +103,39 @@ def open_wishes(state: PlanningState, ctx: RuleContext, person: str | None = Non
     )
 
 
+@dataclass(frozen=True, slots=True)
+class Fulfilment:
+    """Wie viele Wünsche eines Kindes im Zeitraum beachtet wurden, von wie vielen."""
+
+    fulfilled: int = 0
+    wished: int = 0
+
+
+def recent_fulfilment(state: PlanningState, ctx: RuleContext, person: str) -> Fulfilment:
+    """Beachtete Wünsche im Zeitraum (heute eingeschlossen) und alle, die dafür in Frage kamen.
+
+    Der Zeitraum ist so viele Tage lang, wie ein Kind offene Wünsche haben darf.
+
+    Beachtet ist ein Wunsch, dessen Gericht im Zeitraum gekocht wurde oder schon eingeplant
+    ist (an einem späteren Tag oder ohne Tag). Dazu zählen alle noch offenen Wünsche;
+    zurückgenommene sind nicht mehr gespeichert und zählen nicht.
+    """
+    first = ctx.today - timedelta(days=ctx.limits.max_wishes - 1)
+    planned_ids = {meal.recipe_id for meal in planned_meals(state, ctx.plan)}
+    fulfilled = still_open = 0
+    for wish in state.wishes:
+        if wish.person != person:
+            continue
+        day = scheduled_on(wish, ctx.plan)
+        if day is not None:
+            fulfilled += day >= first
+        elif wish.recipe_id in planned_ids:
+            fulfilled += 1
+        else:
+            still_open += 1
+    return Fulfilment(fulfilled=fulfilled, wished=fulfilled + still_open)
+
+
 def blocked_until(ctx: RuleContext, recipe_id: str) -> date | None:
     """Letzter Tag der Sperre nach dem Kochen, oder None, wenn nicht gesperrt."""
     cooked = last_cooked(ctx.plan, ctx.today).get(recipe_id)

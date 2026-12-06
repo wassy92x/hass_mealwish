@@ -132,6 +132,17 @@
             "name": "Maximum"
           }
         }
+      },
+      "wishes_fulfilled": {
+        "name": "Wishes fulfilled {name}",
+        "state_attributes": {
+          "wished": {
+            "name": "Out of"
+          },
+          "days": {
+            "name": "Days counted"
+          }
+        }
       }
     },
     "todo": {

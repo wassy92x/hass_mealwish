@@ -17,6 +17,7 @@ from custom_components.mealwish.rules import (
     is_open,
     open_wishes,
     planned_load,
+    recent_fulfilment,
     remove_wishes,
     scheduled_on,
     wish_budget,
@@ -391,3 +392,46 @@ def test_past_wish_day_is_dropped() -> None:
     assert wish.day is None
     assert is_open(wish, state, [])
     assert Wish.from_dict(wish.to_dict()) == wish
+
+
+def test_recent_fulfilment() -> None:
+    """„X von Y erfüllt“: gekocht im Zeitraum (heute zählt mit) oder schon eingeplant."""
+    old = NOW - timedelta(days=20)
+    state = PlanningState(
+        wishes=[
+            # Heute gekocht, vor 6 Tagen gekocht (letzter Tag im Zeitraum), vor 7 Tagen (nicht mehr).
+            Wish("today", KID, QUICK[0], [], old),
+            Wish("six", KID, QUICK[1], [], old, fulfilled_on=TODAY - timedelta(days=6)),
+            Wish("seven", KID, QUICK[2], [], old, fulfilled_on=TODAY - timedelta(days=7)),
+            # Für übermorgen eingeplant und ohne Tag geplant: beachtet.
+            Wish("later", KID, QUICK[3], [], old),
+            Wish("noday", KID, QUICK[4], [], old),
+            # Noch offen.
+            Wish("open", KID, QUICK[5], [], old),
+            # Anderes Kind.
+            Wish("other", OTHER, QUICK[0], [], old),
+        ],
+        planned=[PlannedMeal("p1", QUICK[4], NOW)],
+    )
+    ctx = _ctx(
+        [
+            plan_item(1, TODAY, "lunch", QUICK[0], "Schnell 0"),
+            plan_item(2, TODAY + timedelta(days=2), "lunch", QUICK[3], "Schnell 3"),
+        ]
+    )
+    recent = recent_fulfilment(state, ctx, KID)
+    assert (recent.fulfilled, recent.wished) == (4, 5)
+    # Das andere Kind hat dasselbe Gericht gewünscht: es zählt für beide.
+    other = recent_fulfilment(state, ctx, OTHER)
+    assert (other.fulfilled, other.wished) == (1, 1)
+
+    # Der Zeitraum folgt den offenen Wünschen je Kind: bei 1 zählt nur heute.
+    short = _ctx(
+        [
+            plan_item(1, TODAY, "lunch", QUICK[0], "Schnell 0"),
+            plan_item(2, TODAY + timedelta(days=2), "lunch", QUICK[3], "Schnell 3"),
+        ],
+        Limits(max_wishes=1, max_elaborate=2, block_days=14, history_days=180),
+    )
+    recent = recent_fulfilment(state, short, KID)
+    assert (recent.fulfilled, recent.wished) == (3, 4)

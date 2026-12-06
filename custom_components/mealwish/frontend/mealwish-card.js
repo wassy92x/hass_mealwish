@@ -82,10 +82,18 @@ const TEXTS = {
     wishesLeft: ({ n, quick, elaborate }) =>
       `${n} ${n === 1 ? "wish" : "wishes"} left: ${quick} easy, ${elaborate} elaborate.`,
     wishDay: "Wish day",
+    waiting: ({ n }) => (n === 0 ? "today" : `${n} ${n === 1 ? "day" : "days"}`),
+    waitingTitle: ({ n }) => (n === 0 ? "Wished for today" : `Waiting for ${n} ${n === 1 ? "day" : "days"}`),
     wishDayOn: "Wish day {day}",
     takeBack: "Take back wish",
     wishToo: "Wish for it too",
     openWishes: "Open wishes",
+    fairShort: "{f}/{w}",
+    fairTitle: ({ name, f, w, days }) =>
+      `${name}: ${f} of ${w} ${w === 1 ? "wish" : "wishes"} fulfilled or planned in the last ${days} ${days === 1 ? "day" : "days"}`,
+    fairTurn: "next in line",
+    fairDays: ({ days }) => `last ${days} ${days === 1 ? "day" : "days"}`,
+    fairLine: ({ f, w, days }) => `${f} of ${w} fulfilled in ${days} ${days === 1 ? "day" : "days"}`,
     noOpenWishes: "No open wishes.",
     favourites: "Your favourites",
     timesWished: "{n}× wished",
@@ -234,10 +242,18 @@ const TEXTS = {
     wishesLeft: ({ n, quick, elaborate }) =>
       `Noch ${n} ${n === 1 ? "Wunsch" : "Wünsche"} frei: ${quick} einfach, ${elaborate} aufwendig.`,
     wishDay: "Wunschtag",
+    waiting: ({ n }) => (n === 0 ? "heute" : `${n} ${n === 1 ? "Tag" : "Tage"}`),
+    waitingTitle: ({ n }) => (n === 0 ? "Heute gewünscht" : `Wartet seit ${n} ${n === 1 ? "Tag" : "Tagen"}`),
     wishDayOn: "Wunschtag {day}",
     takeBack: "Wunsch zurücknehmen",
     wishToo: "Auch wünschen",
     openWishes: "Offene Wünsche",
+    fairShort: "{f}/{w}",
+    fairTitle: ({ name, f, w, days }) =>
+      `${name}: ${f} von ${w} ${w === 1 ? "Wunsch" : "Wünschen"} in den letzten ${days} ${days === 1 ? "Tag" : "Tagen"} erfüllt oder eingeplant`,
+    fairTurn: "ist dran",
+    fairDays: ({ days }) => `${days} ${days === 1 ? "Tag" : "Tage"}`,
+    fairLine: ({ f, w, days }) => `${f} von ${w} erfüllt in ${days} ${days === 1 ? "Tag" : "Tagen"}`,
     noOpenWishes: "Keine offenen Wünsche.",
     favourites: "Deine Lieblinge",
     timesWished: "{n}× gewünscht",
@@ -1062,7 +1078,10 @@ class MealWishCard extends HTMLElement {
             )
             .join("")}</div>`;
     // Zähler grau rechts neben den Personen; darunter die offenen Wünsche aller Kinder.
-    const picker = `<section class="kidhead">${people}${kid ? `<div class="counter">${esc(this._counterText(kid))}</div>` : ""}</section>`;
+    const fair = kid && kid.wished_recent
+      ? ` · ${esc(t("fairLine", { f: kid.fulfilled_recent, w: kid.wished_recent, days: this._data.limits.fair_days }))}`
+      : "";
+    const picker = `<section class="kidhead">${people}${kid ? `<div class="counter">${esc(this._counterText(kid))}${fair}</div>` : ""}</section>`;
     if (!kid) {
       return `${picker}<div class="msg">${this._data.kids.length ? t("whoWishes") : t("noKids")}</div>`;
     }
@@ -1082,6 +1101,7 @@ class MealWishCard extends HTMLElement {
   }
 
   // Offene Wünsche aller Kinder, je Gericht und Beilage einmal; darunter alle, die es sich wünschen.
+  // Wer am längsten wartet, steht vorne, in der Gruppe wie zwischen den Gruppen.
   _wishGroups() {
     const groups = new Map();
     for (const k of this._data.kids) {
@@ -1092,14 +1112,19 @@ class MealWishCard extends HTMLElement {
         groups.get(key).entries.push({ k, wish });
       }
     }
-    return [...groups.values()];
+    const waited = (e) => e.wish.waiting_days ?? 0;
+    const longest = (g) => Math.max(...g.entries.map(waited));
+    for (const g of groups.values()) g.entries.sort((a, b) => waited(b) - waited(a));
+    return [...groups.values()].sort((a, b) => longest(b) - longest(a));
   }
 
   _whoHtml(entries) {
     return entries
       .map(({ k, wish }) => {
         const day = wish.wish_day ? ` <span class="wishday" title="${t("wishDay")}">${esc(shortDay(wish.wish_day))}</span>` : "";
-        return `<div class="who">${this._avatar(k, "badge")}<span class="nowrap">${esc(k.name)}</span>${day}</div>`;
+        const n = wish.waiting_days;
+        const waiting = n == null ? "" : ` <span class="waiting" title="${esc(t("waitingTitle", { n }))}"><ha-icon icon="mdi:timer-sand"></ha-icon>${esc(t("waiting", { n }))}</span>`;
+        return `<div class="who">${this._avatar(k, "badge")}<span class="nowrap">${esc(k.name)}</span>${waiting}${day}</div>`;
       })
       .join("");
   }
@@ -1295,9 +1320,31 @@ class MealWishCard extends HTMLElement {
       </div></div>`;
   }
 
+  // Je Kind „erfüllt/gewünscht“ im Zeitraum; wer offene Wünsche hat und am seltensten dran
+  // war, ist hervorgehoben, bei Gleichstand wer am längsten wartet.
+  _fairHtml() {
+    const kids = this._data.kids.filter((k) => k.wished_recent > 0);
+    if (!kids.length) return "";
+    const days = this._data.limits.fair_days;
+    const waited = (k) => Math.max(0, ...k.wishes.map((w) => w.waiting_days ?? 0));
+    const waiting = kids.filter((k) => k.wishes.length);
+    const fewest = Math.min(...waiting.map((k) => k.fulfilled_recent));
+    const longest = Math.max(0, ...waiting.filter((k) => k.fulfilled_recent === fewest).map(waited));
+    const isTurn = (k) => k.wishes.length > 0 && k.fulfilled_recent === fewest && waited(k) === longest;
+    const chips = kids
+      .map((k) => {
+        const turn = isTurn(k);
+        const title = t("fairTitle", { name: k.name, f: k.fulfilled_recent, w: k.wished_recent, days }) + (turn ? ` · ${t("fairTurn")}` : "");
+        return `<span class="fair ${turn ? "turn" : ""}" title="${esc(title)}">${this._avatar(k, "badge")}${esc(t("fairShort", { f: k.fulfilled_recent, w: k.wished_recent }))}</span>`;
+      })
+      .join("");
+    return `<span class="fairs">${chips}<span class="muted fairdays">${esc(t("fairDays", { days }))}</span></span>`;
+  }
+
   _openWishesHtml(adult) {
     const groups = this._wishGroups();
-    if (!groups.length) return `<div class="sub">${t("openWishes")}</div><div class="muted">${t("noOpenWishes")}</div>`;
+    const head = `<div class="sub fairhead"><span>${t("openWishes")}</span>${this._fairHtml()}</div>`;
+    if (!groups.length) return `${head}<div class="muted">${t("noOpenWishes")}</div>`;
     const tiles = groups
       .map((g) => {
         const inner = this._miniTile(g.meal, g.sides, this._whoHtml(g.entries));
@@ -1308,7 +1355,7 @@ class MealWishCard extends HTMLElement {
           : inner;
       })
       .join("");
-    return `<div class="sub">${t("openWishes")}</div><div class="row wrap">${tiles}</div>`;
+    return `${head}<div class="row wrap">${tiles}</div>`;
   }
 
   // --- Bedienung -----------------------------------------------------------------
@@ -2059,6 +2106,14 @@ const STYLE = `
   .mininame { font-size: 0.85em; line-height: 1.2; }
   .who { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; font-size: 0.8em; }
   .who .wishday { white-space: nowrap; font-size: 1em; }
+  .fairhead { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
+  .fairs { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 400; font-size: 0.85em; }
+  .fair { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px 1px 1px; border-radius: 12px; border: 1px solid transparent; white-space: nowrap; }
+  .fair .badge { width: 20px; height: 20px; border-width: 0; }
+  .fair.turn { border-color: var(--primary-color); color: var(--primary-color); font-weight: 600; }
+  .fairdays { font-size: 0.9em; }
+  .who .waiting { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; color: var(--secondary-text-color); }
+  .who .waiting ha-icon { --mdc-icon-size: 13px; }
   .nowrap { white-space: nowrap; }
   .people { display: flex; gap: 14px; flex-wrap: wrap; }
   .person { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border-radius: 14px; border: 2px solid transparent; }
