@@ -97,8 +97,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    # Nach einem Neustart sofort nachholen, was nachts versäumt wurde.
-    await async_clean_up(entry)
+    # Nach einem Neustart sofort nachholen, was nachts versäumt wurde; der Speiseplan ist
+    # eben erst gelesen.
+    await async_clean_up(entry, refresh=False)
     return True
 
 
@@ -136,13 +137,14 @@ async def _async_forget_removed_kids(store: PlanningStore, kids: list[str]) -> N
     await store.async_update(forget)
 
 
-async def async_clean_up(entry: MealWishConfigEntry) -> None:
+async def async_clean_up(entry: MealWishConfigEntry, *, refresh: bool = True) -> None:
     """Nachts: Gekochtes festhalten, alte erfüllte Wünsche und Erledigtes löschen.
 
     Braucht einen frisch gelesenen Speiseplan; antwortet Mealie nicht, bleibt alles, wie es ist.
     """
     coordinator = entry.runtime_data.coordinator
-    await coordinator.async_refresh()
+    if refresh:
+        await coordinator.async_refresh()
     if not coordinator.last_update_success or coordinator.data is None:
         return
     store = entry.runtime_data.store

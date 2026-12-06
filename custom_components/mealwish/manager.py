@@ -37,16 +37,16 @@ from .planned import (
     lunch_days,
     remove_planned,
 )
-from .rules import RuleContext, RuleError, is_open
+from .rules import RuleContext, RuleError, is_open, planned_meals
 from .texts import join_names, text
 
 _LOGGER = logging.getLogger(__name__)
 
 EVENT_TYPE = f"{DOMAIN}_event"
-TYPE_IN_WINDOW = "meal_planned"
+TYPE_PLANNED = "meal_planned"
 TYPE_FULFILLED = "wish_fulfilled"
 TYPE_COOKED = "cooked_today"
-TRIGGER_TYPES = (TYPE_IN_WINDOW, TYPE_FULFILLED, TYPE_COOKED)
+TRIGGER_TYPES = (TYPE_PLANNED, TYPE_FULFILLED, TYPE_COOKED)
 
 
 def _new_uid() -> str:
@@ -127,8 +127,12 @@ class PlanningManager:
                     _LOGGER.debug("Could not remove entry %s", entry_id)
             raise
 
-    async def _delete_day(self, ctx: RuleContext, day: date) -> list[str]:
-        """Mittagessen und Beilagen eines Tages aus Mealie löschen; Beilagen zurückgeben."""
+    async def _delete_day(self, draft: PlanningState, ctx: RuleContext, day: date) -> None:
+        """Mittagessen und Beilagen eines Tages aus Mealie löschen.
+
+        War das Gericht vorher ohne Tag geplant und bekam es seinen Tag direkt in Mealie,
+        steht es noch im Speicher; ohne den Tag in Mealie tauchte es sonst wieder auf.
+        """
         entries = [
             e for e in ctx.plan if e.day == day and e.entry_type in (ENTRY_LUNCH, ENTRY_SIDE)
         ]
@@ -137,7 +141,9 @@ class PlanningManager:
                 await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
             except ServiceValidationError:
                 _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
-        return [e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id]
+        for entry in entries:
+            if entry.entry_type == ENTRY_LUNCH and entry.recipe_id:
+                drop_planned(draft, entry.recipe_id)
 
     async def _run[T](self, change: Callable[[PlanningState, RuleContext], Awaitable[T] | T]) -> T:
         """Änderung ausführen und danach den Speiseplan neu lesen."""
@@ -217,7 +223,7 @@ class PlanningManager:
                     now=dt_util.now(),
                 )
             )
-            self._fire(TYPE_IN_WINDOW, recipe_id, description=self.describe(meal))
+            self._fire(TYPE_PLANNED, recipe_id, description=self.describe(meal))
             return
 
         async def change(draft: PlanningState, ctx: RuleContext) -> bool:
@@ -247,12 +253,12 @@ class PlanningManager:
         """Gericht eines Tages aus Mealie entfernen; Wünsche dazu sind wieder offen."""
         self.require_adult(actor)
 
-        async def change(_draft: PlanningState, ctx: RuleContext) -> None:
+        async def change(draft: PlanningState, ctx: RuleContext) -> None:
             if day < ctx.today:
                 raise RuleError("past_day")
             if day not in lunch_days(ctx.plan):
                 raise RuleError("nothing_planned", day=day.isoformat())
-            await self._delete_day(ctx, day)
+            await self._delete_day(draft, ctx, day)
 
         await self._run(change)
 
@@ -282,10 +288,10 @@ class PlanningManager:
                 if e.day == day and e.entry_type == ENTRY_SIDE and e.recipe_id
             ]
             if to_day is None:
-                if any(m.recipe_id == lunch.recipe_id for m in draft.planned):
+                if any(m.recipe_id == lunch.recipe_id for m in planned_meals(draft, ctx.plan)):
                     name = ctx.catalog.name_of(lunch.recipe_id) or lunch.recipe_id
                     raise RuleError("already_fixed", meal=name)
-                await self._delete_day(ctx, day)
+                await self._delete_day(draft, ctx, day)
                 draft.planned.append(
                     PlannedMeal(_new_uid(), lunch.recipe_id, dt_util.now(), side_ids)
                 )
@@ -295,7 +301,7 @@ class PlanningManager:
                 raise RuleError(key, day=to_day.isoformat())
             # Erst neu eintragen, dann den alten Tag leeren: scheitert Mealie, bleibt das Alte.
             await self._set_meal(to_day, lunch.recipe_id, side_ids)
-            await self._delete_day(ctx, day)
+            await self._delete_day(draft, ctx, day)
             return lunch.recipe_id if to_day == ctx.today else None
 
         if cooked := await self._run(change):

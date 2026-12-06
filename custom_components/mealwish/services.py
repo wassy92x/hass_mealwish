@@ -20,7 +20,7 @@ from .const import CONF_BLOCK_DAYS, CONF_KIDS, DEFAULT_BLOCK_DAYS, DOMAIN
 from .data import MealWishConfigEntry
 from .image_proxy import async_recipe_page_base, image_path
 from .manager import as_date
-from .models import PlanningState, Wish, side_list
+from .models import PlanningState, side_list
 from .recipe_details import async_recipe
 from .rules import RuleError, add_wish
 
@@ -172,7 +172,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         response.update(build_situation(call.hass, entry, rule_context(entry), actor))
         return response
 
-    async def wish(call: ServiceCall) -> ServiceResponse:
+    async def wish(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         person: str = call.data[ATTR_PERSON]
         await _live(entry, call)
@@ -183,8 +183,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 raise RuleError("only_for_self")
             ctx = rule_context(entry)
 
-            def mutate(draft: PlanningState) -> Wish:
-                return add_wish(
+            def mutate(draft: PlanningState) -> None:
+                add_wish(
                     draft,
                     ctx,
                     person=person,
@@ -196,10 +196,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
                     now=dt_util.now(),
                 )
 
-            wish = await entry.runtime_data.store.async_update(mutate)
+            await entry.runtime_data.store.async_update(mutate)
         except RuleError as err:
             raise as_service_error(err) from err
-        return {"wish": wish.uid}
 
     async def plan_meal(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
@@ -241,8 +240,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
 
     async def refresh_catalog(call: ServiceCall) -> None:
-        # Rezepte und Speiseplan sofort aus Mealie; danach gleicht die Integration wie nach
-        # jedem Abruf Wünsche und geplante Gerichte ab.
+        # Rezepte und Speiseplan sofort aus Mealie.
         await _loaded_entry(call.hass).runtime_data.coordinator.async_refresh_catalog()
 
     async def get_recipe(call: ServiceCall) -> ServiceResponse:
@@ -263,13 +261,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_DAY, clear_day, schema=CLEAR_DAY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_MOVE_MEAL, move_meal, schema=MOVE_MEAL_SCHEMA)
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_WISH,
-        wish,
-        schema=WISH_SCHEMA,
-        supports_response=SupportsResponse.OPTIONAL,
-    )
+    hass.services.async_register(DOMAIN, SERVICE_WISH, wish, schema=WISH_SCHEMA)
     hass.services.async_register(
         DOMAIN,
         SERVICE_GET_CATALOG,

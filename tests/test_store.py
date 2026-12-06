@@ -52,57 +52,6 @@ def test_remove_person() -> None:
     assert [meal.uid for meal in state.planned] == ["p1"]
 
 
-def test_older_store() -> None:
-    """Ältere Stände: erfüllte Wünsche behalten ihren Tag, vom Fenster bleibt nur Festgelegtes."""
-    data = {
-        "wishes": [
-            {
-                "uid": "w1",
-                "person": "person.a",
-                "recipe_id": "r1",
-                "side_id": "s1",
-                "created": NOW.isoformat(),
-                "status": "open",
-            },
-            {
-                "uid": "w2",
-                "person": "person.a",
-                "recipe_id": "r2",
-                "side_ids": [],
-                "created": NOW.isoformat(),
-                "status": "fulfilled",
-                "fulfilled_at": datetime(2026, 12, 6, 9, 0).astimezone().isoformat(),
-            },
-        ],
-        "wait_start": {"person.a": NOW.isoformat()},
-        "window": [
-            {
-                "uid": "e1",
-                "recipe_id": "r3",
-                "origin": "fixed",
-                "slot_type": "weekend",
-                "created": NOW.isoformat(),
-                "fixed_side_id": "s2",
-            },
-            {
-                "uid": "e2",
-                "recipe_id": "r4",
-                "origin": "idea",
-                "slot_type": "weekday",
-                "created": NOW.isoformat(),
-            },
-        ],
-        "suppressions": [],
-        "plan_links": [],
-    }
-    state = PlanningState.from_dict(data)
-    assert state.wishes[0].side_ids == ["s1"]
-    assert state.wishes[0].fulfilled_on is None
-    assert state.wishes[1].fulfilled_on == date(2026, 12, 6)
-    assert state.planned == [PlannedMeal("e1", "r3", NOW, ["s2"])]
-    assert set(state.to_dict()) == {"wishes", "planned"}
-
-
 async def test_failed_change_keeps_state(hass: HomeAssistant, hass_storage: dict) -> None:
     """Wirft eine Änderung, bleibt alles wie vorher – im Speicher und auf der Platte."""
     store = PlanningStore(hass)

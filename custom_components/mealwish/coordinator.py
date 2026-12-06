@@ -70,9 +70,9 @@ class MealieCoordinator(DataUpdateCoordinator[MealieData]):
     """Liest Mealie möglichst live statt regelmäßig.
 
     Der Speiseplan kommt live vor jeder Aktion und beim Öffnen einer Karte (höchstens alle
-    10 Sekunden). Live-Abrufe lesen nur; sie ändern keine gespeicherten Daten. Regelmäßig
-    abgefragt wird nur der Speiseplan, im eingestellten Abstand: Danach gleicht die
-    Integration Wünsche und geplante Gerichte ab, damit Änderungen direkt in Mealie ankommen.
+    10 Sekunden). Live-Abrufe lesen nur; sie ändern keine gespeicherten Daten und lösen keine
+    Ereignisse aus. Regelmäßig abgefragt wird nur der Speiseplan, im eingestellten Abstand,
+    damit To-do-Listen, Sensoren und „Wunsch erfüllt“ Änderungen direkt in Mealie bemerken.
 
     Der Katalog wird nie regelmäßig abgefragt. Er kommt aus Mealie
     - beim Laden der Integration und mit der Aktion „refresh_catalog“,

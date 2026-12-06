@@ -48,7 +48,6 @@ const TEXTS = {
     and: "and",
     loading: "Loading MealWish …",
     unreachable: "MealWish not reachable: {error}",
-    planTitle: "Meal plan",
     today: "Today",
     todayLower: "today",
     comesOn: "coming on {day}",
@@ -167,7 +166,6 @@ const TEXTS = {
     edShowInstructions: "Show instructions",
     edInstructionsExpanded: "Instructions expanded",
     openMealie: "Open in Mealie",
-    noRecipe: "There is no recipe for this meal in Mealie.",
     recipeFailed: "The recipe details could not be loaded from Mealie right now.",
     takeBackConfirm: "Really take back your wish {meal}?",
     takenBack: "Wish {meal} taken back",
@@ -202,7 +200,6 @@ const TEXTS = {
     and: "und",
     loading: "Lade MealWish …",
     unreachable: "MealWish nicht erreichbar: {error}",
-    planTitle: "Speiseplan",
     today: "Heute",
     todayLower: "heute",
     comesOn: "kommt am {day}",
@@ -321,7 +318,6 @@ const TEXTS = {
     edShowInstructions: "Zubereitung zeigen",
     edInstructionsExpanded: "Zubereitung aufgeklappt",
     openMealie: "In Mealie öffnen",
-    noRecipe: "Zu diesem Gericht gibt es kein Rezept in Mealie.",
     recipeFailed: "Die Rezeptdetails ließen sich gerade nicht aus Mealie laden.",
     takeBackConfirm: "Deinen Wunsch {meal} wirklich zurücknehmen?",
     takenBack: "Wunsch {meal} zurückgenommen",
@@ -903,7 +899,7 @@ class MealWishCard extends HTMLElement {
       return;
     }
     this._indexData();
-    const title = this._config.title ?? (this._isPlanMode ? t("planTitle") : "");
+    const title = this._config.title ?? "";
     // Scrollstand der Tagesleiste über das Neuzeichnen retten.
     const oldStrip = this._main.querySelector(".days");
     if (oldStrip) this._stripScroll = oldStrip.scrollLeft;
@@ -2084,7 +2080,6 @@ const STYLE = `
   .secondary { border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 14px; }
   ha-button.habtn { border: none; padding: 0; background: none; border-radius: 0; color: inherit; font-weight: inherit; }
   ha-button.habtn[disabled] { opacity: 1; }
-  ha-button.pdf[hidden] { display: none; }
   .haselect { min-width: 160px; }
   /* Leere Bereiche (z. B. keine Vorschläge) sollen keinen zusätzlichen Abstand bringen. */
   ha-card > section:empty { display: none; }
@@ -2113,7 +2108,6 @@ const STYLE = `
   .badges { position: absolute; left: 4px; bottom: 4px; display: flex; gap: 2px; }
   .badge { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 2px solid var(--card-background-color, #fff); font-size: 0.6em; }
   .flag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.7em; padding: 2px 6px; border-radius: 8px; }
-  .flag.inline { position: static; }
   .flag.kind { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; --mdc-icon-size: 16px; }
   .tilename { font-size: 0.95em; line-height: 1.25; }
   .reason, .note { font-size: 0.78em; color: var(--secondary-text-color); }

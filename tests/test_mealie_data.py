@@ -361,7 +361,6 @@ async def test_live_read_changes_nothing(
         "wish",
         {"person": KID_1, "recipe_id": SCHNITZEL},
         blocking=True,
-        return_response=True,
     )
     await hass.async_block_till_done()
     saved = hass_storage[DOMAIN]["data"]

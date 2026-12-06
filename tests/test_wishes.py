@@ -31,10 +31,10 @@ def plan_without_blocks(fake_mealie: FakeMealie) -> None:
 
 
 async def _wish(hass: HomeAssistant, context: Context | None = None, **data: Any) -> str:
-    response = await hass.services.async_call(
-        DOMAIN, "wish", data, blocking=True, return_response=True, context=context
-    )
-    return response["wish"]
+    await hass.services.async_call(DOMAIN, "wish", data, blocking=True, context=context)
+    # Die Aktion antwortet nicht; der neue Wunsch steht als letzter im Speicher.
+    (entry,) = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entry.runtime_data.store.state.wishes[-1].uid
 
 
 async def _items(hass: HomeAssistant, entity_id: str) -> list[dict]:

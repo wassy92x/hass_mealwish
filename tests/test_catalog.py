@@ -147,7 +147,7 @@ def test_quick_criteria(criteria: list[str], quick: set[str]) -> None:
     assert {rid for rid, meal in catalog.meals.items() if meal.quick} == quick
     assert catalog.meals["a"].minutes == 15
     assert catalog.meals["d"].minutes is None
-    assert catalog.slug_of("a") == "schnell-und-kurz"
+    assert catalog.meals["a"].slug == "schnell-und-kurz"
 
 
 class EntryType(StrEnum):

@@ -6,7 +6,7 @@ Gespeichert wird nur, was Mealie nicht kennt:
 * die geplanten Gerichte ohne Tag; Mealie kennt keine Einträge ohne Datum.
 
 Ob ein Wunsch erfüllt ist, wird live aus dem Mealie-Speiseplan und den geplanten Gerichten
-ohne Tag abgeleitet (siehe rules.fulfilled_on). Nur für vergangene Tage hält das nächtliche
+ohne Tag abgeleitet (siehe rules.is_open). Nur für vergangene Tage hält das nächtliche
 Aufräumen das Datum am Wunsch fest, damit es auch nach dem abgerufenen Zeitraum bleibt.
 
 Alle Klassen sind reine Daten ohne Bezug zu Home Assistant und lassen sich
@@ -38,14 +38,6 @@ def side_list(value: Any) -> list[str]:
         if item and str(item) not in out:
             out.append(str(item))
     return out
-
-
-def _stored_sides(data: dict[str, Any], *keys: str) -> list[str]:
-    """Beilagen aus dem Speicher; ältere Stände nannten das Feld anders."""
-    for key in keys:
-        if key in data:
-            return side_list(data[key])
-    return []
 
 
 @dataclass(slots=True)
@@ -80,18 +72,15 @@ class Wish:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
-        """Aus dem Speicher; ältere Stände hatten Status und Zeitpunkt der Erfüllung."""
-        fulfilled_on = _d(data.get("fulfilled_on"))
-        if fulfilled_on is None and data.get("status") == "fulfilled":
-            fulfilled_on = _d(data.get("fulfilled_at") or data["created"])
+        """Aus dem Speicher."""
         return cls(
             uid=data["uid"],
             person=data["person"],
             recipe_id=data["recipe_id"],
-            side_ids=_stored_sides(data, "side_ids", "side_id"),
+            side_ids=side_list(data.get("side_ids")),
             created=datetime.fromisoformat(data["created"]),
             day=_d(data.get("day")),
-            fulfilled_on=fulfilled_on,
+            fulfilled_on=_d(data.get("fulfilled_on")),
         )
 
 
@@ -124,7 +113,7 @@ class PlannedMeal:
             uid=data["uid"],
             recipe_id=data["recipe_id"],
             created=datetime.fromisoformat(data["created"]),
-            side_ids=_stored_sides(data, "side_ids", "fixed_side_ids", "fixed_side_id"),
+            side_ids=side_list(data.get("side_ids")),
         )
 
 
@@ -144,24 +133,12 @@ class PlanningState:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> Self:
-        """Aus dem Speicher; leerer Zustand, wenn noch nichts gespeichert ist.
-
-        Ältere Stände hatten ein „Fenster“ mit Vorschlägen; davon bleiben nur die
-        Gerichte, die Erwachsene festgelegt haben.
-        """
+        """Aus dem Speicher; leerer Zustand, wenn noch nichts gespeichert ist."""
         if not data:
             return cls()
-        if "planned" in data:
-            planned = [PlannedMeal.from_dict(item) for item in data["planned"]]
-        else:
-            planned = [
-                PlannedMeal.from_dict(item)
-                for item in data.get("window", [])
-                if item.get("origin") == "fixed"
-            ]
         return cls(
             wishes=[Wish.from_dict(item) for item in data.get("wishes", [])],
-            planned=planned,
+            planned=[PlannedMeal.from_dict(item) for item in data.get("planned", [])],
         )
 
     def copy(self) -> PlanningState:

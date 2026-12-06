@@ -69,14 +69,6 @@ class Catalog:
         """Gibt es dieses Rezept im Katalog?"""
         return recipe_id in self.meals or recipe_id in self.sides
 
-    def slug_of(self, recipe_id: str) -> str | None:
-        """Mealie-Slug eines Gerichts oder einer Beilage."""
-        if meal := self.meals.get(recipe_id):
-            return meal.slug
-        if side := self.sides.get(recipe_id):
-            return side.slug
-        return None
-
     def name_of(self, recipe_id: str) -> str | None:
         """Name eines Gerichts oder einer Beilage."""
         if meal := self.meals.get(recipe_id):

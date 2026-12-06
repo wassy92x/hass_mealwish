@@ -63,10 +63,10 @@ async def _wish(hass: HomeAssistant, person: str, recipe_id: str, side: str | No
     data = {"person": person, "recipe_id": recipe_id}
     if side:
         data["side_ids"] = side
-    response = await hass.services.async_call(
-        DOMAIN, "wish", data, blocking=True, return_response=True
-    )
-    return response["wish"]
+    await hass.services.async_call(DOMAIN, "wish", data, blocking=True)
+    # Die Aktion antwortet nicht; der neue Wunsch steht als letzter im Speicher.
+    (entry,) = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entry.runtime_data.store.state.wishes[-1].uid
 
 
 async def _planned(hass: HomeAssistant) -> list[dict]:
@@ -302,7 +302,6 @@ async def test_several_sides(
         "wish",
         {"person": KID_1, "recipe_id": SCHNITZEL, "side_ids": [POMMES, REIS], "replaces": uid},
         blocking=True,
-        return_response=True,
     )
     (wish,) = [w for w in loaded_entry.runtime_data.store.state.wishes if w.person == KID_1]
     assert wish.side_ids == [POMMES, REIS]
@@ -468,3 +467,26 @@ async def test_kid_and_adult_names(hass: HomeAssistant, loaded_entry: MockConfig
     state = hass.states.get(ADULT_1)
     hass.states.async_set(ADULT_1, state.state, {**state.attributes, "user_id": user.id})
     await _call(hass, f"{DOMAIN}.cook_today", Context(user_id=user.id), recipe_id=NUDELN)
+
+
+async def test_day_set_in_mealie_then_struck_or_moved(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Ohne Tag geplant, Tag direkt in Mealie: Streichen entfernt es ganz, Verschieben geht."""
+    day = today + timedelta(days=2)
+    for strike in (True, False):
+        await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SCHNITZEL, side_ids=POMMES)
+        fake_mealie.plan = [plan_item(800, day, "lunch", SCHNITZEL, "Schnitzel")]
+        await loaded_entry.runtime_data.coordinator.async_refresh()
+        assert await _planned(hass) == []
+
+        if strike:
+            await _call(hass, f"{DOMAIN}.clear_day", date=day.isoformat())
+            assert fake_mealie.plan == []
+            assert await _planned(hass) == []
+            assert loaded_entry.runtime_data.store.state.planned == []
+        else:
+            await _call(hass, f"{DOMAIN}.move_meal", date=day.isoformat())
+            (item,) = await _planned(hass)
+            assert item["summary"] == "Schnitzel"
+            assert len(loaded_entry.runtime_data.store.state.planned) == 1
