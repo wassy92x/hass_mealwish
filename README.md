@@ -20,6 +20,11 @@ wishes; the meal plan itself lives in Mealie and is read from there, with pictur
     of the wish on) or in the planned meals without a day, no matter whether this happened in
     MealWish or directly in Mealie. If the meal is removed again, the wish is open again.
     Nothing is planned automatically, and a kid never has more open wishes than allowed.
+  - Meals that adults planned count towards every kid's wishes: lunches in Mealie from today
+    on for as many days as “open wishes per kid” and the planned meals without a day lower
+    the free wishes of all kids, and also the easy or elaborate ones depending on the meal
+    (entries without a recipe count as easy). The number never drops below 0, and adults can
+    always plan more.
   - MealWish stores only the wishes (with wish day and, for “Popular”, the day they were
     cooked) and the planned meals without a day; everything else comes from Mealie.
   - After a restart, even after days without Home Assistant, the integration syncs with Mealie

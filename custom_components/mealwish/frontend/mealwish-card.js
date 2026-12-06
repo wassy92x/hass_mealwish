@@ -79,6 +79,7 @@ const TEXTS = {
     whoWishes: "Who wants something? Tap your picture.",
     noKids: "No children have been set up yet.",
     listFull: "Your wish list is full. Tap a meal to swap a wish.",
+    noneFree: "No wishes are free right now: meals planned by adults count too.",
     wishesLeft: ({ n, quick, elaborate }) =>
       `${n} ${n === 1 ? "wish" : "wishes"} left: ${quick} easy, ${elaborate} elaborate.`,
     wishDay: "Wish day",
@@ -232,6 +233,7 @@ const TEXTS = {
     whoWishes: "Wer wünscht sich etwas? Tippe auf dein Bild.",
     noKids: "Es sind noch keine Kinder eingerichtet.",
     listFull: "Deine Wunschliste ist voll. Tippe ein Gericht an, um einen Wunsch zu tauschen.",
+    noneFree: "Gerade ist kein Wunsch frei: Was Erwachsene geplant haben, zählt mit.",
     wishesLeft: ({ n, quick, elaborate }) =>
       `Noch ${n} ${n === 1 ? "Wunsch" : "Wünsche"} frei: ${quick} einfach, ${elaborate} aufwendig.`,
     wishDay: "Wunschtag",
@@ -1076,6 +1078,8 @@ class MealWishCard extends HTMLElement {
   }
 
   _counterText(kid) {
+    // Ohne eigene Wünsche gibt es nichts zu tauschen: dann füllt Geplantes die Liste.
+    if (kid.free === 0 && !kid.wishes.length) return t("noneFree");
     return kid.free === 0
       ? t("listFull")
       : t("wishesLeft", { n: kid.free, quick: kid.easy_free ?? kid.free, elaborate: kid.elaborate_free });
@@ -1829,6 +1833,10 @@ class MealWishCard extends HTMLElement {
     }
     if (!status.selectable) {
       this._toast(`${meal.name}: ${status.reason}`);
+      return;
+    }
+    if (kid.free === 0 && !kid.wishes.length) {
+      this._toast(t("noneFree"));
       return;
     }
     if (kid.free === 0) {

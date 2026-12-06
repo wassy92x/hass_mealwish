@@ -72,6 +72,7 @@
           "tag_side_prefix": "A main meal tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
           "quick_criteria": "Pick at least one. If both are picked, both must match.",
           "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
+          "max_wishes": "Meals adults planned for today and the following days (as many days as set here) or without a day count for every kid, also towards easy and elaborate. There is no limit for adults.",
           "max_quick": "How many open wishes may be easy meals.",
           "max_elaborate": "How many open wishes may be elaborate meals.",
           "history_days": "How far back wishes and cooking are counted.",
@@ -188,10 +189,10 @@
       "message": "{meal} is already on your wish list."
     },
     "too_many_wishes": {
-      "message": "You already have {max} open wishes. Withdraw one first."
+      "message": "No wishes are free right now: at most {max}, and meals planned by adults count too. Withdraw a wish first or wait until planned meals have been cooked."
     },
     "too_many_elaborate": {
-      "message": "You already have {max} elaborate wishes. Pick a quick meal or withdraw an elaborate wish."
+      "message": "No elaborate wishes are free: at most {max}, and elaborate meals planned by adults count too. Pick a quick meal or withdraw an elaborate wish."
     },
     "recently_cooked": {
       "message": "{meal} was cooked recently. It can be wished for again from {until}."
@@ -239,7 +240,7 @@
       "message": "{meal} is already wished for {day}. Each kid can wish for only one meal per day."
     },
     "too_many_quick": {
-      "message": "You already have {max} easy wishes. Pick an elaborate meal or withdraw an easy wish."
+      "message": "No easy wishes are free: at most {max}, and easy meals planned by adults count too. Pick an elaborate meal or withdraw an easy wish."
     }
   },
   "services": {

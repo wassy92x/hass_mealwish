@@ -196,7 +196,9 @@ async def test_fulfilled_when_planned_in_mealie(
     assert [(i["uid"], i["status"]) for i in await _items(hass, LIST_1)] == [(uid, "completed")]
     assert [e.data["type"] for e in events] == ["wish_fulfilled"]
     assert events[0].data["person"] == KID_1
-    assert hass.states.get("sensor.wishes_left_kind_eins").state == "7"
+    # Der Wunsch ist erfüllt, das geplante Gericht zählt aber mit.
+    assert hass.states.get("sensor.wishes_left_kind_eins").state == "6"
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "6"
 
     fake_mealie.plan.pop()
     await coordinator.async_refresh()

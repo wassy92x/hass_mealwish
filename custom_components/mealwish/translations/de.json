@@ -72,6 +72,7 @@
           "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“.",
           "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen.",
           "quick_minutes": "Gesamtdauer laut Mealie. Rezepte ohne lesbare Dauer gelten als aufwendig.",
+          "max_wishes": "Was Erwachsene für heute und die nächsten Tage (so viele Tage wie hier eingestellt) oder ohne Tag geplant haben, zählt bei jedem Kind mit, ebenso bei einfach und aufwendig. Für Erwachsene gilt keine Grenze.",
           "max_quick": "Wie viele der offenen Wünsche einfache Gerichte sein dürfen.",
           "max_elaborate": "Wie viele der offenen Wünsche aufwendige Gerichte sein dürfen.",
           "history_days": "So weit zurück zählt, wie oft ein Gericht gewünscht und gekocht wurde.",
@@ -188,10 +189,10 @@
       "message": "{meal} steht schon auf deiner Wunschliste."
     },
     "too_many_wishes": {
-      "message": "Du hast schon {max} offene Wünsche. Nimm erst einen zurück."
+      "message": "Gerade ist kein Wunsch frei: höchstens {max}, und was Erwachsene geplant haben, zählt mit. Nimm erst einen Wunsch zurück oder warte, bis Geplantes gekocht ist."
     },
     "too_many_elaborate": {
-      "message": "Du hast schon {max} aufwendige Wünsche. Wähle ein schnelles Gericht oder nimm einen aufwendigen Wunsch zurück."
+      "message": "Gerade ist kein aufwendiger Wunsch frei: höchstens {max}, und aufwendige Gerichte, die Erwachsene geplant haben, zählen mit. Wähle ein schnelles Gericht oder nimm einen aufwendigen Wunsch zurück."
     },
     "recently_cooked": {
       "message": "{meal} gab es gerade erst. Wünschen geht wieder ab {until}."
@@ -239,7 +240,7 @@
       "message": "Für den {day} ist schon {meal} gewünscht. Jedes Kind kann sich pro Tag nur ein Gericht wünschen."
     },
     "too_many_quick": {
-      "message": "Du hast schon {max} einfache Wünsche. Wähle ein aufwendiges Gericht oder nimm einen einfachen Wunsch zurück."
+      "message": "Gerade ist kein einfacher Wunsch frei: höchstens {max}, und einfache Gerichte, die Erwachsene geplant haben, zählen mit. Wähle ein aufwendiges Gericht oder nimm einen einfachen Wunsch zurück."
     }
   },
   "services": {

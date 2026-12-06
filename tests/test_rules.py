@@ -16,6 +16,7 @@ from custom_components.mealwish.rules import (
     clean_up,
     is_open,
     open_wishes,
+    planned_load,
     remove_wishes,
     scheduled_on,
     wish_budget,
@@ -103,9 +104,58 @@ def test_fulfilled_wishes_free_the_limit() -> None:
     state = PlanningState()
     for rid in QUICK[:7]:
         _wish(state, rid)
-    ctx = _ctx([plan_item(1, TODAY + timedelta(days=1), "lunch", QUICK[0], "Schnell 0")])
+    # Erst nach den nächsten 7 Tagen geplant: senkt die freien Wünsche nicht.
+    ctx = _ctx([plan_item(1, TODAY + timedelta(days=7), "lunch", QUICK[0], "Schnell 0")])
     assert wish_budget(state, ctx, KID).free == 1
     _wish(state, QUICK[7], ctx=ctx)
+
+
+def test_planned_by_adults_lowers_budget_of_all_kids() -> None:
+    """Geplantes in den nächsten max_wishes Tagen und ohne Tag zählt bei jedem Kind mit."""
+    plan = [
+        plan_item(1, TODAY, "lunch", NUDELN, "Nudeln"),  # einfach, heute
+        plan_item(2, TODAY + timedelta(days=6), "lunch", SUPPE, "Suppe"),  # aufwendig, letzter Tag
+        plan_item(3, TODAY + timedelta(days=7), "lunch", QUICK[0], "Schnell 0"),  # zu spät
+        plan_item(4, TODAY - timedelta(days=1), "lunch", QUICK[1], "Schnell 1"),  # vorbei
+        plan_item(5, TODAY + timedelta(days=2), "side", POMMES, "Pommes"),  # Beilage
+        plan_item(6, TODAY + timedelta(days=3), "lunch", None, "Grillen"),  # ohne Rezept: einfach
+    ]
+    state = PlanningState(planned=[PlannedMeal("p1", ELABORATE[0], NOW)])
+    ctx = _ctx(plan)
+    load = planned_load(state, ctx)
+    # „Grillen“ ohne Rezept zählt als einfach.
+    assert (load.total, load.quick, load.elaborate) == (4, 2, 2)
+    _wish(state, QUICK[2], ctx=ctx)
+    for person, own in ((KID, 1), (OTHER, 0)):
+        budget = wish_budget(state, ctx, person)
+        assert (budget.open, budget.free, budget.elaborate_free) == (own, 3 - own, 0)
+    with _rule("too_many_elaborate"):
+        _wish(state, ELABORATE[1], person=OTHER, ctx=ctx)
+    _wish(state, QUICK[3], person=OTHER, ctx=ctx)
+
+
+def test_entry_without_recipe_counts_as_easy() -> None:
+    """Ein Mittagessen ohne Rezept senkt die einfachen Wünsche und die Gesamtzahl."""
+    limits = Limits(max_wishes=7, max_elaborate=2, block_days=14, history_days=180, max_quick=2)
+    ctx = _ctx([plan_item(1, TODAY + timedelta(days=1), "lunch", None, "Grillen")], limits)
+    state = PlanningState()
+    budget = wish_budget(state, ctx, KID)
+    assert (budget.free, budget.quick_free, budget.elaborate_free) == (6, 1, 2)
+    _wish(state, QUICK[0], ctx=ctx)
+    with _rule("too_many_quick"):
+        _wish(state, QUICK[1], ctx=ctx)
+
+
+def test_budget_never_below_zero() -> None:
+    """Mehr geplant als erlaubt: 0 frei, nicht weniger; Wünschen geht dann nicht."""
+    plan = [plan_item(i, TODAY + timedelta(days=i), "lunch", QUICK[i], "x") for i in range(7)]
+    state = PlanningState(planned=[PlannedMeal("p1", ELABORATE[0], NOW)])
+    _wish(state, SUPPE)  # vor der Planung gewünscht
+    ctx = _ctx(plan)
+    budget = wish_budget(state, ctx, KID)
+    assert (budget.free, budget.quick_free, budget.elaborate_free) == (0, 0, 0)
+    with _rule("too_many_wishes"):
+        _wish(state, QUICK[8], person=OTHER, ctx=ctx)
 
 
 def test_third_elaborate_rejected() -> None:

@@ -95,8 +95,9 @@ async def test_situation_for_the_card(
     assert [w["meal"] for w in one["wishes"]] == [NUDELN, SCHNITZEL]
     # Wünsche im Fenster sind nur Vorschläge und bleiben zurücknehmbar.
     assert all("gesperrt" not in w for w in one["wishes"])
-    assert one["free"] == 5
-    assert one["elaborate_free"] == 1
+    # Die Suppe übermorgen zählt mit: 7 − 2 Wünsche − 1 geplant, aufwendig 2 − 1 − 1.
+    assert one["free"] == 4
+    assert one["elaborate_free"] == 0
     assert one["popular"] == {NUDELN: 1, SCHNITZEL: 1}
     assert one["preferred_sides"] == {SCHNITZEL: [POMMES]}
     assert kids[KID_2]["wishes"] == []

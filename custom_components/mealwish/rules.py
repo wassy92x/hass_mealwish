@@ -116,6 +116,38 @@ def blocked_until(ctx: RuleContext, recipe_id: str) -> date | None:
 
 
 @dataclass(frozen=True, slots=True)
+class PlannedLoad:
+    """Was Erwachsene schon geplant haben; senkt die freien Wünsche aller Kinder."""
+
+    total: int = 0
+    quick: int = 0
+    elaborate: int = 0
+
+
+def planned_load(state: PlanningState, ctx: RuleContext) -> PlannedLoad:
+    """Mittagessen von heute an in den nächsten max_wishes Tagen und Gerichte ohne Tag.
+
+    Einfach oder aufwendig zählt nach dem Gericht; ein Eintrag ohne bekanntes Rezept
+    (z. B. nur ein Titel in Mealie oder ein gelöschtes Rezept) zählt als einfach.
+    """
+    last = ctx.today + timedelta(days=ctx.limits.max_wishes - 1)
+    recipe_ids: list[str | None] = [
+        entry.recipe_id
+        for entry in ctx.plan
+        if entry.entry_type == ENTRY_LUNCH and ctx.today <= entry.day <= last
+    ]
+    recipe_ids += [meal.recipe_id for meal in planned_meals(state, ctx.plan)]
+    quick = elaborate = 0
+    for recipe_id in recipe_ids:
+        meal = ctx.catalog.meals.get(recipe_id) if recipe_id else None
+        if meal is None or meal.quick:
+            quick += 1
+        else:
+            elaborate += 1
+    return PlannedLoad(total=len(recipe_ids), quick=quick, elaborate=elaborate)
+
+
+@dataclass(frozen=True, slots=True)
 class WishBudget:
     """Wie viele Wünsche ein Kind noch frei hat."""
 
@@ -126,13 +158,21 @@ class WishBudget:
 
 
 def wish_budget(state: PlanningState, ctx: RuleContext, person: str) -> WishBudget:
-    """Freie Wünsche insgesamt und je Art; die Arten sind durch „insgesamt“ gedeckelt."""
+    """Freie Wünsche insgesamt und je Art; die Arten sind durch „insgesamt“ gedeckelt.
+
+    Was Erwachsene geplant haben (planned_load), zählt bei jedem Kind mit; nie unter 0.
+    """
     own = open_wishes(state, ctx, person)
+    load = planned_load(state, ctx)
     meals = ctx.catalog.meals
-    quick = sum(1 for w in own if (d := meals.get(w.recipe_id)) is not None and d.quick)
-    elaborate = sum(1 for w in own if (d := meals.get(w.recipe_id)) is not None and not d.quick)
+    quick = load.quick + sum(
+        1 for w in own if (d := meals.get(w.recipe_id)) is not None and d.quick
+    )
+    elaborate = load.elaborate + sum(
+        1 for w in own if (d := meals.get(w.recipe_id)) is not None and not d.quick
+    )
     limits = ctx.limits
-    free = max(limits.max_wishes - len(own), 0)
+    free = max(limits.max_wishes - len(own) - load.total, 0)
     max_quick = limits.max_wishes if limits.max_quick is None else limits.max_quick
     return WishBudget(
         open=len(own),
@@ -194,15 +234,19 @@ def add_wish(
     ]
     if any(w.recipe_id == recipe_id for w in others):
         raise RuleError("already_wished", meal=meal.name)
-    if len(others) >= ctx.limits.max_wishes:
+    # Von Erwachsenen Geplantes zählt bei jedem Kind mit.
+    load = planned_load(state, ctx)
+    if len(others) + load.total >= ctx.limits.max_wishes:
         raise RuleError("too_many_wishes", max=str(ctx.limits.max_wishes))
     meals = ctx.catalog.meals
     if meal.quick and ctx.limits.max_quick is not None:
-        quick = sum(1 for w in others if (o := meals.get(w.recipe_id)) is not None and o.quick)
+        quick = load.quick + sum(
+            1 for w in others if (o := meals.get(w.recipe_id)) is not None and o.quick
+        )
         if quick >= ctx.limits.max_quick:
             raise RuleError("too_many_quick", max=str(ctx.limits.max_quick))
     if not meal.quick:
-        elaborate = sum(
+        elaborate = load.elaborate + sum(
             1 for w in others if (o := meals.get(w.recipe_id)) is not None and not o.quick
         )
         if elaborate >= ctx.limits.max_elaborate:
