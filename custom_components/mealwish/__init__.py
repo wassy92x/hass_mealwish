@@ -17,27 +17,24 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CLEANUP_HOUR,
-    CLEANUP_MINUTE,
+    CONF_CLEANUP_TIME,
     CONF_HISTORY_DAYS,
     CONF_KIDS,
     CONF_MEALIE_ENTRY_ID,
+    CONF_REPLAN_TIME,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     ISSUE_MEALIE_UNAVAILABLE,
     ISSUE_RECIPE_LIMIT,
     ISSUE_UNKNOWN_SIDE_TAGS,
     NAME,
-    REPLAN_HOUR,
-    REPLAN_MINUTE,
 )
-from .coordinator import MealieCoordinator
+from .coordinator import MealieCoordinator, schedule_time
 from .data import MealWishConfigEntry, MealWishData
 from .frontend import async_register_card
 from .image_proxy import RecipeImageView
 from .manager import PlanningManager
 from .models import PlanningState
-from .recipe_view import RecipePdfView
 from .rules import clean_up
 from .services import async_setup_services
 from .store import PlanningStore
@@ -53,7 +50,6 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Aktionen, Bild- und PDF-Durchleitung einmalig anmelden."""
     async_setup_services(hass)
     hass.http.register_view(RecipeImageView(hass))
-    hass.http.register_view(RecipePdfView(hass))
     await async_register_card(hass)
     return True
 
@@ -88,24 +84,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> 
 
     entry.async_on_unload(coordinator.async_add_listener(_after_fetch))
 
+    replan = schedule_time(entry.options, CONF_REPLAN_TIME)
+    cleanup = schedule_time(entry.options, CONF_CLEANUP_TIME)
+
     async def _replan(_now: datetime) -> None:
         await manager.async_sync()
 
     entry.async_on_unload(
-        async_track_time_change(hass, _replan, hour=REPLAN_HOUR, minute=REPLAN_MINUTE, second=0)
+        async_track_time_change(hass, _replan, hour=replan.hour, minute=replan.minute, second=0)
     )
 
     async def _nightly(_now: datetime) -> None:
         await async_clean_up(entry)
 
     entry.async_on_unload(
-        async_track_time_change(
-            hass,
-            _nightly,
-            hour=CLEANUP_HOUR,
-            minute=CLEANUP_MINUTE,
-            second=0,
-        )
+        async_track_time_change(hass, _nightly, hour=cleanup.hour, minute=cleanup.minute, second=0)
     )
 
     dr.async_get(hass).async_get_or_create(

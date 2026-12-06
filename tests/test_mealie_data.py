@@ -10,20 +10,22 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.mealwish.const import (
+    CONF_CATALOG_TIME,
+    CONF_UPDATE_MINUTES,
     DOMAIN,
     ISSUE_MEALIE_UNAVAILABLE,
     ISSUE_RECIPE_LIMIT,
     ISSUE_UNKNOWN_SIDE_TAGS,
 )
 
-from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, FakeMealie
+from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, FakeMealie, default_recipes
 
 
 def _sensor_id(hass: HomeAssistant, entry: MockConfigEntry) -> str:
@@ -171,6 +173,72 @@ async def test_catalog_fetched_daily(
     if three <= now:
         three += timedelta(days=1)
     freezer.move_to(three)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert count("get_recipes") == recipes + 1
+
+
+async def test_refresh_catalog(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """Die Aktion holt Katalog und Plan sofort; ein neues Rezept steht danach im Katalog."""
+    fake_mealie.recipes = [r for r in fake_mealie.recipes if r["recipe_id"] != NUDELN]
+    await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
+    before = {
+        m.recipe_id for m in loaded_entry.runtime_data.coordinator.data.catalog.meals.values()
+    }
+    fake_mealie.recipes = default_recipes()
+    calls = len(fake_mealie.calls)
+
+    await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
+    await hass.async_block_till_done()
+
+    assert [name for name, _ in fake_mealie.calls[calls:]][:2] == ["get_recipes", "get_mealplan"]
+    after = {m.recipe_id for m in loaded_entry.runtime_data.coordinator.data.catalog.meals.values()}
+    assert after > before
+    assert NUDELN in after - before
+
+
+async def test_refresh_catalog_fails(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """Ist Mealie nicht erreichbar, meldet die Aktion einen Fehler."""
+    fake_mealie.error = "boom"
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
+
+
+async def test_custom_schedule(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    fake_mealie: FakeMealie,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Abstand des Abgleichs und Uhrzeit des Katalogs kommen aus den Optionen."""
+    hass.config_entries.async_update_entry(
+        loaded_entry,
+        options={**loaded_entry.options, CONF_UPDATE_MINUTES: 60, CONF_CATALOG_TIME: "01:30:00"},
+    )
+    await hass.async_block_till_done()
+
+    def count(name: str) -> int:
+        return sum(1 for call, _ in fake_mealie.calls if call == name)
+
+    recipes, plans = count("get_recipes"), count("get_mealplan")
+    freezer.tick(timedelta(minutes=16))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert count("get_mealplan") == plans
+    freezer.tick(timedelta(minutes=45))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert count("get_mealplan") > plans
+
+    now = dt_util.now()
+    at = now.replace(hour=1, minute=30, second=0, microsecond=0)
+    if at <= now:
+        at += timedelta(days=1)
+    freezer.move_to(at)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert count("get_recipes") == recipes + 1

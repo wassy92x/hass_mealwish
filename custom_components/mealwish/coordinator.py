@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -17,15 +18,16 @@ from homeassistant.util import dt as dt_util
 
 from .catalog import Catalog, PlanEntry, parse_catalog, parse_mealplan
 from .const import (
-    CATALOG_HOUR,
-    CATALOG_MINUTE,
+    CONF_CATALOG_TIME,
     CONF_HISTORY_DAYS,
     CONF_QUICK_CRITERIA,
     CONF_QUICK_MINUTES,
     CONF_TAG_QUICK,
     CONF_TAG_SIDE,
     CONF_TAG_SIDE_PREFIX,
+    CONF_UPDATE_MINUTES,
     DEFAULT_HISTORY_DAYS,
+    DEFAULT_OPTIONS,
     DEFAULT_QUICK_CRITERIA,
     DEFAULT_QUICK_MINUTES,
     DEFAULT_TAG_QUICK,
@@ -37,11 +39,20 @@ from .const import (
     ISSUE_UNKNOWN_SIDE_TAGS,
     MEALIE_DOMAIN,
     PLAN_DAYS_AHEAD,
-    PLAN_UPDATE_INTERVAL,
     RECIPE_LIMIT,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def schedule_time(options: Mapping[str, Any], key: str) -> time:
+    """Uhrzeit aus den Optionen („HH:MM[:SS]“); ungültig oder fehlend: die Vorgabe."""
+    for value in (options.get(key), DEFAULT_OPTIONS[key]):
+        try:
+            return time.fromisoformat(str(value))
+        except ValueError:
+            continue
+    raise ValueError(key)
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +65,9 @@ class MealieData:
 
 
 class MealieCoordinator(DataUpdateCoordinator[MealieData]):
-    """Holt den Plan alle 15 Minuten und den Katalog täglich um 03:00.
+    """Holt den Plan in einstellbarem Abstand und den Katalog täglich zur eingestellten Uhrzeit.
 
-    Ein Neuladen der Integration holt beides sofort.
+    Ein Neuladen der Integration und die Aktion „refresh_catalog“ holen beides sofort.
     """
 
     config_entry: ConfigEntry
@@ -68,7 +79,11 @@ class MealieCoordinator(DataUpdateCoordinator[MealieData]):
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
-            update_interval=PLAN_UPDATE_INTERVAL,
+            update_interval=timedelta(
+                minutes=int(
+                    entry.options.get(CONF_UPDATE_MINUTES, DEFAULT_OPTIONS[CONF_UPDATE_MINUTES])
+                )
+            ),
         )
         self._mealie_entry_id = mealie_entry_id
         self._catalog: Catalog | None = None
@@ -83,11 +98,21 @@ class MealieCoordinator(DataUpdateCoordinator[MealieData]):
             self._catalog_due = True
             self.hass.async_create_task(self.async_request_refresh())
 
+        at = schedule_time(self.config_entry.options, CONF_CATALOG_TIME)
         self.config_entry.async_on_unload(
-            async_track_time_change(
-                self.hass, _due, hour=CATALOG_HOUR, minute=CATALOG_MINUTE, second=0
-            )
+            async_track_time_change(self.hass, _due, hour=at.hour, minute=at.minute, second=0)
         )
+
+    async def async_refresh_catalog(self) -> None:
+        """Katalog und Plan sofort neu aus Mealie holen, unabhängig vom Zeitplan."""
+        self._catalog_due = True
+        await self.async_refresh()
+        if not self.last_update_success:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="mealie_unavailable",
+                translation_placeholders={"error": str(self.last_exception or "")},
+            )
 
     async def _call(self, service: str, data: dict[str, Any]) -> dict[str, Any]:
         response = await self.hass.services.async_call(

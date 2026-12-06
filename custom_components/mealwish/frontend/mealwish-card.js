@@ -5,6 +5,8 @@
  *   kids        Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
  *               Bildraster, Beilagen, Wünschen
  *   adults      Bildauswahl, Planen, Heute kochen und offene Wünsche
+ * mealwish-recipe-card: ein Rezept mit Bild, Zutaten und Zubereitung, über recipe_id oder
+ *   entity (Attribut recipe_id); dieselbe Karte zeigt das Rezept-Popup der anderen Karten.
  * mealwish-plan-card:
  *   view: edit (Standard) oder read_only; bei read_only gibt es auch für
  *   Erwachsene keine Knöpfe zum Ändern, ein Tipp öffnet nur das Rezept.
@@ -32,7 +34,6 @@
 const DOMAIN = "mealwish";
 const CHUNK = 24;
 const SIGN_SECONDS = 24 * 3600;
-const RECIPE_URL = "/api/mealwish/recipe";
 const MAX_DAYS = 14;
 const HOLD_MS = 500;
 const DOUBLE_TAP_MS = 250;
@@ -143,11 +144,26 @@ const TEXTS = {
     moveButton: "Move",
     close: "Close",
     recipeLoading: "Loading recipe …",
-    openPdf: "Open PDF in a new tab",
+    details: "Details",
+    servings: "Servings",
+    prepTime: "Prep",
+    cookTime: "Cook",
+    totalTime: "Total",
+    ingredients: "Ingredients",
+    instructions: "Instructions",
+    noDetails: "Mealie has no further details for this recipe.",
+    noRecipeToday: "No meal is planned.",
+    recipeCardName: "MealWish recipe",
+    recipeCardDescription: "A recipe from Mealie with picture, ingredients and instructions.",
+    errRecipe: "Please set recipe_id or entity.",
+    errExpanded: "expanded must be true or false.",
+    edRecipe: "Recipe",
+    edRecipeEntity: "Or recipe from an entity",
+    edRecipeEntityHelp: "An entity with the attribute recipe_id, e.g. the sensor for today's meal. Used when no recipe is picked.",
+    edExpanded: "Show details expanded",
     openMealie: "Open in Mealie",
     noRecipe: "There is no recipe for this meal in Mealie.",
-    recipeUnavailable: "The recipe is not available right now.",
-    recipeFailed: "The recipe could not be loaded. Mealie needs version 3.31 or newer for this.",
+    recipeFailed: "The recipe details could not be loaded from Mealie right now.",
     takeBackConfirm: "Really take back your wish {meal}?",
     takenBack: "Wish {meal} taken back",
     wished: "{meal} wished",
@@ -277,11 +293,26 @@ const TEXTS = {
     moveButton: "Verschieben",
     close: "Schließen",
     recipeLoading: "Rezept wird geladen …",
-    openPdf: "PDF in neuem Tab öffnen",
+    details: "Details",
+    servings: "Portionen",
+    prepTime: "Vorbereitung",
+    cookTime: "Kochen",
+    totalTime: "Gesamt",
+    ingredients: "Zutaten",
+    instructions: "Zubereitung",
+    noDetails: "Mealie hat zu diesem Rezept keine weiteren Angaben.",
+    noRecipeToday: "Es ist kein Gericht geplant.",
+    recipeCardName: "MealWish Rezept",
+    recipeCardDescription: "Ein Rezept aus Mealie mit Bild, Zutaten und Zubereitung.",
+    errRecipe: "Bitte recipe_id oder entity angeben.",
+    errExpanded: "expanded muss true oder false sein.",
+    edRecipe: "Rezept",
+    edRecipeEntity: "Oder Rezept aus einer Entität",
+    edRecipeEntityHelp: "Eine Entität mit dem Attribut recipe_id, z. B. der Sensor für das heutige Gericht. Gilt, wenn kein Rezept gewählt ist.",
+    edExpanded: "Details aufgeklappt zeigen",
     openMealie: "In Mealie öffnen",
     noRecipe: "Zu diesem Gericht gibt es kein Rezept in Mealie.",
-    recipeUnavailable: "Das Rezept ist gerade nicht abrufbar.",
-    recipeFailed: "Das Rezept ließ sich nicht laden. Mealie braucht dafür Version 3.31 oder neuer.",
+    recipeFailed: "Die Rezeptdetails ließen sich gerade nicht aus Mealie laden.",
     takeBackConfirm: "Deinen Wunsch {meal} wirklich zurücknehmen?",
     takenBack: "Wunsch {meal} zurückgenommen",
     wished: "{meal} gewünscht",
@@ -498,6 +529,9 @@ const parseDay = (iso) => {
   return new Date(y, m - 1, d);
 };
 const daysBetween = (fromIso, toIso) => Math.round((parseDay(toIso) - parseDay(fromIso)) / 86400000);
+// Icon vor dem Text eines ha-button (Slot „start“).
+const btnIcon = (icon) => `<ha-icon slot="start" icon="${icon}"></ha-icon>`;
+
 const shortDay = (iso) => {
   const d = parseDay(iso);
   const texts = TEXTS[LANG] ?? TEXTS[FALLBACK];
@@ -843,9 +877,6 @@ class MealWishCard extends HTMLElement {
     dialog.addEventListener(isHaDialog(dialog) ? "closed" : "close", (ev) => {
       if (ev.target !== dialog) return;
       dialog.innerHTML = "";
-      this._recipeToken = null;
-      if (this._blobUrl) URL.revokeObjectURL(this._blobUrl);
-      this._blobUrl = null;
     });
   }
 
@@ -1514,7 +1545,7 @@ class MealWishCard extends HTMLElement {
     if (!day) return;
     const action = this._config[`${kind}_action`];
     if (!action) {
-      if (kind === "tap" && day.meal && this._meal(day.meal)?.recipe) this._openRecipe(day.meal);
+      if (kind === "tap" && day.meal && this._meal(day.meal)) this._openRecipe(day.meal);
       return;
     }
     if (action.action === "none") return;
@@ -1668,67 +1699,37 @@ class MealWishCard extends HTMLElement {
       : `<button class="link" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</button>`;
   }
 
-  // Rezept-Popup: Die PDF kommt über Home Assistant aus Mealie und wird als Blob angezeigt,
-  // damit ein Fehler eine Meldung ergibt statt einer leeren Fläche.
-  async _openRecipe(mealId) {
+  // Rezept-Popup: zeigt die Rezept-Karte (mealwish-recipe-card) im Dialog, unten nur der
+  // Link zum Rezept in Mealie.
+  _openRecipe(mealId) {
     const meal = this._meal(mealId);
     const dialog = this.shadowRoot.getElementById("recipe");
     if (!meal || !dialog) return;
     const meta = [minutesText(meal.minutes), meal.quick ? t("easyLower") : t("elaborateLower")].filter(Boolean).join(" · ");
-    const mealie = meal.mealie
-      ? haButton("secondary", `href="${esc(meal.mealie)}" target="_blank" rel="noopener"`, t("openMealie"))
+    const subtitle = meta;
+    const actions = meal.mealie
+      ? haButton("secondary", `href="${esc(meal.mealie)}" target="_blank" rel="noopener"`, `${btnIcon("mdi:open-in-new")}${t("openMealie")}`)
       : "";
-    const token = Symbol("recipe");
-    this._recipeToken = token;
-    const closeButton = haButton("secondary", "data-close", t("close"));
+    const card = document.createElement(RECIPE_CARD_TAG);
+    card.embedded = true;
+    card.preview = meal;
+    card.setConfig({ recipe_id: meal.id });
+    card.hass = this._hass;
     if (isHaDialog(dialog)) {
-      dialog.width = "large";
+      dialog.width = "medium";
       dialog.headerTitle = meal.name;
-      dialog.headerSubtitle = meta;
-      const pdf = meal.recipe ? haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf")) : "";
+      dialog.headerSubtitle = subtitle;
+      dialog.replaceChildren(card);
+      if (actions) dialog.insertAdjacentHTML("beforeend", `<div class="ractions" slot="footer">${actions}</div>`);
+    } else {
       dialog.innerHTML = `
-        ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
-        <div class="rbody"><div class="rwait">${meal.recipe ? t("recipeLoading") : t("noRecipe")}</div></div>
-        <div class="ractions" slot="footer">${mealie}${pdf}${closeButton}</div>`;
-    } else dialog.innerHTML = `
-      <div class="rhead">${this._img(meal.image, meal.name, "rimg")}
-        <div class="rtitle"><b>${esc(meal.name)}</b><div class="muted">${esc(meta)}</div></div>
-        ${haIconButton("close", "data-close", "mdi:close", t("close"))}</div>
-      ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
-      ${
-        meal.recipe
-          ? `<div class="rbody"><div class="rwait">${t("recipeLoading")}</div></div>
-             <div class="ractions">${mealie}${haButton("secondary pdf", `href="#" target="_blank" rel="noopener" hidden`, t("openPdf"))}${closeButton}</div>`
-          : `<div class="rbody"><div class="rwait">${t("noRecipe")}</div></div>${mealie ? `<div class="ractions">${mealie}</div>` : ""}`
-      }`;
-    this._hydrateImages(dialog);
+        <div class="rhead"><div class="rtitle"><b>${esc(meal.name)}</b><div class="muted">${esc(subtitle)}</div></div>
+          ${haIconButton("close", "data-close", "mdi:close", t("close"))}</div>
+        <div class="rscroll"></div>
+        ${actions ? `<div class="ractions">${actions}</div>` : ""}`;
+      dialog.querySelector(".rscroll").append(card);
+    }
     openDialog(dialog);
-    if (!meal.recipe) return;
-    const wait = dialog.querySelector(".rwait");
-    const url = await this._sign(`${RECIPE_URL}/${meal.id}`);
-    if (this._recipeToken !== token) return;
-    if (!url) {
-      wait.textContent = t("recipeUnavailable");
-      return;
-    }
-    const link = dialog.querySelector(".pdf");
-    link.href = url;
-    link.hidden = false;
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      if (this._recipeToken !== token) return;
-      if (this._blobUrl) URL.revokeObjectURL(this._blobUrl);
-      this._blobUrl = URL.createObjectURL(blob);
-      const frame = document.createElement("iframe");
-      frame.title = meal.name;
-      frame.src = this._blobUrl;
-      wait.replaceWith(frame);
-    } catch (err) {
-      if (this._recipeToken !== token) return;
-      wait.textContent = t("recipeFailed");
-    }
   }
 
   _windowEntity() {
@@ -2090,23 +2091,285 @@ const STYLE = `
   ha-dialog.ask .asktext { padding-top: var(--ha-space-6, 24px); font-size: 1.1em; }
   ha-dialog.pick .paneltitle { padding: 0; font: inherit; display: flex; align-items: center; gap: 8px; min-width: 0; }
   ha-dialog .actions, ha-dialog .ractions { justify-content: flex-end; flex-wrap: wrap; gap: var(--ha-space-3, 12px); padding: var(--ha-space-3, 12px) var(--ha-space-4, 16px) var(--ha-space-4, 16px); border: none; }
-  ha-dialog.recipe .rdesc { padding: 0 0 8px; }
-  ha-dialog.recipe .rbody { height: max(300px, calc(100vh - 300px)); border-radius: 8px; overflow: hidden; }
-  dialog.recipe { border: none; border-radius: 16px; padding: 0; width: min(920px, 96vw); height: min(92vh, 1200px); max-width: 96vw; max-height: 92vh; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 8px 32px rgba(0,0,0,0.35); }
+  dialog.recipe { border: none; border-radius: 16px; padding: 0; width: min(580px, 96vw); max-height: 92vh; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 8px 32px rgba(0,0,0,0.35); }
   dialog.recipe[open] { display: flex; flex-direction: column; }
   dialog.recipe::backdrop { background: rgba(0,0,0,0.5); }
-  .rhead { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--divider-color); }
-  .rimg { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; }
+  .rhead { display: flex; gap: 12px; align-items: center; padding: 12px 16px; }
   .rtitle { flex: 1; min-width: 0; font-size: 1.1em; }
+  .rscroll { overflow: auto; padding: 0 16px 16px; }
   .close { font-size: 1.3em; padding: 4px 8px; }
-  .rdesc { padding: 8px 16px; color: var(--secondary-text-color); }
-  .rbody { flex: 1; display: flex; min-height: 0; background: var(--secondary-background-color, #eee); }
-  .rbody iframe { flex: 1; border: none; width: 100%; height: 100%; background: #fff; }
-  .rwait { margin: auto; padding: 24px; color: var(--secondary-text-color); text-align: center; }
-  .ractions { display: flex; gap: 10px; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--divider-color); }
+  .ractions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--divider-color); }
   .ractions a { color: inherit; text-decoration: none; }
   @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
 `;
+
+
+// --- Rezept-Karte ------------------------------------------------------------------
+// Zeigt ein Rezept: Bild, Titel, Beschreibung und aufklappbare Details (Portionen, Zeiten,
+// Zutaten, Zubereitung) aus Mealie. Auf dem Dashboard mit „recipe_id“ oder „entity“
+// (eine Entität mit dem Attribut recipe_id, z. B. der Sensor für das heutige Gericht);
+// im Rezept-Popup der anderen Karten eingebettet ohne eigenen Rahmen und Titel.
+const RECIPE_CARD_TAG = "mealwish-recipe-card";
+
+const RECIPE_STYLE = `
+  :host { display: block; }
+  ha-card { overflow: hidden; }
+  .wrap { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+  :host([embedded]) .wrap { padding: 0; }
+  .rhero { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--secondary-background-color); }
+  .noimg.rhero { display: flex; align-items: center; justify-content: center; font-size: 2em; color: var(--secondary-text-color); }
+  .rtitle { font-size: 1.2em; font-weight: 500; }
+  .muted { color: var(--secondary-text-color); font-size: 0.9em; }
+  .rdesc { color: var(--secondary-text-color); }
+  .rdetails > summary { cursor: pointer; color: var(--primary-color); font-weight: 500; width: fit-content; }
+  .rcontent { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .rchip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color); font-size: 0.85em; }
+  .sub { font-weight: 600; margin: 4px 0 2px; }
+  ul, ol { margin: 0 0 8px; padding-left: 22px; }
+  li { margin: 2px 0; }
+  li.rsection { list-style: none; margin: 8px 0 2px -22px; font-weight: 600; }
+  .actions { display: flex; justify-content: flex-end; }
+  .actions a { color: inherit; text-decoration: none; }
+  .msg { color: var(--secondary-text-color); padding: 8px 0; }
+`;
+
+class MealWishRecipeCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement(`${RECIPE_CARD_TAG}-editor`);
+  }
+
+  static getStubConfig() {
+    return { entity: "sensor.mealwish_meal_today" };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._recipe = null;
+    this._recipeId = null;
+    this._error = null;
+    this._signed = new Map();
+  }
+
+  // Im Popup: ohne Rahmen, Titel und Mealie-Knopf (die stehen im Dialog).
+  set embedded(value) {
+    this.toggleAttribute("embedded", Boolean(value));
+  }
+
+  get embedded() {
+    return this.hasAttribute("embedded");
+  }
+
+  // Angaben aus dem Katalog, damit Bild und Text sofort stehen, bevor Mealie antwortet.
+  set preview(meal) {
+    this._preview = meal;
+  }
+
+  setConfig(config) {
+    if (!config?.recipe_id && !config?.entity) throw new Error(t("errRecipe"));
+    if (config.expanded !== undefined && typeof config.expanded !== "boolean") throw new Error(t("errExpanded"));
+    this._config = { ...config };
+    this._recipeId = null;
+    if (this._hass) this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    const lang = setLanguage(hass);
+    if (lang !== this._lang) {
+      this._lang = lang;
+      this._render();
+    }
+    this._update();
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  getCardSize() {
+    return 8;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 4 };
+  }
+
+  _currentId() {
+    if (this._config?.recipe_id) return String(this._config.recipe_id);
+    const state = this._config?.entity ? this._hass?.states?.[this._config.entity] : null;
+    return state?.attributes?.recipe_id ? String(state.attributes.recipe_id) : null;
+  }
+
+  _update() {
+    const id = this._currentId();
+    if (id === this._recipeId) return;
+    this._recipeId = id;
+    this._recipe = null;
+    this._error = null;
+    this._render();
+    if (id) this._load(id);
+  }
+
+  async _load(id) {
+    try {
+      const res = await this._hass.callWS({
+        type: "call_service",
+        domain: DOMAIN,
+        service: "get_recipe",
+        service_data: { recipe_id: id },
+        return_response: true,
+      });
+      if (this._recipeId !== id) return;
+      this._recipe = res?.response ?? null;
+    } catch (err) {
+      if (this._recipeId !== id) return;
+      this._error = err?.message || String(err);
+    }
+    this._render();
+  }
+
+  _sign(path) {
+    let promise = this._signed.get(path);
+    if (!promise) {
+      promise = this._hass
+        .callWS({ type: "auth/sign_path", path, expires: SIGN_SECONDS })
+        .then((res) => this._hass.hassUrl(res.path))
+        .catch(() => null);
+      this._signed.set(path, promise);
+    }
+    return promise;
+  }
+
+  _render() {
+    if (!this._config) return;
+    const meal = this._recipe ?? (this._preview && this._preview.id === this._recipeId ? this._preview : null);
+    let body;
+    if (!this._recipeId) {
+      body = `<div class="msg">${t("noRecipeToday")}</div>`;
+    } else if (!meal) {
+      body = `<div class="msg">${this._error ? esc(this._error) : t("recipeLoading")}</div>`;
+    } else {
+      const image = meal.image_large || meal.image;
+      const meta = [minutesText(meal.minutes), meal.quick === true ? t("easyLower") : meal.quick === false ? t("elaborateLower") : ""]
+        .filter(Boolean)
+        .join(" · ");
+      const head = this.embedded
+        ? ""
+        : `<div><div class="rtitle">${esc(meal.name)}</div>${meta ? `<div class="muted">${esc(meta)}</div>` : ""}</div>`;
+      const open = this._config.expanded === false ? "" : " open";
+      const details = this._recipe
+        ? this._recipe.details
+          ? this._detailsHtml(this._recipe.details)
+          : `<div class="msg">${t("recipeFailed")}</div>`
+        : `<div class="msg">${this._error ? esc(this._error) : t("recipeLoading")}</div>`;
+      const mealie =
+        !this.embedded && meal.mealie
+          ? `<div class="actions">${haButton("secondary", `href="${esc(meal.mealie)}" target="_blank" rel="noopener"`, `${btnIcon("mdi:open-in-new")}${t("openMealie")}`)}</div>`
+          : "";
+      body = `
+        ${image ? `<img class="rhero" data-src="${esc(image)}" alt="${esc(meal.name)}">` : ""}
+        ${head}
+        ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
+        <details class="rdetails"${open}><summary>${t("details")}</summary><div class="rcontent">${details}</div></details>
+        ${mealie}`;
+    }
+    const wrap = `<div class="wrap">${body}</div>`;
+    this.shadowRoot.innerHTML = `<style>${RECIPE_STYLE}</style>${this.embedded ? wrap : `<ha-card>${wrap}</ha-card>`}`;
+    this.shadowRoot.querySelectorAll("img[data-src]").forEach((img) => {
+      this._sign(img.dataset.src).then((url) => {
+        if (url) img.src = url;
+      });
+    });
+  }
+
+  _detailsHtml(details) {
+    const duration = (value) => (typeof value === "number" ? minutesText(value) : value ? String(value) : "");
+    const chips = [
+      [t("servings"), details.servings],
+      [t("prepTime"), duration(details.prep_time)],
+      [t("cookTime"), duration(details.cook_time)],
+      [t("totalTime"), duration(details.total_time)],
+    ]
+      .filter(([, value]) => value)
+      .map(([label, value]) => `<span class="rchip">${esc(label)}: ${esc(value)}</span>`)
+      .join("");
+    const lines = (text) => esc(text).replace(/\n/g, "<br>");
+    const list = (items, tag) =>
+      `<${tag}>${items
+        .map(
+          (item) =>
+            `${item.section ? `<li class="rsection">${esc(item.section)}</li>` : ""}${item.text ? `<li>${lines(item.text)}</li>` : ""}`,
+        )
+        .join("")}</${tag}>`;
+    const ingredients = details.ingredients?.length ? `<div class="sub">${t("ingredients")}</div>${list(details.ingredients, "ul")}` : "";
+    const steps = details.instructions?.length ? `<div class="sub">${t("instructions")}</div>${list(details.instructions, "ol")}` : "";
+    const html = `${chips ? `<div class="rchips">${chips}</div>` : ""}${ingredients}${steps}`;
+    return html || `<div class="msg">${t("noDetails")}</div>`;
+  }
+}
+
+const RECIPE_EDITOR_LABELS = { recipe_id: "edRecipe", entity: "edRecipeEntity", expanded: "edExpanded" };
+const RECIPE_EDITOR_HELP = { entity: "edRecipeEntityHelp" };
+
+class MealWishRecipeCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._render();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    const lang = setLanguage(hass);
+    if (this._form && lang !== this._lang) {
+      this._lang = lang;
+      this._form.schema = this._schema();
+    }
+    if (this._form) this._form.hass = hass;
+    // Auswahl der Rezepte aus dem Katalog von mealwish.get_catalog.
+    if (first) {
+      loadSituation(hass)
+        .then((res) => {
+          const data = res?.response ?? {};
+          this._options = [...(data.meals ?? []), ...(data.sides ?? [])].map((m) => ({ value: m.id, label: m.name }));
+          if (this._form) this._form.schema = this._schema();
+        })
+        .catch(() => {});
+    }
+  }
+
+  _schema() {
+    return [
+      { name: "recipe_id", selector: { select: { mode: "dropdown", custom_value: true, options: this._options ?? [] } } },
+      { name: "entity", selector: { entity: { domain: "sensor" } } },
+      { name: "expanded", default: true, selector: { boolean: {} } },
+    ];
+  }
+
+  _render() {
+    if (!this._form) {
+      this._form = document.createElement("ha-form");
+      this._lang = LANG;
+      this._form.computeLabel = (s) => t(RECIPE_EDITOR_LABELS[s.name]);
+      this._form.computeHelper = (s) => (RECIPE_EDITOR_HELP[s.name] ? t(RECIPE_EDITOR_HELP[s.name]) : undefined);
+      this._form.addEventListener("value-changed", (ev) => this._update(ev.detail.value));
+      this.appendChild(this._form);
+    }
+    this._form.schema = this._schema();
+    if (this._hass) this._form.hass = this._hass;
+    this._form.data = { expanded: true, ...this._config };
+  }
+
+  _update(value) {
+    const config = { ...value };
+    for (const key of ["recipe_id", "entity"]) if (!config[key]) delete config[key];
+    if (config.expanded === true) delete config.expanded;
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+}
 
 class MealWishPlanCard extends MealWishCard {
   static fixedMode = "plan";
@@ -2117,6 +2380,8 @@ if (!customElements.get("mealwish-card")) {
   customElements.define("mealwish-card-editor", MealWishCardEditor);
   customElements.define("mealwish-plan-card", MealWishPlanCard);
   customElements.define("mealwish-plan-card-editor", MealWishPlanCardEditor);
+  customElements.define(RECIPE_CARD_TAG, MealWishRecipeCard);
+  customElements.define(`${RECIPE_CARD_TAG}-editor`, MealWishRecipeCardEditor);
   window.customCards = window.customCards || [];
   window.customCards.push(
     {
@@ -2130,6 +2395,13 @@ if (!customElements.get("mealwish-card")) {
       type: "mealwish-plan-card",
       name: t("planCardName"),
       description: t("planCardDescription"),
+      preview: false,
+      documentationURL: "https://github.com/wassy92x/hass_mealwish",
+    },
+    {
+      type: RECIPE_CARD_TAG,
+      name: t("recipeCardName"),
+      description: t("recipeCardDescription"),
       preview: false,
       documentationURL: "https://github.com/wassy92x/hass_mealwish",
     },

@@ -20,6 +20,13 @@ wish:
       selector:
         date:
 get_catalog:
+refresh_catalog:
+get_recipe:
+  fields:
+    recipe_id:
+      required: true
+      selector:
+        text:
 plan_meal:
   fields:
     recipe_id:

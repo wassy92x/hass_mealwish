@@ -21,6 +21,7 @@ from .data import MealWishConfigEntry
 from .image_proxy import async_recipe_page_base, image_path
 from .manager import as_date
 from .models import PlanningState, Wish, side_list
+from .recipe_details import async_recipe
 from .rules import RuleError, add_wish
 
 SERVICE_GET_CATALOG = "get_catalog"
@@ -35,6 +36,8 @@ SERVICE_PLAN_MEAL = "plan_meal"
 SERVICE_COOK_TODAY = "cook_today"
 SERVICE_CLEAR_DAY = "clear_day"
 SERVICE_MOVE_MEAL = "move_meal"
+SERVICE_REFRESH_CATALOG = "refresh_catalog"
+SERVICE_GET_RECIPE = "get_recipe"
 ATTR_NEW_DATE = "new_date"
 
 # Beilagen: eine ID oder eine Liste, beliebig viele.
@@ -58,6 +61,8 @@ CLEAR_DAY_SCHEMA = vol.Schema({vol.Required(ATTR_DATE): cv.date})
 MOVE_MEAL_SCHEMA = vol.Schema(
     {vol.Required(ATTR_DATE): cv.date, vol.Optional(ATTR_NEW_DATE): vol.Any(None, "", cv.date)}
 )
+
+GET_RECIPE_SCHEMA = vol.Schema({vol.Required(ATTR_RECIPE): cv.string})
 
 WISH_SCHEMA = vol.Schema(
     {
@@ -215,6 +220,23 @@ def async_setup_services(hass: HomeAssistant) -> None:
             as_date(call.data.get(ATTR_NEW_DATE)),
         )
 
+    async def refresh_catalog(call: ServiceCall) -> None:
+        # Rezepte und Speiseplan sofort aus Mealie; danach gleicht die Integration wie nach
+        # jedem Abruf Wünsche und geplante Gerichte ab.
+        await _loaded_entry(call.hass).runtime_data.coordinator.async_refresh_catalog()
+
+    async def get_recipe(call: ServiceCall) -> ServiceResponse:
+        entry = _loaded_entry(call.hass)
+        return await async_recipe(call.hass, entry, call.data[ATTR_RECIPE])
+
+    hass.services.async_register(DOMAIN, SERVICE_REFRESH_CATALOG, refresh_catalog)
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_RECIPE,
+        get_recipe,
+        schema=GET_RECIPE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     hass.services.async_register(DOMAIN, SERVICE_PLAN_MEAL, plan_meal, schema=PLAN_MEAL_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_COOK_TODAY, cook_today, schema=COOK_TODAY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_DAY, clear_day, schema=CLEAR_DAY_SCHEMA)

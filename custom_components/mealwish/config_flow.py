@@ -26,6 +26,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
+    TimeSelector,
 )
 
 from .const import (
@@ -33,6 +34,8 @@ from .const import (
     CONF_ABSENCE_TO,
     CONF_ADULTS,
     CONF_BLOCK_DAYS,
+    CONF_CATALOG_TIME,
+    CONF_CLEANUP_TIME,
     CONF_HISTORY_DAYS,
     CONF_KIDS,
     CONF_MAX_ELABORATE,
@@ -43,9 +46,11 @@ from .const import (
     CONF_MEALIE_URL,
     CONF_QUICK_CRITERIA,
     CONF_QUICK_MINUTES,
+    CONF_REPLAN_TIME,
     CONF_TAG_QUICK,
     CONF_TAG_SIDE,
     CONF_TAG_SIDE_PREFIX,
+    CONF_UPDATE_MINUTES,
     CONF_WINDOW_DAYS,
     DEFAULT_OPTIONS,
     DOMAIN,
@@ -73,6 +78,8 @@ CRITERIA_SELECTOR = SelectSelector(
 # Reihenfolge im Formular: erst Speiseplan und Wünsche, dann die Zeiträume.
 PLAN_NUMBERS = (CONF_WINDOW_DAYS, CONF_MAX_WISHES, CONF_MAX_QUICK, CONF_MAX_ELABORATE)
 TIME_NUMBERS = (CONF_BLOCK_DAYS, CONF_HISTORY_DAYS)
+# Nächtliche Arbeiten: Rezeptkatalog holen, neu planen, aufräumen.
+SCHEDULE_TIMES = (CONF_CATALOG_TIME, CONF_REPLAN_TIME, CONF_CLEANUP_TIME)
 
 
 def _mealie_selector(hass: HomeAssistant) -> SelectSelector:
@@ -231,6 +238,7 @@ class MealWishOptionsFlow(OptionsFlow):
                     # Präfix bewusst nicht kürzen: das Leerzeichen nach dem Doppelpunkt gehört dazu.
                     CONF_TAG_SIDE_PREFIX: user_input[CONF_TAG_SIDE_PREFIX],
                     **numbers,
+                    **{key: user_input[key] for key in SCHEDULE_TIMES},
                 }
                 if mealie_url:
                     options[CONF_MEALIE_URL] = mealie_url
@@ -259,7 +267,9 @@ class MealWishOptionsFlow(OptionsFlow):
         fields |= {
             vol.Required(CONF_TAG_SIDE): TEXT_SELECTOR,
             vol.Required(CONF_TAG_SIDE_PREFIX): TEXT_SELECTOR,
+            vol.Required(CONF_UPDATE_MINUTES): _number_selector(CONF_UPDATE_MINUTES),
         }
+        fields |= {vol.Required(key): TimeSelector() for key in SCHEDULE_TIMES}
         # Ältere Einträge kennen neue Optionen noch nicht: dann die Vorgaben anzeigen.
         suggested = user_input or {**DEFAULT_OPTIONS, **self.config_entry.options}
         return self.async_show_form(

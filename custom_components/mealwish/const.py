@@ -39,6 +39,11 @@ QUICK_CRITERIA: Final = (QUICK_BY_DURATION, QUICK_BY_TAG)
 CONF_BLOCK_DAYS: Final = "block_days"
 CONF_WINDOW_DAYS: Final = "window_days"
 CONF_HISTORY_DAYS: Final = "history_days"
+# Abgleich mit Mealie: Speiseplan alle n Minuten, Rezeptkatalog und nächtliche Arbeiten zur Uhrzeit.
+CONF_UPDATE_MINUTES: Final = "update_minutes"
+CONF_CATALOG_TIME: Final = "catalog_time"
+CONF_REPLAN_TIME: Final = "replan_time"
+CONF_CLEANUP_TIME: Final = "cleanup_time"
 
 DEFAULT_TAG_QUICK: Final = "Schnell"
 DEFAULT_TAG_SIDE: Final = "Beilage"
@@ -51,6 +56,10 @@ DEFAULT_QUICK_MINUTES: Final = 30
 DEFAULT_BLOCK_DAYS: Final = 14
 DEFAULT_WINDOW_DAYS: Final = 7
 DEFAULT_HISTORY_DAYS: Final = 180
+DEFAULT_UPDATE_MINUTES: Final = 15
+DEFAULT_CATALOG_TIME: Final = "03:00:00"
+DEFAULT_REPLAN_TIME: Final = "00:05:00"
+DEFAULT_CLEANUP_TIME: Final = "03:15:00"
 
 DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_TAG_QUICK: DEFAULT_TAG_QUICK,
@@ -64,6 +73,10 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_BLOCK_DAYS: DEFAULT_BLOCK_DAYS,
     CONF_WINDOW_DAYS: DEFAULT_WINDOW_DAYS,
     CONF_HISTORY_DAYS: DEFAULT_HISTORY_DAYS,
+    CONF_UPDATE_MINUTES: DEFAULT_UPDATE_MINUTES,
+    CONF_CATALOG_TIME: DEFAULT_CATALOG_TIME,
+    CONF_REPLAN_TIME: DEFAULT_REPLAN_TIME,
+    CONF_CLEANUP_TIME: DEFAULT_CLEANUP_TIME,
 }
 
 # Grenzen für die Eingabefelder
@@ -75,6 +88,7 @@ LIMITS: Final[dict[str, tuple[int, int]]] = {
     CONF_BLOCK_DAYS: (0, 60),
     CONF_WINDOW_DAYS: (1, 14),
     CONF_HISTORY_DAYS: (30, 365),
+    CONF_UPDATE_MINUTES: (1, 240),
 }
 
 MEALIE_DOMAIN: Final = "mealie"
@@ -89,13 +103,6 @@ CARD_DAYS_MAX: Final = 14
 
 # Liste der geplanten Gerichte.
 WINDOW_ENTITY_ID: Final = "todo.planned_meals"
-PLAN_UPDATE_INTERVAL: Final = timedelta(minutes=15)
-CATALOG_HOUR: Final = 3
-CATALOG_MINUTE: Final = 0
-CLEANUP_HOUR: Final = 3
-REPLAN_HOUR: Final = 0
-REPLAN_MINUTE: Final = 5
-CLEANUP_MINUTE: Final = 15
 
 # Reparatur-Hinweise
 ISSUE_MEALIE_UNAVAILABLE: Final = "mealie_unavailable"
@@ -104,8 +111,6 @@ ISSUE_RECIPE_LIMIT: Final = "recipe_limit"
 
 # Bild-Durchleitung
 IMAGE_URL_BASE: Final = "/api/mealwish/image"
-# Rezept als PDF aus Mealie (gibt es ab Mealie 3.31)
-RECIPE_URL_BASE: Final = "/api/mealwish/recipe"
 IMAGE_SIZES: Final[dict[str, str]] = {"small": "min-original.webp", "large": "original.webp"}
 IMAGE_CACHE_SIZE: Final = 300
 IMAGE_TOKEN_INTERVAL: Final = timedelta(minutes=5)

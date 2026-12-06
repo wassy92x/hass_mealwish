@@ -57,7 +57,11 @@
           "history_days": "Period for “popular” (days)",
           "max_quick": "Of which easy meals",
           "quick_criteria": "Recognise easy meals by",
-          "quick_minutes": "Maximum time for easy meals (minutes)"
+          "quick_minutes": "Maximum time for easy meals (minutes)",
+          "update_minutes": "Sync with Mealie every (minutes)",
+          "catalog_time": "Time to fetch the recipe catalog",
+          "replan_time": "Time to replan",
+          "cleanup_time": "Time to clean up"
         },
         "data_description": {
           "kids": "Removing a kid also deletes their wishes.",
@@ -72,7 +76,11 @@
           "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
           "max_quick": "How many open wishes may be easy meals.",
           "max_elaborate": "How many open wishes may be elaborate meals.",
-          "history_days": "How far back wishes and cooking are counted."
+          "history_days": "How far back wishes and cooking are counted.",
+          "update_minutes": "How often the meal plan is fetched from Mealie and matched with wishes and planned meals.",
+          "catalog_time": "Once a day, recipes, tags and side dishes are fetched from Mealie. The action “Refresh recipe catalog” does this right away.",
+          "replan_time": "Once a day, the planned meals are rebuilt for the new day.",
+          "cleanup_time": "Once a day, old wishes and past entries are removed."
         }
       }
     },
@@ -236,12 +244,29 @@
     },
     "too_many_quick": {
       "message": "You already have {max} easy wishes. Pick an elaborate meal or withdraw an easy wish."
+    },
+    "recipe_unavailable": {
+      "message": "The recipe cannot be fetched from Mealie right now."
     }
   },
   "services": {
     "get_catalog": {
       "name": "Get catalog",
       "description": "Returns all meals and side dishes with image addresses, categories, last cooked date and blocks. Used by the dashboard card."
+    },
+    "refresh_catalog": {
+      "name": "Refresh recipe catalog",
+      "description": "Fetches recipes, tags and side dishes as well as the meal plan from Mealie right away, independent of the automatic schedule, and then matches wishes and planned meals."
+    },
+    "get_recipe": {
+      "name": "Get recipe",
+      "description": "Returns servings, times, ingredients and instructions of a recipe from the catalog, fetched from Mealie.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe",
+          "description": "ID of the recipe in Mealie."
+        }
+      }
     },
     "wish": {
       "name": "Wish",

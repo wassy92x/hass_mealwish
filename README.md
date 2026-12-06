@@ -11,10 +11,11 @@ rolling meal plan for the next days and pictures from Mealie.
   - `sensor.mealwish_meal_today` (meal today) with picture
   - `sensor.wishes_left_<person>` (wishes left) per kid: free wishes, of which easy and elaborate
   - Sensors and to-do lists show the icon `mdi:food-fork-drink`
-  - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `clear_day`, `move_meal`, `get_catalog`
+  - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `clear_day`, `move_meal`, `get_catalog`,
+    `refresh_catalog` (fetches recipes and the meal plan from Mealie right away), `get_recipe`
+    (picture, servings, times, ingredients and instructions of a recipe)
   - Device triggers “Meal added to the planned meals”, “Wish fulfilled”, “Cooked today”
-  - Pictures and recipes from Mealie passed through Home Assistant (recipe as PDF, Mealie 3.31
-    or newer)
+  - Pictures and recipes from Mealie passed through Home Assistant
   - After a restart, even after days without Home Assistant, the integration syncs with Mealie
     right away: whatever was entered in Mealie during the break fulfils matching wishes, and
     past wish days are cleared.
@@ -33,9 +34,13 @@ rolling meal plan for the next days and pictures from Mealie.
     again in the kids card. With `view: read_only` (“View only” in the card settings) the
     card shows no buttons for changes, not even to adults; the default is `edit`. `title`
     sets a heading.
+  - `custom:mealwish-recipe-card`: one recipe with picture, description and expandable details
+    (servings, times, ingredients, instructions) and a link to Mealie. Set `recipe_id`, or
+    `entity` for an entity with the attribute `recipe_id`, e.g. `sensor.mealwish_meal_today`
+    for today's meal. `expanded: false` shows the details collapsed.
   - In the meal grid, easy and quick meals are marked with a rabbit.
-  - Tapping the “i” of a meal opens the recipe as a PDF in a popup, with a link to the recipe
-    page in Mealie
+  - Tapping the “i” of a meal or a day in the meal plan opens the recipe card in a popup, with
+    a link to Mealie
   - Language: cards, editor and generated texts are available in English and German. The
     cards follow the user's language, descriptions in to-do lists and the sensor state follow
     the system language; if a language is missing, English is used.
@@ -80,6 +85,9 @@ Under “Configure” you can change:
   Mealie, otherwise preparation plus cooking time; recipes without a readable duration count
   as elaborate.
 - Block after cooking and period for “Popular” (default 180 days)
+- Sync with Mealie: how often the meal plan is fetched (default every 15 minutes) and the times
+  for the nightly jobs: fetching the recipe catalog (03:00), replanning (00:05) and cleaning up
+  (03:15). `mealwish.refresh_catalog` fetches the catalog at any time.
 - Tags for side dishes: recipes with the tag `Beilage` are side dishes; a meal with the tag
   `Beilage: <name of the side dish>` offers that side dish (both configurable)
 
