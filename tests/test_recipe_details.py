@@ -2,24 +2,15 @@
 
 from __future__ import annotations
 
-from http import HTTPStatus
-
 import pytest
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.mealwish.const import DOMAIN
-from custom_components.mealwish.recipe_details import (
-    async_recipe_details,
-    ingredient_text,
-    parse_recipe_details,
-)
+from custom_components.mealwish.recipe_details import ingredient_text, parse_recipe_details
 
-from .conftest import MEALIE_HOST, MEALIE_TOKEN, NUDELN
-
-MEALIE_RECIPE = f"{MEALIE_HOST}/api/recipes/nudeln-mit-sosse"
+from .conftest import NUDELN, FakeMealie, default_recipes, recipe
 
 # Erfundenes Rezept im Format der Mealie-API.
 RECIPE = {
@@ -73,6 +64,20 @@ def test_parse_recipe_details_sparse() -> None:
     assert ingredient_text({"quantity": 0.5, "food": "Zitrone"}) == "0.5 Zitrone"
 
 
+def test_parse_get_recipe() -> None:
+    """Die Felder von mealie.get_recipe (snake_case, ingredients/instructions)."""
+    details = parse_recipe_details(
+        {
+            "recipe_servings": 2,
+            "ingredients": [{"title": "", "display": "1 Glas Kichererbsen"}],
+            "instructions": [{"title": None, "text": "Pürieren."}],
+        }
+    )
+    assert details["servings"] == "2"
+    assert details["ingredients"] == [{"section": None, "text": "1 Glas Kichererbsen"}]
+    assert details["instructions"] == [{"section": None, "text": "Pürieren."}]
+
+
 async def _get_recipe(hass: HomeAssistant, recipe_id: str) -> dict:
     return await hass.services.async_call(
         DOMAIN, "get_recipe", {"recipe_id": recipe_id}, blocking=True, return_response=True
@@ -80,38 +85,40 @@ async def _get_recipe(hass: HomeAssistant, recipe_id: str) -> dict:
 
 
 async def test_get_recipe(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
 ) -> None:
-    """Die Aktion holt das Rezept mit dem Token der Mealie-Integration über den Slug."""
-    aioclient_mock.get(MEALIE_RECIPE, json=RECIPE)
+    """Die Aktion holt das Rezept live über mealie.get_recipe."""
+    fake_mealie.details[NUDELN] = {
+        "recipe_servings": 4,
+        "ingredients": [{"title": "Soße", "display": "400 g Tomaten"}],
+    }
     response = await _get_recipe(hass, NUDELN)
     assert response["id"] == NUDELN
     assert response["name"]
     assert response["image_large"].startswith(f"/api/mealwish/image/{NUDELN}/large")
     assert response["details"]["servings"] == "4"
     assert response["details"]["ingredients"][0] == {"section": "Soße", "text": "400 g Tomaten"}
-    _method, _url, _data, headers = aioclient_mock.mock_calls[0]
-    assert headers == {"Authorization": f"Bearer {MEALIE_TOKEN}"}
+    assert any(n == "get_recipe" and d["recipe_id"] == NUDELN for n, d in fake_mealie.calls)
+
+
+async def test_get_recipe_new(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """Ein Rezept, das erst nach dem letzten Abruf in Mealie angelegt wurde, geht auch."""
+    fake_mealie.recipes = [*default_recipes(), recipe("neu", "Neues Gericht")]
+    response = await _get_recipe(hass, "neu")
+    assert response["name"] == "Neues Gericht"
+    assert sum(1 for name, _ in fake_mealie.calls if name == "get_recipes") == 1
 
 
 async def test_get_recipe_errors(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
 ) -> None:
-    """Unbekannte Rezepte fragen Mealie nicht; antwortet Mealie nicht, fehlen nur die Details."""
+    """Unbekannte Rezepte melden einen Fehler; antwortet Mealie nicht, fehlen nur die Details."""
     with pytest.raises(ServiceValidationError):
         await _get_recipe(hass, "unbekannt")
-    assert aioclient_mock.call_count == 0
 
-    aioclient_mock.get(MEALIE_RECIPE, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+    fake_mealie.error = "boom"
     response = await _get_recipe(hass, NUDELN)
     assert response["name"]
     assert response["details"] is None
-
-
-async def test_recipe_details_error(
-    hass: HomeAssistant, loaded_entry: MockConfigEntry, aioclient_mock: AiohttpClientMocker
-) -> None:
-    """Der Abruf der Details selbst meldet Fehler von Mealie."""
-    aioclient_mock.get(MEALIE_RECIPE, status=HTTPStatus.INTERNAL_SERVER_ERROR)
-    with pytest.raises(HomeAssistantError):
-        await async_recipe_details(hass, loaded_entry, NUDELN)

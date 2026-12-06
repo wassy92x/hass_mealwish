@@ -7,7 +7,7 @@ from datetime import datetime
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -21,7 +21,6 @@ from .const import (
     CONF_HISTORY_DAYS,
     CONF_KIDS,
     CONF_MEALIE_ENTRY_ID,
-    CONF_REPLAN_TIME,
     DEFAULT_HISTORY_DAYS,
     DOMAIN,
     ISSUE_MEALIE_UNAVAILABLE,
@@ -74,25 +73,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> 
     )
     manager = PlanningManager(hass, entry)
     entry.runtime_data.manager = manager
-    coordinator.async_start_catalog_schedule()
 
-    @callback
-    def _after_fetch() -> None:
-        # Abgleich mit Mealie und Neuplanung nach jedem Abruf.
-        if coordinator.last_update_success:
-            entry.async_create_task(hass, manager.async_sync(), "mealwish_sync")
+    # Nach jedem Lesen des Speiseplans und jeder Änderung: neu erfüllte Wünsche melden.
+    entry.async_on_unload(coordinator.async_add_listener(manager.async_check_fulfilled))
+    entry.async_on_unload(store.async_add_listener(manager.async_check_fulfilled))
+    manager.async_check_fulfilled()
 
-    entry.async_on_unload(coordinator.async_add_listener(_after_fetch))
-
-    replan = schedule_time(entry.options, CONF_REPLAN_TIME)
     cleanup = schedule_time(entry.options, CONF_CLEANUP_TIME)
-
-    async def _replan(_now: datetime) -> None:
-        await manager.async_sync()
-
-    entry.async_on_unload(
-        async_track_time_change(hass, _replan, hour=replan.hour, minute=replan.minute, second=0)
-    )
 
     async def _nightly(_now: datetime) -> None:
         await async_clean_up(entry)
@@ -110,9 +97,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: MealWishConfigEntry) -> 
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    # Nach einem Neustart sofort nachholen, was nachts versäumt wurde, und abgleichen.
+    # Nach einem Neustart sofort nachholen, was nachts versäumt wurde.
     await async_clean_up(entry)
-    await manager.async_sync()
     return True
 
 
@@ -137,7 +123,7 @@ async def _async_forget_removed_kids(store: PlanningStore, kids: list[str]) -> N
     """Daten von Kindern löschen, die unter „Konfigurieren“ entfernt wurden."""
     current = set(kids)
     state = store.state
-    known = {wish.person for wish in state.wishes} | set(state.wait_start)
+    known = {wish.person for wish in state.wishes}
     removed = known - current
     if not removed:
         return
@@ -151,10 +137,18 @@ async def _async_forget_removed_kids(store: PlanningStore, kids: list[str]) -> N
 
 
 async def async_clean_up(entry: MealWishConfigEntry) -> None:
-    """Nachts: erfüllte Wünsche nach dem Lernzeitraum und abgelaufene Streichungen löschen."""
+    """Nachts: Gekochtes festhalten, alte erfüllte Wünsche und Erledigtes löschen.
+
+    Braucht einen frisch gelesenen Speiseplan; antwortet Mealie nicht, bleibt alles, wie es ist.
+    """
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_refresh()
+    if not coordinator.last_update_success or coordinator.data is None:
+        return
     store = entry.runtime_data.store
     history_days = int(entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))
-    now = dt_util.now()
+    plan = coordinator.data.plan
+    today = dt_util.now().date()
     # Erst ohne Speichern prüfen, damit nicht jede Nacht unnötig geschrieben wird.
-    if clean_up(store.state.copy(), now, history_days):
-        await store.async_update(lambda draft: clean_up(draft, now, history_days))
+    if clean_up(store.state.copy(), plan, today, history_days):
+        await store.async_update(lambda draft: clean_up(draft, plan, today, history_days))

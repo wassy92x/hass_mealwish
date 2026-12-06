@@ -1,11 +1,12 @@
-"""Wunschlisten der Kinder und das Fenster als To-do-Listen.
+"""Wunschlisten der Kinder und die geplanten Gerichte ohne Tag als To-do-Listen.
 
-Die Listen sind aus dem Speicher abgeleitet und werden nach jeder Änderung neu geschrieben.
+Die Listen sind aus Speicher und Speiseplan abgeleitet und werden nach jeder Änderung und
+jedem Lesen des Speiseplans neu geschrieben.
 
-* Wunschlisten: HA bietet nur das Löschen an. Gelöscht werden dürfen nur offene Wünsche,
-  die noch nicht im Fenster stehen.
-* Fenster: Abhaken heißt heute gekocht, Löschen heißt streichen; beides nur für Erwachsene.
-  Umbenennen wird abgelehnt.
+* Wunschlisten: offen, solange das Gericht weder in Mealie noch ohne Tag geplant ist;
+  sonst erledigt. HA bietet nur das Löschen an; gelöscht werden dürfen nur offene Wünsche.
+* Geplante Gerichte ohne Tag: Abhaken heißt heute gekocht, Löschen heißt streichen;
+  beides nur für Erwachsene. Umbenennen wird abgelehnt.
 """
 
 from __future__ import annotations
@@ -24,12 +25,12 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .access import as_service_error, resolve_actor
+from .access import as_service_error, resolve_actor, rule_context
 from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
 from .coordinator import MealieCoordinator
 from .data import MealWishConfigEntry
-from .models import Origin, PlanningState, WishStatus
-from .rules import RuleError, remove_wishes
+from .models import PlanningState
+from .rules import RuleError, planned_meals, remove_wishes, scheduled_on
 from .texts import join_names, text
 
 PARALLEL_UPDATES = 0
@@ -101,11 +102,15 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
                 return None
             return (catalog.name_of(recipe_id) if catalog else None) or recipe_id
 
+        plan = data.plan if data else []
+        waiting = {meal.recipe_id for meal in planned_meals(state, plan)}
         own = [wish for wish in state.wishes if wish.person == self._kid]
-        open_ = sorted((w for w in own if w.status is WishStatus.OPEN), key=lambda w: w.created)
-        done = sorted(
-            (w for w in own if w.status is WishStatus.FULFILLED),
-            key=lambda w: w.fulfilled_at or w.created,
+        day_of = {wish.uid: scheduled_on(wish, plan) for wish in own}
+        done = {w.uid for w in own if day_of[w.uid] is not None or w.recipe_id in waiting}
+        open_ = sorted((w for w in own if w.uid not in done), key=lambda w: w.created)
+        closed = sorted(
+            (w for w in own if w.uid in done),
+            key=lambda w: (day_of[w.uid] or w.created.date(), w.created),
             reverse=True,
         )
         return [
@@ -115,14 +120,13 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
                 description=text(self.hass, "with", sides=sides)
                 if (sides := join_names(self.hass, (name(s) for s in wish.side_ids)))
                 else None,
-                status=TodoItemStatus.NEEDS_ACTION
-                if wish.status is WishStatus.OPEN
-                else TodoItemStatus.COMPLETED,
-                completed=wish.fulfilled_at,
+                status=TodoItemStatus.COMPLETED
+                if wish.uid in done
+                else TodoItemStatus.NEEDS_ACTION,
                 # Der Wunschtag erscheint in HA als Fälligkeit; nur ein Hinweis.
-                due=wish.day if wish.status is WishStatus.OPEN else None,
+                due=wish.day if wish.uid not in done else None,
             )
-            for wish in (*open_, *done)
+            for wish in (*open_, *closed)
         ]
 
     async def async_delete_todo_items(self, uids: list[str]) -> None:
@@ -131,18 +135,19 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         if not actor.may_act_for(self._kid):
             raise as_service_error(RuleError("not_own_wish"))
 
-        def mutate(draft: PlanningState) -> None:
-            remove_wishes(draft, uids, person=self._kid)
-
         try:
+            ctx = rule_context(self._entry)
+
+            def mutate(draft: PlanningState) -> None:
+                remove_wishes(draft, ctx, uids, person=self._kid)
+
             await self._entry.runtime_data.store.async_update(mutate)
         except RuleError as err:
             raise as_service_error(err) from err
-        await self._entry.runtime_data.manager.async_replan()
 
 
 class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
-    """Inhalt des Fensters mit Herkunft; der Zustand ist die Belegung."""
+    """Gerichte, die Erwachsene ohne Tag geplant haben."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "planned_meals"
@@ -152,7 +157,7 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
     )
 
     def __init__(self, entry: MealWishConfigEntry) -> None:
-        """Fenster-Liste anlegen."""
+        """Liste anlegen."""
         super().__init__(entry.runtime_data.coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_planned_meals"
@@ -168,17 +173,17 @@ class WindowListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
 
     @property
     def available(self) -> bool:
-        """Das Fenster steht im eigenen Speicher."""
+        """Ob ein Gericht schon einen Tag hat, steht im Speiseplan."""
         return self.coordinator.data is not None
 
     @property
     def todo_items(self) -> list[TodoItem]:
-        """Feste Gerichte zuerst, dann in der Reihenfolge, in der sie hineinkamen."""
+        """In der Reihenfolge, in der sie geplant wurden."""
         runtime = self._entry.runtime_data
         catalog = self.coordinator.data.catalog
         entries = sorted(
-            runtime.store.state.window,
-            key=lambda e: (e.origin is not Origin.FIXED, e.created),
+            planned_meals(runtime.store.state, self.coordinator.data.plan),
+            key=lambda e: e.created,
         )
         return [
             _item(

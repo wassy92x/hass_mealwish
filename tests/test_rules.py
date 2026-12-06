@@ -7,22 +7,17 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from custom_components.mealwish.catalog import parse_catalog, parse_mealplan
-from custom_components.mealwish.models import (
-    Origin,
-    PlanningState,
-    SlotType,
-    Suppression,
-    WindowEntry,
-    Wish,
-    WishStatus,
-)
+from custom_components.mealwish.models import PlannedMeal, PlanningState, Wish
 from custom_components.mealwish.rules import (
     Limits,
     RuleContext,
     RuleError,
     add_wish,
     clean_up,
+    is_open,
+    open_wishes,
     remove_wishes,
+    scheduled_on,
     wish_budget,
 )
 
@@ -37,7 +32,7 @@ ELABORATE = [f"e{i}000000-0000-0000-0000-000000000000" for i in range(3)]
 LIMITS = Limits(max_wishes=7, max_elaborate=2, block_days=14, history_days=180)
 
 
-def _ctx(plan: list | None = None) -> RuleContext:
+def _ctx(plan: list | None = None, limits: Limits = LIMITS) -> RuleContext:
     recipes = default_recipes()
     recipes += [recipe(rid, f"Schnell {i}", tags=["Schnell"]) for i, rid in enumerate(QUICK)]
     recipes += [recipe(rid, f"Aufwendig {i}") for i, rid in enumerate(ELABORATE)]
@@ -52,7 +47,7 @@ def _ctx(plan: list | None = None) -> RuleContext:
         catalog=catalog,
         plan=parse_mealplan({"mealplan": plan or []}),
         today=TODAY,
-        limits=LIMITS,
+        limits=limits,
     )
 
 
@@ -84,12 +79,12 @@ def _rule(key: str):
     return pytest.raises(RuleError, match=f"^{key}$")
 
 
-def test_wish_with_side_starts_waiting() -> None:
-    """Ein Wunsch wird eingetragen; die Wartezeit beginnt mit dem ersten Wunsch."""
+def test_wish_with_side() -> None:
+    """Ein Wunsch wird mit Beilage eingetragen und ist offen."""
     state = PlanningState()
     wish = _wish(state, SCHNITZEL, side_id=POMMES)
     assert (wish.person, wish.recipe_id, wish.side_ids) == (KID, SCHNITZEL, [POMMES])
-    assert state.wait_start == {KID: NOW}
+    assert open_wishes(state, _ctx(), KID) == [wish]
 
 
 def test_eighth_wish_rejected() -> None:
@@ -101,6 +96,16 @@ def test_eighth_wish_rejected() -> None:
         _wish(state, QUICK[7])
     assert err.value.placeholders == {"max": "7"}
     assert len(state.wishes) == 7
+
+
+def test_fulfilled_wishes_free_the_limit() -> None:
+    """Erfüllte Wünsche zählen nicht mehr; dann darf wieder gewünscht werden."""
+    state = PlanningState()
+    for rid in QUICK[:7]:
+        _wish(state, rid)
+    ctx = _ctx([plan_item(1, TODAY + timedelta(days=1), "lunch", QUICK[0], "Schnell 0")])
+    assert wish_budget(state, ctx, KID).free == 1
+    _wish(state, QUICK[7], ctx=ctx)
 
 
 def test_third_elaborate_rejected() -> None:
@@ -115,12 +120,8 @@ def test_third_elaborate_rejected() -> None:
 
 def test_too_many_quick_rejected() -> None:
     """Höchstens so viele einfache Wünsche wie eingestellt; aufwendige gehen trotzdem."""
-    ctx = _ctx()
-    ctx = RuleContext(
-        catalog=ctx.catalog,
-        plan=ctx.plan,
-        today=ctx.today,
-        limits=Limits(max_wishes=7, max_elaborate=2, block_days=14, history_days=180, max_quick=2),
+    ctx = _ctx(
+        limits=Limits(max_wishes=7, max_elaborate=2, block_days=14, history_days=180, max_quick=2)
     )
     state = PlanningState()
     _wish(state, QUICK[0], ctx=ctx)
@@ -129,7 +130,7 @@ def test_too_many_quick_rejected() -> None:
         _wish(state, QUICK[2], ctx=ctx)
     assert err.value.placeholders["max"] == "2"
     _wish(state, ELABORATE[0], ctx=ctx)
-    budget = wish_budget(state, ctx.catalog, ctx.limits, KID)
+    budget = wish_budget(state, ctx, KID)
     assert (budget.open, budget.free, budget.quick_free, budget.elaborate_free) == (3, 4, 0, 1)
 
 
@@ -139,7 +140,7 @@ def test_budget_capped_by_total() -> None:
     state = PlanningState()
     for rid in QUICK[:6]:
         _wish(state, rid, ctx=ctx)
-    budget = wish_budget(state, ctx.catalog, ctx.limits, KID)
+    budget = wish_budget(state, ctx, KID)
     assert (budget.free, budget.quick_free, budget.elaborate_free) == (1, 1, 1)
 
 
@@ -158,15 +159,15 @@ def test_cooked_long_ago_allowed() -> None:
 
 
 def test_planned_in_mealie_blocked() -> None:
-    """Fest mit Tag geplante Gerichte stehen nicht zur Auswahl."""
+    """Mit Tag geplante Gerichte stehen nicht zur Auswahl."""
     ctx = _ctx([plan_item(1, TODAY + timedelta(days=3), "lunch", SUPPE, "Suppe")])
     with _rule("already_planned"):
         _wish(PlanningState(), SUPPE, ctx=ctx)
 
 
-def test_fixed_in_window_blocked() -> None:
-    """Fest ohne Tag geplante Gerichte stehen auch nicht zur Auswahl."""
-    state = PlanningState(window=[WindowEntry("f1", SUPPE, Origin.FIXED, SlotType.WEEKEND, NOW)])
+def test_planned_without_day_blocked() -> None:
+    """Ohne Tag geplante Gerichte stehen auch nicht zur Auswahl."""
+    state = PlanningState(planned=[PlannedMeal("f1", SUPPE, NOW)])
     with _rule("already_fixed"):
         _wish(state, SUPPE)
 
@@ -190,16 +191,15 @@ def test_side_must_match() -> None:
         _wish(PlanningState(), "gibt-es-nicht")
 
 
-def test_replace_at_limit_keeps_waiting_time() -> None:
-    """Ersetzen geht auch mit 7 Wünschen; die Wartezeit bleibt."""
-    state = PlanningState(wait_start={KID: NOW - timedelta(days=9)})
+def test_replace_at_limit() -> None:
+    """Ersetzen geht auch mit 7 Wünschen."""
+    state = PlanningState()
     for rid in QUICK[:7]:
         _wish(state, rid)
     old = state.wishes[0].uid
     _wish(state, QUICK[8], replaces=old)
     assert old not in {w.uid for w in state.wishes}
     assert len(state.wishes) == 7
-    assert state.wait_start[KID] == NOW - timedelta(days=9)
 
 
 def test_replace_same_meal_other_side() -> None:
@@ -221,46 +221,84 @@ def test_replace_rules() -> None:
 
 
 def test_remove_rules() -> None:
-    """Zurücknehmen: offene Wünsche, auch als Vorschlag im Fenster; alle oder keiner."""
+    """Zurücknehmen: nur offene, eigene Wünsche; alle oder keiner."""
+    ctx = _ctx()
     state = PlanningState()
     a = _wish(state, NUDELN)
     b = _wish(state, QUICK[0])
     done = _wish(state, QUICK[1])
-    done.status = WishStatus.FULFILLED
-    state.window.append(
-        WindowEntry("e1", QUICK[0], Origin.WISH, SlotType.WEEKDAY, NOW, wish_uids=[b.uid])
-    )
+    state.planned.append(PlannedMeal("p1", QUICK[1], NOW))
     with _rule("wish_fulfilled"):
-        remove_wishes(state, [a.uid, done.uid], person=KID)
+        remove_wishes(state, ctx, [a.uid, done.uid], person=KID)
     assert a in state.wishes  # nichts geändert
-    remove_wishes(state, [b.uid], person=KID)
+    remove_wishes(state, ctx, [b.uid], person=KID)
     assert b not in state.wishes
-    with _rule("wish_fulfilled"):
-        remove_wishes(state, [done.uid], person=KID)
     with _rule("not_own_wish"):
-        remove_wishes(state, [a.uid], person=OTHER)
-    remove_wishes(state, [a.uid], person=KID)
+        remove_wishes(state, ctx, [a.uid], person=OTHER)
+    remove_wishes(state, ctx, [a.uid], person=KID)
     assert a not in state.wishes
 
 
+def test_fulfilled_by_mealie_plan() -> None:
+    """Erfüllt, sobald das Gericht ab dem Wunschtag in Mealie steht; gelöscht wieder offen."""
+    state = PlanningState()
+    wish = _wish(state, QUICK[0])
+    ctx = _ctx([plan_item(1, TODAY + timedelta(days=2), "lunch", QUICK[0], "Schnell 0")])
+    assert scheduled_on(wish, ctx.plan) == TODAY + timedelta(days=2)
+    assert not is_open(wish, state, ctx.plan)
+    assert wish_budget(state, ctx, KID).open == 0
+    # Früher gekocht (vor dem Wunsch) oder nur als Beilage zählt nicht.
+    other = _ctx(
+        [
+            plan_item(1, TODAY - timedelta(days=1), "lunch", QUICK[0], "Schnell 0"),
+            plan_item(2, TODAY + timedelta(days=1), "side", QUICK[0], "Schnell 0"),
+        ]
+    )
+    assert is_open(wish, state, other.plan)
+    assert is_open(wish, state, _ctx().plan)
+
+
+def test_fulfilled_by_planned_without_day() -> None:
+    """Erfüllt, solange das Gericht ohne Tag geplant ist; gestrichen wieder offen."""
+    state = PlanningState()
+    wish = _wish(state, QUICK[0])
+    state.planned.append(PlannedMeal("p1", QUICK[0], NOW + timedelta(minutes=1)))
+    assert not is_open(wish, state, [])
+    state.planned.clear()
+    assert is_open(wish, state, [])
+
+
 def test_clean_up() -> None:
-    """Alte erfüllte Wünsche und abgelaufene Streichungen verschwinden, offene bleiben."""
+    """Gekochtes wird festgehalten, alte erfüllte Wünsche verschwinden, offene bleiben."""
     old = NOW - timedelta(days=200)
+    yesterday = TODAY - timedelta(days=1)
     state = PlanningState(
         wishes=[
-            Wish("open", KID, NUDELN, None, old),
-            Wish("old", KID, SUPPE, None, old, WishStatus.FULFILLED, fulfilled_at=old),
-            Wish("new", KID, SCHNITZEL, None, old, WishStatus.FULFILLED, fulfilled_at=NOW),
+            Wish("open", KID, NUDELN, [], old),
+            Wish("old", KID, SUPPE, [], old, fulfilled_on=(old + timedelta(days=1)).date()),
+            Wish("cooked", KID, SCHNITZEL, [], NOW - timedelta(days=3)),
+            Wish("soon", KID, QUICK[0], [], NOW - timedelta(days=3)),
         ],
-        suppressions=[
-            Suppression(NUDELN, KID, TODAY - timedelta(days=1)),
-            Suppression(SUPPE, None, TODAY),
+        planned=[
+            PlannedMeal("done", SCHNITZEL, NOW - timedelta(days=3)),
+            PlannedMeal("later", QUICK[0], NOW - timedelta(days=3)),
+            PlannedMeal("waiting", QUICK[1], NOW - timedelta(days=3)),
         ],
     )
-    assert clean_up(state, NOW, 180)
-    assert [w.uid for w in state.wishes] == ["open", "new"]
-    assert [s.recipe_id for s in state.suppressions] == [SUPPE]
-    assert not clean_up(state, NOW, 180)
+    plan = _ctx(
+        [
+            plan_item(1, yesterday, "lunch", SCHNITZEL, "Schnitzel"),
+            plan_item(2, TODAY + timedelta(days=1), "lunch", QUICK[0], "Schnell 0"),
+        ]
+    ).plan
+    assert clean_up(state, plan, TODAY, 180)
+    assert [w.uid for w in state.wishes] == ["open", "cooked", "soon"]
+    assert state.wishes[1].fulfilled_on == yesterday
+    assert state.wishes[2].fulfilled_on is None  # erst morgen gekocht
+    assert [m.uid for m in state.planned] == ["later", "waiting"]
+    assert not clean_up(state, plan, TODAY, 180)
+    # Fällt der Kochtag aus dem abgerufenen Zeitraum, bleibt der Wunsch erfüllt.
+    assert not is_open(state.wishes[1], state, [])
 
 
 def test_wish_day_one_per_kid_and_day() -> None:
@@ -280,8 +318,8 @@ def test_wish_day_one_per_kid_and_day() -> None:
     assert first not in state.wishes
 
 
-def test_wish_day_within_window() -> None:
-    """Der Wunschtag liegt zwischen heute und dem letzten Tag des Fensters."""
+def test_wish_day_within_range() -> None:
+    """Der Wunschtag liegt zwischen heute und dem eingestellten letzten Tag."""
     state = PlanningState()
     assert _wish(state, QUICK[0], day=TODAY).day == TODAY
     assert _wish(state, QUICK[1], day=TODAY + timedelta(days=6)).day == TODAY + timedelta(days=6)
@@ -298,8 +336,8 @@ def test_past_wish_day_is_dropped() -> None:
     """Nachts verliert ein vergangener Wunschtag seinen Hinweis; der Wunsch bleibt offen."""
     state = PlanningState()
     wish = _wish(state, QUICK[0], day=TODAY + timedelta(days=1))
-    assert not clean_up(state, NOW + timedelta(days=1), 180)
-    assert clean_up(state, NOW + timedelta(days=2), 180)
+    assert not clean_up(state, [], TODAY + timedelta(days=1), 180)
+    assert clean_up(state, [], TODAY + timedelta(days=2), 180)
     assert wish.day is None
-    assert wish.status is WishStatus.OPEN
+    assert is_open(wish, state, [])
     assert Wish.from_dict(wish.to_dict()) == wish

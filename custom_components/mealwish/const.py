@@ -41,8 +41,6 @@ CONF_WINDOW_DAYS: Final = "window_days"
 CONF_HISTORY_DAYS: Final = "history_days"
 # Abgleich mit Mealie: Speiseplan alle n Minuten, Rezeptkatalog und nächtliche Arbeiten zur Uhrzeit.
 CONF_UPDATE_MINUTES: Final = "update_minutes"
-CONF_CATALOG_TIME: Final = "catalog_time"
-CONF_REPLAN_TIME: Final = "replan_time"
 CONF_CLEANUP_TIME: Final = "cleanup_time"
 
 DEFAULT_TAG_QUICK: Final = "Schnell"
@@ -57,8 +55,6 @@ DEFAULT_BLOCK_DAYS: Final = 14
 DEFAULT_WINDOW_DAYS: Final = 7
 DEFAULT_HISTORY_DAYS: Final = 180
 DEFAULT_UPDATE_MINUTES: Final = 15
-DEFAULT_CATALOG_TIME: Final = "03:00:00"
-DEFAULT_REPLAN_TIME: Final = "00:05:00"
 DEFAULT_CLEANUP_TIME: Final = "03:15:00"
 
 DEFAULT_OPTIONS: Final[dict[str, object]] = {
@@ -74,8 +70,6 @@ DEFAULT_OPTIONS: Final[dict[str, object]] = {
     CONF_WINDOW_DAYS: DEFAULT_WINDOW_DAYS,
     CONF_HISTORY_DAYS: DEFAULT_HISTORY_DAYS,
     CONF_UPDATE_MINUTES: DEFAULT_UPDATE_MINUTES,
-    CONF_CATALOG_TIME: DEFAULT_CATALOG_TIME,
-    CONF_REPLAN_TIME: DEFAULT_REPLAN_TIME,
     CONF_CLEANUP_TIME: DEFAULT_CLEANUP_TIME,
 }
 
@@ -97,6 +91,10 @@ INPUT_DATETIME_DOMAIN: Final = "input_datetime"
 
 # Abruf aus Mealie
 RECIPE_LIMIT: Final = 500
+# Öffnet jemand eine Karte, kommt der Katalog live aus Mealie, höchstens so oft (Sekunden).
+CATALOG_LIVE_SECONDS: Final = 60
+# Vor Aktionen und beim Öffnen einer Karte kommt der Speiseplan live, höchstens so oft.
+PLAN_LIVE_SECONDS: Final = 10
 PLAN_DAYS_AHEAD: Final = 30
 # So viele Tage kann die Speiseplan-Karte höchstens zeigen.
 CARD_DAYS_MAX: Final = 14

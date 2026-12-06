@@ -53,34 +53,30 @@
           "max_wishes": "Offene Wünsche je Kind",
           "max_elaborate": "Davon aufwendige Gerichte",
           "block_days": "Sperre nach dem Kochen (Tage)",
-          "window_days": "Zeitraum der geplanten Gerichte (Tage)",
+          "window_days": "Wunschtag bis zu (Tage voraus)",
           "history_days": "Zeitraum für „Beliebt“ (Tage)",
           "max_quick": "Davon einfache Gerichte",
           "quick_criteria": "Einfaches Gericht erkennen an",
           "quick_minutes": "Höchstdauer für einfache Gerichte (Minuten)",
           "update_minutes": "Abgleich mit Mealie alle (Minuten)",
-          "catalog_time": "Uhrzeit für den Rezeptkatalog",
-          "replan_time": "Uhrzeit für die Neuplanung",
           "cleanup_time": "Uhrzeit für das Aufräumen"
         },
         "data_description": {
           "kids": "Wird ein Kind entfernt, werden auch seine Wünsche gelöscht.",
           "mealie_url": "Optional. Home Assistant holt die Bilder selbst und gibt sie an Browser und App weiter. Leer lassen, dann gilt die Adresse der Mealie-Integration; nur nötig, wenn Home Assistant Mealie unter einer anderen Adresse erreicht, z. B. http://mealie:9000.",
           "mealie_external_url": "Optional. Für den Link „In Mealie öffnen“ in Browser und App, also die Adresse, unter der du Mealie im Browser öffnest. Leer lassen, dann gilt die Adresse der Mealie-Integration.",
-          "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zählen nicht als Essens-Plätze.",
+          "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zeigt die Speiseplan-Karte als „unterwegs“.",
           "absence_to": "Nur zusammen mit „Abwesend von“.",
           "tag_quick": "Nur nötig, wenn „Tag“ gewählt ist.",
           "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
           "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“.",
-          "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen. Einfache Gerichte dürfen unter der Woche zu den geplanten Gerichten.",
+          "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen.",
           "quick_minutes": "Gesamtdauer laut Mealie. Rezepte ohne lesbare Dauer gelten als aufwendig.",
           "max_quick": "Wie viele der offenen Wünsche einfache Gerichte sein dürfen.",
           "max_elaborate": "Wie viele der offenen Wünsche aufwendige Gerichte sein dürfen.",
           "history_days": "So weit zurück zählt, wie oft ein Gericht gewünscht und gekocht wurde.",
-          "update_minutes": "Wie oft der Speiseplan aus Mealie geholt und mit Wünschen und geplanten Gerichten abgeglichen wird.",
-          "catalog_time": "Einmal täglich werden Rezepte, Tags und Beilagen aus Mealie geholt. Die Aktion „Rezeptkatalog aktualisieren“ macht das sofort.",
-          "replan_time": "Einmal täglich werden die geplanten Gerichte für den neuen Tag neu zusammengestellt.",
-          "cleanup_time": "Einmal täglich werden alte Wünsche und vergangene Einträge entfernt."
+          "update_minutes": "Wie oft der Speiseplan aus Mealie geholt wird, damit Aufgabenlisten, Sensoren und „Wunsch erfüllt“ auch Änderungen direkt in Mealie bemerken. Karten und Aktionen holen ihn ohnehin vorher.",
+          "cleanup_time": "Einmal täglich werden gekochte Wünsche festgehalten sowie alte erfüllte Wünsche und erledigte Gerichte ohne Tag entfernt."
         }
       }
     },
@@ -244,9 +240,6 @@
     },
     "too_many_quick": {
       "message": "Du hast schon {max} einfache Wünsche. Wähle ein aufwendiges Gericht oder nimm einen einfachen Wunsch zurück."
-    },
-    "recipe_unavailable": {
-      "message": "Das Rezept lässt sich gerade nicht aus Mealie abrufen."
     }
   },
   "services": {
@@ -256,7 +249,7 @@
     },
     "refresh_catalog": {
       "name": "Rezeptkatalog aktualisieren",
-      "description": "Holt Rezepte, Tags und Beilagen sowie den Speiseplan sofort aus Mealie, unabhängig vom automatischen Zeitplan, und gleicht danach Wünsche und geplante Gerichte ab."
+      "description": "Holt Rezepte, Tags und Beilagen sowie den Speiseplan sofort aus Mealie und gleicht danach Wünsche und geplante Gerichte ab."
     },
     "get_recipe": {
       "name": "Rezept abrufen",
@@ -328,7 +321,7 @@
     },
     "clear_day": {
       "name": "Streichen",
-      "description": "Entfernt das feste Gericht eines Tages aus Mealie; erfüllte Wünsche kommen mit der alten Wartezeit zurück. Nur für Erwachsene.",
+      "description": "Entfernt das Gericht eines Tages aus Mealie; dadurch erfüllte Wünsche sind wieder offen. Nur für Erwachsene.",
       "fields": {
         "date": {
           "name": "Datum",

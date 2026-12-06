@@ -15,14 +15,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.mealwish.const import CONF_MAX_WISHES, DOMAIN
-from custom_components.mealwish.models import (
-    Origin,
-    PlanningState,
-    SlotType,
-    WindowEntry,
-    Wish,
-    WishStatus,
-)
+from custom_components.mealwish.manager import EVENT_TYPE
+from custom_components.mealwish.models import PlannedMeal, PlanningState, Wish
 
 from .conftest import KID_1, KID_2, NUDELN, POMMES, SCHNITZEL, SUPPE, FakeMealie, plan_item
 
@@ -97,15 +91,6 @@ async def test_rule_errors_are_translated(
     assert err.value.translation_key == "unknown_kid"
 
 
-@pytest.fixture
-def full_window(fake_mealie: FakeMealie, today: date) -> None:
-    """Alle Tage im Fenster haben schon einen Eintrag in Mealie; neue Wünsche bleiben draußen."""
-    fake_mealie.plan += [
-        plan_item(900 + i, today + timedelta(days=i), "lunch", None, "Auswärts") for i in range(7)
-    ]
-
-
-@pytest.mark.usefixtures("full_window")
 async def test_withdraw_via_todo(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:
     """Löschen eines offenen Eintrags nimmt den Wunsch zurück."""
     uid = await _wish(hass, person=KID_1, recipe_id=SCHNITZEL)
@@ -119,55 +104,77 @@ async def test_withdraw_via_todo(hass: HomeAssistant, loaded_entry: MockConfigEn
 
 @pytest.fixture
 def stored_state(hass_storage: dict) -> PlanningState:
-    """Ein erfüllter Wunsch und ein Wunsch, der schon im Fenster steht."""
+    """Ein offener, ein ohne Tag geplanter und ein gekochter Wunsch."""
     now = dt_util.now()
     state = PlanningState(
         wishes=[
-            Wish("im-fenster", KID_1, SUPPE, None, now - timedelta(days=2)),
+            Wish("offen", KID_1, SUPPE, [], now - timedelta(days=2)),
+            Wish("geplant", KID_1, NUDELN, [], now - timedelta(days=1)),
             Wish(
                 "erfuellt",
                 KID_1,
                 SCHNITZEL,
-                POMMES,
+                [POMMES],
                 now - timedelta(days=20),
-                WishStatus.FULFILLED,
-                fulfilled_at=now - timedelta(days=10),
+                fulfilled_on=(now - timedelta(days=10)).date(),
             ),
         ],
-        window=[
-            WindowEntry("e1", SUPPE, Origin.WISH, SlotType.WEEKEND, now, wish_uids=["im-fenster"])
-        ],
+        planned=[PlannedMeal("p1", NUDELN, now)],
     )
     hass_storage[DOMAIN] = {"version": 1, "key": DOMAIN, "data": state.to_dict()}
     return state
 
 
 @pytest.mark.usefixtures("stored_state")
-async def test_window_wish_deletable_fulfilled_not(
+async def test_open_wish_deletable_fulfilled_not(
     hass: HomeAssistant, loaded_entry: MockConfigEntry
 ) -> None:
-    """Ein Wunsch als Vorschlag im Fenster lässt sich löschen, ein erfüllter nicht."""
+    """Offene Wünsche lassen sich löschen, erfüllte (auch ohne Tag geplante) nicht."""
     items = await _items(hass, LIST_1)
     assert [(i["uid"], i["status"]) for i in items] == [
-        ("im-fenster", "needs_action"),
+        ("offen", "needs_action"),
+        ("geplant", "completed"),
         ("erfuellt", "completed"),
     ]
-    assert items[1]["description"] == "mit Pommes"
+    assert items[2]["description"] == "mit Pommes"
 
     with pytest.raises(ServiceValidationError) as err:
         await hass.services.async_call(
             "todo", "remove_completed_items", {"entity_id": LIST_1}, blocking=True
         )
     assert err.value.translation_key == "wish_fulfilled"
-    assert len(loaded_entry.runtime_data.store.state.wishes) == 2
+    assert len(loaded_entry.runtime_data.store.state.wishes) == 3
 
-    # Der Vorschlag verschwindet mit dem Wunsch aus dem Fenster.
     await hass.services.async_call(
-        "todo", "remove_item", {"entity_id": LIST_1, "item": "im-fenster"}, blocking=True
+        "todo", "remove_item", {"entity_id": LIST_1, "item": "offen"}, blocking=True
     )
     state = loaded_entry.runtime_data.store.state
-    assert [w.uid for w in state.wishes] == ["erfuellt"]
-    assert not [e for e in state.window if e.recipe_id == SUPPE and e.origin is Origin.WISH]
+    assert [w.uid for w in state.wishes] == ["geplant", "erfuellt"]
+
+
+async def test_fulfilled_when_planned_in_mealie(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """In Mealie geplant: Wunsch erfüllt und gemeldet; dort gelöscht: wieder offen."""
+    events = []
+    hass.bus.async_listen(EVENT_TYPE, events.append)
+    uid = await _wish(hass, person=KID_1, recipe_id=SUPPE)
+    coordinator = loaded_entry.runtime_data.coordinator
+
+    fake_mealie.plan.append(plan_item(700, today + timedelta(days=1), "lunch", SUPPE, "Suppe"))
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [(i["uid"], i["status"]) for i in await _items(hass, LIST_1)] == [(uid, "completed")]
+    assert [e.data["type"] for e in events] == ["wish_fulfilled"]
+    assert events[0].data["person"] == KID_1
+    assert hass.states.get("sensor.wishes_left_kind_eins").state == "7"
+
+    fake_mealie.plan.pop()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [(i["uid"], i["status"]) for i in await _items(hass, LIST_1)] == [(uid, "needs_action")]
+    assert hass.states.get("sensor.wishes_left_kind_eins").state == "6"
+    assert loaded_entry.runtime_data.store.state.wishes[0].fulfilled_on is None
 
 
 async def test_kid_account_only_for_self(
@@ -229,9 +236,7 @@ async def test_nightly_clean_up(
     old = dt_util.now() - timedelta(days=200)
 
     def add_old(draft: PlanningState) -> None:
-        draft.wishes.append(
-            Wish("alt", KID_1, SUPPE, None, old, WishStatus.FULFILLED, fulfilled_at=old)
-        )
+        draft.wishes.append(Wish("alt", KID_1, SUPPE, [], old, fulfilled_on=old.date()))
 
     await loaded_entry.runtime_data.store.async_update(add_old)
     now = dt_util.now()

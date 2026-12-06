@@ -2,7 +2,7 @@
  * MealWish – Dashboard-Karten der Integration „MealWish“.
  *
  * mealwish-card mit „mode“:
- *   kids        Personenwahl mit Zähler, offene Wünsche aller Kinder, Vorschläge,
+ *   kids        Personenwahl mit Zähler, offene Wünsche aller Kinder,
  *               Bildraster, Beilagen, Wünschen
  *   adults      Bildauswahl, Planen, Heute kochen und offene Wünsche
  * mealwish-recipe-card: ein Rezept mit Bild, Zutaten und Zubereitung, über recipe_id oder
@@ -15,7 +15,7 @@
  *   (show_past: false blendet beide Knöpfe aus; Standard: gezeigt).
  *   (Erwachsene: Verschieben, ab heute auch Streichen). Darunter „Geplante Gerichte“ ohne
  *   Tag; Erwachsene ordnen sie per Tipp einem Tag zu, haken sie als heute gekocht ab
- *   oder entfernen sie. Vorschläge der Planung erscheinen dort nicht.
+ *   oder entfernen sie.
  *   tap_action, hold_action und double_tap_action wie bei den Standard-Karten; in
  *   allen Texten werden {{ date }}, {{ recipe_id }}, {{ meal }}, {{ side_ids }}
  *   (bei mehreren Beilagen mit Komma getrennt) und {{ sides }} des angetippten Tages
@@ -978,8 +978,7 @@ class MealWishCard extends HTMLElement {
         return `<div class="day${day.date === this._data.today ? " today" : ""}${past ? " past" : ""}${active}" data-day-tile="${day.date}"${active ? ` role="button" tabindex="0"` : ""}><div class="daylabel">${label}</div>${body}${hintHtml}</div>`;
       })
       .join("");
-    // Ohne Tag: nur „Geplante Gerichte“, die Erwachsene bestätigt haben. Vorschläge der
-    // Planung (Wünsche, Ideen) erscheinen hier nicht.
+    // Ohne Tag: nur „Geplante Gerichte“, die Erwachsene übernommen haben.
     const entryRow = (title, entries, icons) =>
       entries.length
         ? `<div class="sub">${title}</div><div class="row">${entries
@@ -1242,7 +1241,7 @@ class MealWishCard extends HTMLElement {
 
   _adultsHtml() {
     const adult = this._data.me.role === "adult";
-    // Fenster und Wünsche vor dem Bildraster: Das Raster lädt beim Scrollen nach und
+    // Geplantes und Wünsche vor dem Bildraster: Das Raster lädt beim Scrollen nach und
     // würde bei 100 Gerichten alles darunter weit nach unten schieben.
     return `
       <section id="wishes">${this._openWishesHtml(adult)}</section>

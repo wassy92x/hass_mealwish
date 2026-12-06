@@ -68,7 +68,6 @@ async def test_removed_kid_is_forgotten(
             Wish(uid="w1", person=KID_1, recipe_id="r1", side_ids=[], created=NOW),
             Wish(uid="w2", person=KID_2, recipe_id="r2", side_ids=[], created=NOW),
         ],
-        wait_start={KID_1: NOW, KID_2: NOW},
     )
     hass_storage[DOMAIN] = {"version": 1, "key": DOMAIN, "data": state.to_dict()}
     hass.config_entries.async_update_entry(
@@ -78,7 +77,6 @@ async def test_removed_kid_is_forgotten(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     store: PlanningStore = config_entry.runtime_data.store
     assert [wish.person for wish in store.state.wishes] == [KID_1]
-    assert set(store.state.wait_start) == {KID_1}
 
 
 async def test_options_change_reloads(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
@@ -101,7 +99,9 @@ async def test_remove_deletes_storage(
     """Beim Entfernen der Integration wird auch ihr Speicher gelöscht."""
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await config_entry.runtime_data.store.async_update(
-        lambda draft: draft.wait_start.__setitem__(KID_1, NOW)
+        lambda draft: draft.wishes.append(
+            Wish(uid="w1", person=KID_1, recipe_id="r1", side_ids=[], created=NOW)
+        )
     )
     await hass.async_block_till_done()
     assert DOMAIN in hass_storage

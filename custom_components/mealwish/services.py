@@ -145,11 +145,27 @@ def build_catalog_response(
     }
 
 
+async def _live(entry: MealWishConfigEntry, call: ServiceCall) -> None:
+    """Vor einer Aktion den Speiseplan live aus Mealie holen.
+
+    Kennt der Katalog Rezept oder Beilagen der Aktion nicht, kommt auch er live, damit
+    sich Rezepte nutzen lassen, die gerade erst in Mealie angelegt wurden.
+    """
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_refresh_live()
+    if ATTR_RECIPE in call.data:
+        await coordinator.async_ensure_known(
+            [call.data[ATTR_RECIPE], *side_list(call.data.get(ATTR_SIDES))]
+        )
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Aktionen einmalig anmelden (unabhängig vom Laden des Eintrags)."""
 
     async def get_catalog(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
+        # Live aus Mealie, damit neue oder geänderte Rezepte sofort in der Karte stehen.
+        await entry.runtime_data.coordinator.async_refresh_live(catalog=True)
         page_base = await async_recipe_page_base(call.hass, entry)
         response = build_catalog_response(entry, dt_util.now().date(), page_base)
         actor = resolve_actor(call.hass, entry, call.context)
@@ -159,6 +175,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def wish(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
         person: str = call.data[ATTR_PERSON]
+        await _live(entry, call)
         try:
             if person not in entry.options.get(CONF_KIDS, []):
                 raise RuleError("unknown_kid")
@@ -182,11 +199,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
             wish = await entry.runtime_data.store.async_update(mutate)
         except RuleError as err:
             raise as_service_error(err) from err
-        await entry.runtime_data.manager.async_replan()
         return {"wish": wish.uid}
 
     async def plan_meal(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
+        await _live(entry, call)
         await entry.runtime_data.manager.async_fix(
             resolve_actor(call.hass, entry, call.context),
             call.data[ATTR_RECIPE],
@@ -196,6 +213,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def cook_today(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
+        await _live(entry, call)
         await entry.runtime_data.manager.async_cook_today(
             resolve_actor(call.hass, entry, call.context),
             call.data[ATTR_RECIPE],
@@ -206,6 +224,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry = _loaded_entry(call.hass)
         day = as_date(call.data[ATTR_DATE])
         assert day is not None
+        await _live(entry, call)
         await entry.runtime_data.manager.async_strike(
             resolve_actor(call.hass, entry, call.context), day
         )
@@ -214,6 +233,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entry = _loaded_entry(call.hass)
         day = as_date(call.data[ATTR_DATE])
         assert day is not None
+        await _live(entry, call)
         await entry.runtime_data.manager.async_move(
             resolve_actor(call.hass, entry, call.context),
             day,
@@ -227,6 +247,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def get_recipe(call: ServiceCall) -> ServiceResponse:
         entry = _loaded_entry(call.hass)
+        await entry.runtime_data.coordinator.async_ensure_known([call.data[ATTR_RECIPE]])
         return await async_recipe(call.hass, entry, call.data[ATTR_RECIPE])
 
     hass.services.async_register(DOMAIN, SERVICE_REFRESH_CATALOG, refresh_catalog)

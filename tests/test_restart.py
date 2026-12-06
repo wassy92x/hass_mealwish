@@ -12,12 +12,8 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.mealwish.const import STORAGE_KEY, STORAGE_VERSION
-from custom_components.mealwish.models import (
-    PlanLink,
-    PlanningState,
-    Wish,
-    WishStatus,
-)
+from custom_components.mealwish.models import PlannedMeal, PlanningState, Wish
+from custom_components.mealwish.rules import is_open
 
 from .conftest import KID_1, NUDELN, FakeMealie, plan_item
 
@@ -64,21 +60,16 @@ async def test_cooked_while_offline(
     today: date,
 ) -> None:
     """Während der Pause in Mealie eingetragen und gekocht: Der Wunsch gilt als erfüllt."""
-    _saved(
-        hass_storage, PlanningState(wishes=[_wish(today)], last_synced=today - timedelta(days=4))
-    )
+    _saved(hass_storage, PlanningState(wishes=[_wish(today)]))
     fake_mealie.plan = [plan_item(50, today - timedelta(days=2), "lunch", NUDELN, "Nudeln")]
 
     state = await _start(hass, config_entry)
 
     (wish,) = state.wishes
-    assert wish.status is WishStatus.FULFILLED
-    assert wish.fulfilled_by == "mealie:50"
-    assert [link.mealplan_id for link in state.plan_links] == [50]
-    assert state.last_synced == today
+    assert wish.fulfilled_on == today - timedelta(days=2)
 
 
-async def test_old_plan_on_first_start(
+async def test_old_plan_does_not_fulfil_newer_wish(
     hass: HomeAssistant,
     hass_storage: dict,
     fake_mealie: FakeMealie,
@@ -86,15 +77,15 @@ async def test_old_plan_on_first_start(
     people: None,
     today: date,
 ) -> None:
-    """Ohne früheren Abgleich zählt Vergangenes nicht: Alte Einträge erfüllen keine neuen Wünsche."""
+    """Ein Eintrag vor dem Wunsch erfüllt ihn nicht."""
     _saved(hass_storage, PlanningState(wishes=[_wish(today)]))
-    fake_mealie.plan = [plan_item(50, today - timedelta(days=2), "lunch", NUDELN, "Nudeln")]
+    fake_mealie.plan = [plan_item(50, today - timedelta(days=12), "lunch", NUDELN, "Nudeln")]
 
     state = await _start(hass, config_entry)
 
-    assert state.wishes[0].status is WishStatus.OPEN
-    assert state.plan_links == []
-    assert state.last_synced == today
+    assert state.wishes[0].fulfilled_on is None
+    plan = config_entry.runtime_data.coordinator.data.plan
+    assert is_open(state.wishes[0], state, plan)
 
 
 async def test_past_wish_day_cleared_on_start(
@@ -106,10 +97,7 @@ async def test_past_wish_day_cleared_on_start(
     today: date,
 ) -> None:
     """Ein Wunschtag, der in der Pause vorbei ging, verschwindet gleich beim Start."""
-    _saved(
-        hass_storage,
-        PlanningState(wishes=[_wish(today, day=today - timedelta(days=2))], last_synced=today),
-    )
+    _saved(hass_storage, PlanningState(wishes=[_wish(today, day=today - timedelta(days=2))]))
     fake_mealie.plan = []
 
     state = await _start(hass, config_entry)
@@ -121,7 +109,7 @@ async def test_past_wish_day_cleared_on_start(
     assert "due" not in items[LIST_1]["items"][0]
 
 
-async def test_far_future_entry_is_kept(
+async def test_planned_meal_cooked_while_offline(
     hass: HomeAssistant,
     hass_storage: dict,
     fake_mealie: FakeMealie,
@@ -129,25 +117,11 @@ async def test_far_future_entry_is_kept(
     people: None,
     today: date,
 ) -> None:
-    """Ein Eintrag hinter dem abgerufenen Zeitraum ist nicht verschwunden, nur nicht abgerufen."""
-    far = today + timedelta(days=40)
-    wish = _wish(
-        today,
-        status=WishStatus.FULFILLED,
-        fulfilled_at=_at(today - timedelta(days=1)),
-        fulfilled_by="mealie:77",
-    )
-    _saved(
-        hass_storage,
-        PlanningState(
-            wishes=[wish],
-            plan_links=[PlanLink(77, far, NUDELN, wish_uids=["w1"])],
-            last_synced=today,
-        ),
-    )
-    fake_mealie.plan = []
+    """Ein Gericht ohne Tag, das in der Pause gekocht wurde, ist erledigt."""
+    meal = PlannedMeal("p1", NUDELN, _at(today - timedelta(days=5)), [])
+    _saved(hass_storage, PlanningState(planned=[meal]))
+    fake_mealie.plan = [plan_item(50, today - timedelta(days=1), "lunch", NUDELN, "Nudeln")]
 
     state = await _start(hass, config_entry)
 
-    assert state.wishes[0].status is WishStatus.FULFILLED
-    assert [link.mealplan_id for link in state.plan_links] == [77]
+    assert state.planned == []

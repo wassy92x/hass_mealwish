@@ -148,7 +148,7 @@ class WishesLeftSensor(CoordinatorEntity[MealieCoordinator], SensorEntity):
         if self.coordinator.data is None:
             return None
         ctx = rule_context(self._entry)
-        return wish_budget(self._entry.runtime_data.store.state, ctx.catalog, ctx.limits, self._kid)
+        return wish_budget(self._entry.runtime_data.store.state, ctx, self._kid)
 
     @property
     def native_value(self) -> int | None:

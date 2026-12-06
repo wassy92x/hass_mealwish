@@ -116,6 +116,8 @@ class FakeMealie:
     fail_entry_type: str | None = None
     next_id: int = 100
     calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    # Zusätzliche Angaben, die nur mealie.get_recipe liefert (Zutaten, Schritte …), je Rezept.
+    details: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     async def get_recipes(self, call: ServiceCall) -> dict[str, Any]:
         self.calls.append(("get_recipes", dict(call.data)))
@@ -123,6 +125,16 @@ class FakeMealie:
             raise HomeAssistantError(self.error)
         limit = call.data.get("result_limit", 10)
         return {"recipes": {"items": self.recipes[:limit]}}
+
+    async def get_recipe(self, call: ServiceCall) -> dict[str, Any]:
+        self.calls.append(("get_recipe", dict(call.data)))
+        if self.error:
+            raise HomeAssistantError(self.error)
+        wanted = call.data["recipe_id"]
+        for item in self.recipes:
+            if wanted in (item["recipe_id"], item["slug"]):
+                return {"recipe": {**item, **self.details.get(item["recipe_id"], {})}}
+        raise ServiceValidationError("recipe_not_found")
 
     async def get_mealplan(self, call: ServiceCall) -> dict[str, Any]:
         self.calls.append(("get_mealplan", dict(call.data)))
@@ -215,6 +227,7 @@ def fake_mealie(hass: HomeAssistant, today: date) -> FakeMealie:
     )
     for name, support in (
         ("get_recipes", SupportsResponse.ONLY),
+        ("get_recipe", SupportsResponse.ONLY),
         ("get_mealplan", SupportsResponse.ONLY),
         ("set_mealplan", SupportsResponse.OPTIONAL),
         ("delete_mealplan", SupportsResponse.NONE),

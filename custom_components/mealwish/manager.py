@@ -1,55 +1,44 @@
-"""Ablauf aller Änderungen mit Mealie-Aufrufen, Neuplanung und Ereignissen.
+"""Ablauf der Änderungen von Erwachsenen mit Mealie-Aufrufen und Ereignissen.
 
-Jede Änderung läuft durch PlanningStore.async_update: erst prüfen, dann Mealie, dann
-den Entwurf ändern und das Fenster neu planen. Schlägt Mealie fehl, bleibt in HA alles,
-wie es war. Danach wird der Plan neu abgerufen und die Ereignisse werden ausgelöst.
+Gerichte mit Tag stehen nur in Mealie; MealWish speichert nur Gerichte ohne Tag. Jede
+Änderung läuft durch PlanningStore.async_update: erst prüfen, dann Mealie, dann den
+Entwurf ändern. Schlägt Mealie fehl, bleibt in HA alles, wie es war. Danach wird der
+Speiseplan neu gelesen.
+
+Ob ein Wunsch erfüllt ist, wird aus Speiseplan und Gerichten ohne Tag abgeleitet. Der
+Manager merkt sich nur im Arbeitsspeicher, welche Wünsche zuletzt erfüllt waren, um für
+neu erfüllte das Ereignis „Wunsch erfüllt“ auszulösen.
 """
 
 from __future__ import annotations
 
+import inspect
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.util import dt as dt_util
 
 from .access import Actor, Role, as_service_error, rule_context
-from .catalog import ENTRY_LUNCH, ENTRY_SIDE, PlanEntry
-from .const import (
-    CONF_ABSENCE_FROM,
-    CONF_ABSENCE_TO,
-    CONF_HISTORY_DAYS,
-    CONF_WINDOW_DAYS,
-    DEFAULT_HISTORY_DAYS,
-    DEFAULT_WINDOW_DAYS,
-    DOMAIN,
-    MEALIE_DOMAIN,
-)
+from .catalog import ENTRY_LUNCH, ENTRY_SIDE
+from .const import CONF_ABSENCE_FROM, CONF_ABSENCE_TO, DOMAIN, MEALIE_DOMAIN
 from .data import MealWishConfigEntry
-from .models import Origin, PlanningState, WindowEntry
+from .models import PlannedMeal, PlanningState
 from .names import first_name
-from .rules import RuleContext, RuleError
-from .texts import join_names, short_day, text
-from .window import (
-    Outcome,
-    apply_planned,
+from .planned import (
+    add_planned,
     check_planned_day,
-    find_entry,
-    fix_without_day,
-    free_slots,
+    drop_planned,
+    find_planned,
     lunch_days,
-    move_planned,
-    plan_window,
-    reconcile,
-    remove_entry,
-    side_for,
-    strike_planned,
-    unschedule_planned,
+    remove_planned,
 )
+from .rules import RuleContext, RuleError, is_open
+from .texts import join_names, text
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,22 +54,16 @@ def _new_uid() -> str:
 
 
 class PlanningManager:
-    """Führt Festlegen, Kochen, Streichen, Abgleich und Planung aus."""
+    """Führt Planen, Kochen, Streichen und Verschieben aus."""
 
     def __init__(self, hass: HomeAssistant, entry: MealWishConfigEntry) -> None:
         """Für einen geladenen Eintrag."""
         self.hass = hass
         self.entry = entry
+        # Zuletzt erfüllte Wünsche (nur im Arbeitsspeicher); None bis zum ersten Blick.
+        self._fulfilled: set[str] | None = None
 
     # --- Hilfen -------------------------------------------------------------------
-
-    @property
-    def _window_days(self) -> int:
-        return int(self.entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
-
-    @property
-    def _history_days(self) -> int:
-        return int(self.entry.options.get(CONF_HISTORY_DAYS, DEFAULT_HISTORY_DAYS))
 
     def person_name(self, person: str) -> str:
         """Anzeigename einer Person: nur der Vorname."""
@@ -100,54 +83,15 @@ class PlanningManager:
         start, end = bounds
         return {start + timedelta(days=i) for i in range((end - start).days + 1)}
 
-    def describe(self, entry: WindowEntry) -> str:
-        """Herkunft eines Eintrags, z. B. „Wunsch: Kind 3 (wartete 9 Tage)“."""
+    def describe(self, meal: PlannedMeal) -> str | None:
+        """Beilagen eines Gerichts ohne Tag, z. B. „mit Reis“."""
         catalog = self.entry.runtime_data.coordinator.data.catalog
-        state = self.entry.runtime_data.store.state
-
-        hass = self.hass
-
-        def side_names(side_ids: list[str]) -> str:
-            return join_names(hass, (catalog.name_of(side_id) for side_id in side_ids))
-
-        if entry.origin is Origin.FIXED:
-            if sides := side_names(entry.fixed_side_ids):
-                return text(hass, "fixed_with", sides=sides)
-            return text(hass, "fixed")
-        if entry.origin is Origin.IDEA:
-            return text(hass, "idea")
-        today = dt_util.now().date()
-        people: list[str] = []
-        for side in entry.sides:
-            if side.person in people:
-                continue
-            people.append(side.person)
-        wish_days = {
-            wish.person: wish.day
-            for wish in state.wishes
-            if wish.uid in entry.wish_uids and wish.day is not None
-        }
-        parts = []
-        for person in people:
-            start = state.wait_start.get(person)
-            days = (today - dt_util.as_local(start).date()).days if start else 0
-            info = text(hass, "waited_one") if days == 1 else text(hass, "waited", days=days)
-            if day := wish_days.get(person):
-                info += ", " + text(hass, "wishes_for", day=short_day(hass, day))
-            parts.append(f"{self.person_name(person)} ({info})")
-        result = text(hass, "wish", people=", ".join(parts))
-        sides = [
-            f"{names} ({self.person_name(side.person)})"
-            for side in entry.sides
-            if (names := side_names(side.side_ids))
-        ]
-        if sides:
-            result += "; " + text(hass, "sides", sides="; ".join(sides))
-        return result
+        names = join_names(self.hass, (catalog.name_of(side_id) for side_id in meal.side_ids))
+        return text(self.hass, "with", sides=names) if names else None
 
     @staticmethod
     def require_adult(actor: Actor) -> None:
-        """Festlegen, Kochen und Streichen sind Sache der Erwachsenen."""
+        """Planen, Kochen und Streichen sind Sache der Erwachsenen."""
         if actor.role is not Role.ADULT:
             raise as_service_error(RuleError("adults_only"))
 
@@ -161,13 +105,12 @@ class PlanningManager:
         )
         return dict(response) if response else None
 
-    async def _set_meal(self, day: date, recipe_id: str, side_ids: list[str]) -> int:
-        """Hauptgericht als lunch und jede Beilage als side eintragen; ID des Hauptgerichts."""
+    async def _set_meal(self, day: date, recipe_id: str, side_ids: list[str]) -> None:
+        """Hauptgericht als lunch und jede Beilage als side eintragen."""
         response = await self._mealie(
             "set_mealplan", {"date": day, "entry_type": ENTRY_LUNCH, "recipe_id": recipe_id}
         )
-        mealplan_id = int(((response or {}).get("mealplan") or {})["mealplan_id"])
-        created = [mealplan_id]
+        created = [int(((response or {}).get("mealplan") or {})["mealplan_id"])]
         try:
             for side_id in side_ids:
                 side = await self._mealie(
@@ -183,26 +126,32 @@ class PlanningManager:
                 except HomeAssistantError:
                     _LOGGER.debug("Could not remove entry %s", entry_id)
             raise
-        return mealplan_id
 
-    async def _run(
-        self, change: Callable[[PlanningState, RuleContext], Awaitable[Outcome] | Outcome]
-    ) -> Outcome:
-        """Änderung, Neuplanung, neuer Abruf und Ereignisse."""
+    async def _delete_day(self, ctx: RuleContext, day: date) -> list[str]:
+        """Mittagessen und Beilagen eines Tages aus Mealie löschen; Beilagen zurückgeben."""
+        entries = [
+            e for e in ctx.plan if e.day == day and e.entry_type in (ENTRY_LUNCH, ENTRY_SIDE)
+        ]
+        for plan_entry in entries:
+            try:
+                await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
+            except ServiceValidationError:
+                _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
+        return [e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id]
+
+    async def _run[T](self, change: Callable[[PlanningState, RuleContext], Awaitable[T] | T]) -> T:
+        """Änderung ausführen und danach den Speiseplan neu lesen."""
         ctx = rule_context(self.entry)
         store = self.entry.runtime_data.store
 
-        async def mutate(draft: PlanningState) -> Outcome:
-            outcome = change(draft, ctx)
-            if not isinstance(outcome, Outcome):
-                outcome = await outcome
-            planned = self._plan(draft, ctx)
-            outcome.added += planned.added
-            outcome.fulfilled += planned.fulfilled
-            return outcome
+        async def mutate(draft: PlanningState) -> T:
+            result = change(draft, ctx)
+            if inspect.isawaitable(result):
+                result = await result
+            return result  # type: ignore[return-value]
 
         try:
-            outcome = await store.async_update(mutate)
+            result = await store.async_update(mutate)
         except RuleError as err:
             raise as_service_error(err) from err
         except ServiceValidationError:
@@ -213,206 +162,149 @@ class PlanningManager:
                 translation_key="mealie_failed",
                 translation_placeholders={"error": str(err) or type(err).__name__},
             ) from err
-        self._fire(outcome)
-        return outcome
+        await self.entry.runtime_data.coordinator.async_refresh()
+        return result
 
-    def _plan(self, draft: PlanningState, ctx: RuleContext) -> Outcome:
-        slots = free_slots(ctx, self._window_days, self.absent_days())
-        return plan_window(
-            draft,
-            ctx,
-            slots=slots,
-            now=dt_util.now(),
-            history_days=self._history_days,
-            new_uid=_new_uid,
+    def _fire(self, kind: str, recipe_id: str, **extra: Any) -> None:
+        catalog = self.entry.runtime_data.coordinator.data.catalog
+        self.hass.bus.async_fire(
+            EVENT_TYPE,
+            {"type": kind, "recipe_id": recipe_id, "meal": catalog.name_of(recipe_id) or recipe_id}
+            | extra,
         )
 
-    async def _refresh(self) -> None:
-        await self.entry.runtime_data.coordinator.async_refresh()
+    @callback
+    def async_check_fulfilled(self) -> None:
+        """Für Wünsche, die seit dem letzten Blick erfüllt sind, „Wunsch erfüllt“ auslösen.
 
-    def _fire(self, outcome: Outcome) -> None:
-        catalog = self.entry.runtime_data.coordinator.data.catalog
-        fire = self.hass.bus.async_fire
-        for entry in outcome.added:
-            fire(
-                EVENT_TYPE,
-                {
-                    "type": TYPE_IN_WINDOW,
-                    "recipe_id": entry.recipe_id,
-                    "meal": catalog.name_of(entry.recipe_id) or entry.recipe_id,
-                    "origin": entry.origin.value,
-                    "description": self.describe(entry),
-                },
-            )
-        for wish in outcome.fulfilled:
-            fire(
-                EVENT_TYPE,
-                {
-                    "type": TYPE_FULFILLED,
-                    "recipe_id": wish.recipe_id,
-                    "meal": catalog.name_of(wish.recipe_id) or wish.recipe_id,
-                    "person": wish.person,
-                    "child": self.person_name(wish.person),
-                },
-            )
-        for recipe_id in outcome.cooked:
-            fire(
-                EVENT_TYPE,
-                {
-                    "type": TYPE_COOKED,
-                    "recipe_id": recipe_id,
-                    "meal": catalog.name_of(recipe_id) or recipe_id,
-                },
-            )
+        Läuft nach dem regelmäßigen Abgleich und nach jeder Änderung, nicht nach einem reinen
+        Live-Abruf (Karte öffnen): der liest nur. Beim ersten Mal wird nur gemerkt, was schon
+        erfüllt ist.
+        """
+        coordinator = self.entry.runtime_data.coordinator
+        data = coordinator.data
+        if data is None or coordinator.live_read:
+            return
+        state = self.entry.runtime_data.store.state
+        fulfilled = {w.uid for w in state.wishes if not is_open(w, state, data.plan)}
+        previous, self._fulfilled = self._fulfilled, fulfilled
+        if previous is None:
+            return
+        for wish in state.wishes:
+            if wish.uid in fulfilled - previous:
+                self._fire(
+                    TYPE_FULFILLED,
+                    wish.recipe_id,
+                    person=wish.person,
+                    child=self.person_name(wish.person),
+                )
 
     # --- Änderungen -----------------------------------------------------------------
-
-    async def async_sync(self) -> None:
-        """Abgleich mit Mealie und Neuplanung (nach jedem Abruf und täglich 00:05)."""
-        if self.entry.runtime_data.coordinator.data is None:
-            return
-        now = dt_util.now()
-        await self._run(lambda draft, ctx: reconcile(draft, ctx, now, self._history_days))
 
     async def async_fix(
         self, actor: Actor, recipe_id: str, side_ids: list[str], day: date | None
     ) -> None:
-        """Festlegen, mit Tag (Mealie) oder ohne Tag (im Fenster)."""
+        """Planen, mit Tag (in Mealie) oder ohne Tag (hier)."""
         self.require_adult(actor)
-        now = dt_util.now()
         if day is None:
-            await self._run(
-                lambda draft, ctx: fix_without_day(
-                    draft, ctx, recipe_id=recipe_id, side_ids=side_ids, uid=_new_uid(), now=now
+            meal = await self._run(
+                lambda draft, ctx: add_planned(
+                    draft,
+                    ctx,
+                    recipe_id=recipe_id,
+                    side_ids=side_ids,
+                    uid=_new_uid(),
+                    now=dt_util.now(),
                 )
             )
+            self._fire(TYPE_IN_WINDOW, recipe_id, description=self.describe(meal))
             return
 
-        async def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
+        async def change(draft: PlanningState, ctx: RuleContext) -> bool:
             check_planned_day(ctx, recipe_id, side_ids, day)
-            mealplan_id = await self._set_meal(day, recipe_id, side_ids)
-            return apply_planned(
-                draft,
-                recipe_id=recipe_id,
-                mealplan_id=mealplan_id,
-                day=day,
-                now=now,
-                cooked_today=day == ctx.today,
-            )
+            await self._set_meal(day, recipe_id, side_ids)
+            drop_planned(draft, recipe_id)
+            return day == ctx.today
 
-        await self._run(change)
-        await self._refresh()
+        if await self._run(change):
+            self._fire(TYPE_COOKED, recipe_id)
 
     async def async_cook_today(self, actor: Actor, recipe_id: str, side_ids: list[str]) -> None:
-        """Heute kochen, auch für Gerichte außerhalb des Fensters."""
+        """Heute kochen."""
         self.require_adult(actor)
         await self.async_fix(actor, recipe_id, side_ids, dt_util.now().date())
 
     async def async_cook_entry(self, actor: Actor, uid: str) -> None:
-        """Eintrag im Fenster abhaken: heute gekocht, mit seiner Beilage."""
+        """Gericht ohne Tag abhaken: heute gekocht, mit seinen Beilagen."""
         self.require_adult(actor)
-        entry = next((e for e in self.entry.runtime_data.store.state.window if e.uid == uid), None)
-        if entry is None:
-            raise as_service_error(RuleError("entry_not_found"))
-        await self.async_cook_today(actor, entry.recipe_id, side_for(entry))
+        try:
+            meal = find_planned(self.entry.runtime_data.store.state, uid)
+        except RuleError as err:
+            raise as_service_error(err) from err
+        await self.async_cook_today(actor, meal.recipe_id, list(meal.side_ids))
 
     async def async_strike(self, actor: Actor, day: date) -> None:
-        """Festes Gericht mit Tag aus Mealie entfernen; Wünsche kommen zurück."""
+        """Gericht eines Tages aus Mealie entfernen; Wünsche dazu sind wieder offen."""
         self.require_adult(actor)
 
-        async def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
+        async def change(_draft: PlanningState, ctx: RuleContext) -> None:
             if day < ctx.today:
                 raise RuleError("past_day")
-            entries = [
-                e for e in ctx.plan if e.day == day and e.entry_type in (ENTRY_LUNCH, ENTRY_SIDE)
-            ]
-            if not any(e.entry_type == ENTRY_LUNCH for e in entries):
+            if day not in lunch_days(ctx.plan):
                 raise RuleError("nothing_planned", day=day.isoformat())
-            for plan_entry in entries:
-                try:
-                    await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
-                except ServiceValidationError:
-                    _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
-                strike_planned(draft, plan_entry.mealplan_id)
-            return Outcome()
+            await self._delete_day(ctx, day)
 
         await self._run(change)
-        await self._refresh()
-
-    async def _delete_entries(self, entries: list[PlanEntry]) -> None:
-        for plan_entry in entries:
-            try:
-                await self._mealie("delete_mealplan", {"mealplan_id": plan_entry.mealplan_id})
-            except ServiceValidationError:
-                _LOGGER.debug("Entry %s was already gone in Mealie", plan_entry.mealplan_id)
 
     async def async_move(self, actor: Actor, day: date, to_day: date | None) -> None:
-        """Festes Gericht eines Tages auf einen anderen Tag oder ohne Tag zu den geplanten Gerichten."""
+        """Gericht eines Tages auf einen anderen Tag oder zu den Gerichten ohne Tag."""
         self.require_adult(actor)
-        now = dt_util.now()
 
-        async def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
+        async def change(draft: PlanningState, ctx: RuleContext) -> str | None:
             # Ein vergangener Tag darf Quelle sein (es gab es doch nicht), aber nie Ziel.
             if to_day is not None and to_day < ctx.today:
                 raise RuleError("past_day")
-            entries = [
-                e for e in ctx.plan if e.day == day and e.entry_type in (ENTRY_LUNCH, ENTRY_SIDE)
-            ]
-            lunch = next((e for e in entries if e.entry_type == ENTRY_LUNCH and e.recipe_id), None)
+            lunch = next(
+                (
+                    e
+                    for e in ctx.plan
+                    if e.day == day and e.entry_type == ENTRY_LUNCH and e.recipe_id
+                ),
+                None,
+            )
             if lunch is None or lunch.recipe_id is None:
                 raise RuleError("nothing_planned", day=day.isoformat())
             if to_day == day:
-                return Outcome()
-            side_ids = [e.recipe_id for e in entries if e.entry_type == ENTRY_SIDE and e.recipe_id]
+                return None
+            side_ids = [
+                e.recipe_id
+                for e in ctx.plan
+                if e.day == day and e.entry_type == ENTRY_SIDE and e.recipe_id
+            ]
             if to_day is None:
-                outcome = unschedule_planned(
-                    draft,
-                    ctx,
-                    mealplan_id=lunch.mealplan_id,
-                    recipe_id=lunch.recipe_id,
-                    side_ids=side_ids,
-                    uid=_new_uid(),
-                    now=now,
+                if any(m.recipe_id == lunch.recipe_id for m in draft.planned):
+                    name = ctx.catalog.name_of(lunch.recipe_id) or lunch.recipe_id
+                    raise RuleError("already_fixed", meal=name)
+                await self._delete_day(ctx, day)
+                draft.planned.append(
+                    PlannedMeal(_new_uid(), lunch.recipe_id, dt_util.now(), side_ids)
                 )
-                await self._delete_entries(entries)
-                return outcome
+                return None
             if to_day in lunch_days(ctx.plan):
                 key = "today_taken" if to_day == ctx.today else "day_taken"
                 raise RuleError(key, day=to_day.isoformat())
             # Erst neu eintragen, dann den alten Tag leeren: scheitert Mealie, bleibt das Alte.
-            new_id = await self._set_meal(to_day, lunch.recipe_id, side_ids)
-            await self._delete_entries(entries)
-            move_planned(
-                draft,
-                old_id=lunch.mealplan_id,
-                new_id=new_id,
-                day=to_day,
-                recipe_id=lunch.recipe_id,
-            )
-            return Outcome(cooked=[lunch.recipe_id] if to_day == ctx.today else [])
+            await self._set_meal(to_day, lunch.recipe_id, side_ids)
+            await self._delete_day(ctx, day)
+            return lunch.recipe_id if to_day == ctx.today else None
 
-        await self._run(change)
-        await self._refresh()
+        if cooked := await self._run(change):
+            self._fire(TYPE_COOKED, cooked)
 
     async def async_remove_entries(self, actor: Actor, uids: list[str]) -> None:
-        """Einträge im Fenster streichen."""
+        """Gerichte ohne Tag streichen; Wünsche dazu sind wieder offen."""
         self.require_adult(actor)
-        today = dt_util.now().date()
-
-        def change(draft: PlanningState, ctx: RuleContext) -> Outcome:
-            for uid in uids:
-                find_entry(draft, uid)
-            for uid in uids:
-                remove_entry(draft, uid, today, self._window_days)
-            return Outcome()
-
-        await self._run(change)
-
-    async def async_replan(self) -> None:
-        """Nur neu planen, z. B. nach einem Wunsch."""
-        if self.entry.runtime_data.coordinator.data is None:
-            return
-        await self._run(lambda draft, ctx: Outcome())
+        await self._run(lambda draft, _ctx: remove_planned(draft, uids))
 
 
 def as_date(value: Any) -> date | None:

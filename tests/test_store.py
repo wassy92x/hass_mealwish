@@ -9,17 +9,7 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.mealwish.const import DOMAIN
-from custom_components.mealwish.models import (
-    Origin,
-    PlanLink,
-    PlanningState,
-    SideChoice,
-    SlotType,
-    Suppression,
-    WindowEntry,
-    Wish,
-    WishStatus,
-)
+from custom_components.mealwish.models import PlannedMeal, PlanningState, Wish
 from custom_components.mealwish.store import PlanningStore
 
 NOW = datetime(2026, 12, 5, 12, 0).astimezone()
@@ -35,29 +25,16 @@ def _full_state() -> PlanningState:
                 recipe_id="r1",
                 side_ids=[],
                 created=NOW,
-                status=WishStatus.FULFILLED,
-                fulfilled_at=NOW,
-                previous_wait_start=NOW,
-                fulfilled_by="e1",
+                day=date(2026, 12, 7),
+                fulfilled_on=date(2026, 12, 6),
             ),
         ],
-        wait_start={"person.a": NOW},
-        window=[
-            WindowEntry(
-                uid="e1",
-                recipe_id="r1",
-                origin=Origin.WISH,
-                slot_type=SlotType.WEEKDAY,
-                created=NOW,
-                wish_uids=["w1", "w2"],
-                sides=[SideChoice("person.a", ["s1"]), SideChoice("person.b", [])],
-            )
-        ],
-        suppressions=[Suppression(recipe_id="r9", person=None, until=date(2026, 12, 12))],
-        plan_links=[
-            PlanLink(mealplan_id=42, day=date(2026, 12, 6), recipe_id="r3", wish_uids=["w2"])
-        ],
+        planned=[PlannedMeal(uid="p1", recipe_id="r3", created=NOW, side_ids=["s2"])],
     )
+
+
+def _wish(uid: str) -> Wish:
+    return Wish(uid=uid, person="person.a", recipe_id=uid, side_ids=[], created=NOW)
 
 
 def test_roundtrip() -> None:
@@ -67,38 +44,79 @@ def test_roundtrip() -> None:
     assert PlanningState.from_dict(None) == PlanningState()
 
 
-def test_remove_person_keeps_shared_entries() -> None:
-    """Ein entferntes Kind verschwindet; geteilte Fenster-Einträge bleiben für die anderen."""
+def test_remove_person() -> None:
+    """Ein entferntes Kind verschwindet mit seinen Wünschen; Geplantes bleibt."""
     state = _full_state()
     state.remove_person("person.b")
     assert [wish.uid for wish in state.wishes] == ["w1"]
-    assert state.window[0].wish_uids == ["w1"]
-    assert [side.person for side in state.window[0].sides] == ["person.a"]
-    assert state.plan_links[0].wish_uids == []
+    assert [meal.uid for meal in state.planned] == ["p1"]
 
 
-def test_remove_last_person_drops_wish_entry() -> None:
-    """Ein Wunsch-Eintrag ohne verbleibende Wünsche verlässt das Fenster."""
-    state = _full_state()
-    state.remove_person("person.a")
-    state.remove_person("person.b")
-    assert state.window == []
+def test_older_store() -> None:
+    """Ältere Stände: erfüllte Wünsche behalten ihren Tag, vom Fenster bleibt nur Festgelegtes."""
+    data = {
+        "wishes": [
+            {
+                "uid": "w1",
+                "person": "person.a",
+                "recipe_id": "r1",
+                "side_id": "s1",
+                "created": NOW.isoformat(),
+                "status": "open",
+            },
+            {
+                "uid": "w2",
+                "person": "person.a",
+                "recipe_id": "r2",
+                "side_ids": [],
+                "created": NOW.isoformat(),
+                "status": "fulfilled",
+                "fulfilled_at": datetime(2026, 12, 6, 9, 0).astimezone().isoformat(),
+            },
+        ],
+        "wait_start": {"person.a": NOW.isoformat()},
+        "window": [
+            {
+                "uid": "e1",
+                "recipe_id": "r3",
+                "origin": "fixed",
+                "slot_type": "weekend",
+                "created": NOW.isoformat(),
+                "fixed_side_id": "s2",
+            },
+            {
+                "uid": "e2",
+                "recipe_id": "r4",
+                "origin": "idea",
+                "slot_type": "weekday",
+                "created": NOW.isoformat(),
+            },
+        ],
+        "suppressions": [],
+        "plan_links": [],
+    }
+    state = PlanningState.from_dict(data)
+    assert state.wishes[0].side_ids == ["s1"]
+    assert state.wishes[0].fulfilled_on is None
+    assert state.wishes[1].fulfilled_on == date(2026, 12, 6)
+    assert state.planned == [PlannedMeal("e1", "r3", NOW, ["s2"])]
+    assert set(state.to_dict()) == {"wishes", "planned"}
 
 
 async def test_failed_change_keeps_state(hass: HomeAssistant, hass_storage: dict) -> None:
     """Wirft eine Änderung, bleibt alles wie vorher – im Speicher und auf der Platte."""
     store = PlanningStore(hass)
     await store.async_load()
-    await store.async_update(lambda draft: draft.wait_start.update({"person.a": NOW}))
+    await store.async_update(lambda draft: draft.wishes.append(_wish("w1")))
     saved = dict(hass_storage[DOMAIN]["data"])
 
     def broken(draft: PlanningState) -> None:
-        draft.wait_start.clear()
+        draft.wishes.clear()
         raise ValueError("Regel verletzt")
 
     with pytest.raises(ValueError):
         await store.async_update(broken)
-    assert store.state.wait_start == {"person.a": NOW}
+    assert [wish.uid for wish in store.state.wishes] == ["w1"]
     assert hass_storage[DOMAIN]["data"] == saved
 
 
@@ -110,9 +128,7 @@ async def test_changes_run_one_after_another(hass: HomeAssistant) -> None:
     async def add(uid: str) -> None:
         async def mutation(draft: PlanningState) -> None:
             await asyncio.sleep(0)  # z. B. ein Mealie-Aufruf
-            draft.wishes.append(
-                Wish(uid=uid, person="person.a", recipe_id=uid, side_ids=[], created=NOW)
-            )
+            draft.wishes.append(_wish(uid))
 
         await store.async_update(mutation)
 
@@ -132,10 +148,7 @@ async def test_listeners(hass: HomeAssistant) -> None:
     store.async_add_listener(broken)
     remove = store.async_add_listener(lambda: calls.append("ok"))
 
-    def change(person: str):
-        return lambda draft: draft.wait_start.__setitem__(person, NOW)
-
-    await store.async_update(change("person.a"))
+    await store.async_update(lambda draft: draft.wishes.append(_wish("a")))
     assert calls == ["ok"]
 
     # Ohne Änderung wird weder geschrieben noch benachrichtigt.
@@ -143,19 +156,5 @@ async def test_listeners(hass: HomeAssistant) -> None:
     assert calls == ["ok"]
 
     remove()
-    await store.async_update(change("person.b"))
+    await store.async_update(lambda draft: draft.wishes.append(_wish("b")))
     assert calls == ["ok"]
-
-
-def test_single_side_from_older_store() -> None:
-    """Ältere Stände hatten eine einzelne Beilage; sie wird zur Liste."""
-    data = _full_state().to_dict()
-    data["wishes"][0].pop("side_ids")
-    data["wishes"][0]["side_id"] = "s1"
-    data["window"][0]["sides"] = [{"person": "person.a", "side_id": "s1"}]
-    data["window"][0].pop("fixed_side_ids")
-    data["window"][0]["fixed_side_id"] = "s2"
-    state = PlanningState.from_dict(data)
-    assert state.wishes[0].side_ids == ["s1"]
-    assert state.window[0].sides[0].side_ids == ["s1"]
-    assert state.window[0].fixed_side_ids == ["s2"]

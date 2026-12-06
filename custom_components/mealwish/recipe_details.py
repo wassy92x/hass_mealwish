@@ -1,29 +1,24 @@
 """Rezeptdetails für das Rezept-Popup der Karte: Portionen, Zeiten, Zutaten und Zubereitung.
 
-Die Daten kommen direkt aus der Mealie-API (/api/recipes/<slug>) mit dem Token der
-Mealie-Integration, so wie die Bilder. Nur Rezepte aus dem Katalog werden abgefragt.
+Die Daten kommen live über die Aktion mealie.get_recipe der Mealie-Integration.
 """
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
 
-from aiohttp import ClientError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .catalog import parse_minutes
 from .const import DOMAIN
 from .data import MealWishConfigEntry
-from .image_proxy import async_recipe_page_base, image_path, mealie_connection
+from .image_proxy import async_recipe_page_base, image_path
 
 _LOGGER = logging.getLogger(__name__)
-_TIMEOUT = ClientTimeout(total=20)
 
 
 def _field(raw: Mapping[str, Any], *names: str) -> Any:
@@ -84,12 +79,12 @@ def parse_recipe_details(raw: Mapping[str, Any]) -> dict[str, Any]:
     """Was das Popup zeigt; Abschnittstitel stehen am ersten Eintrag eines Abschnitts."""
     ingredients = [
         {"section": _text(item.get("title")) or None, "text": ingredient_text(item)}
-        for item in _field(raw, "recipeIngredient", "recipe_ingredient") or []
+        for item in _field(raw, "recipeIngredient", "recipe_ingredient", "ingredients") or []
         if isinstance(item, Mapping)
     ]
     instructions = [
         {"section": _text(item.get("title")) or None, "text": _text(item.get("text"))}
-        for item in _field(raw, "recipeInstructions", "recipe_instructions") or []
+        for item in _field(raw, "recipeInstructions", "recipe_instructions", "instructions") or []
         if isinstance(item, Mapping)
     ]
     return {
@@ -105,21 +100,24 @@ def parse_recipe_details(raw: Mapping[str, Any]) -> dict[str, Any]:
 async def async_recipe(
     hass: HomeAssistant, entry: MealWishConfigEntry, recipe_id: str
 ) -> dict[str, Any]:
-    """Alles für die Rezept-Karte: Angaben aus dem Katalog und, wenn Mealie antwortet, Details.
+    """Alles für die Rezept-Karte, live aus Mealie: Angaben des Rezepts und Details.
 
-    Ist Mealie gerade nicht erreichbar, fehlen nur die Details; Name und Bild bleiben.
+    Ist Mealie gerade nicht erreichbar, fehlen nur die Details; Name und Bild kommen dann
+    aus dem zuletzt gelesenen Katalog.
     """
-    data = entry.runtime_data.coordinator.data
+    coordinator = entry.runtime_data.coordinator
+    try:
+        raw = await coordinator.async_get_recipe(recipe_id)
+    except HomeAssistantError as err:
+        _LOGGER.debug("Could not fetch recipe %s: %s", recipe_id, err)
+        raw = None
+    data = coordinator.data
     # Hauptgerichte und Beilagen; Beilagen haben keine Dauer und keine Beschreibung.
     meal = (
         (data.catalog.meals.get(recipe_id) or data.catalog.sides.get(recipe_id)) if data else None
     )
     if meal is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_meal")
-    try:
-        details: dict[str, Any] | None = await async_recipe_details(hass, entry, recipe_id)
-    except HomeAssistantError:
-        details = None
     page_base = await async_recipe_page_base(hass, entry)
     return {
         "id": meal.recipe_id,
@@ -130,38 +128,5 @@ async def async_recipe(
         "image": image_path(meal.recipe_id, "small", meal.image),
         "image_large": image_path(meal.recipe_id, "large", meal.image),
         "mealie": f"{page_base}{quote(meal.slug, safe='')}" if page_base and meal.slug else None,
-        "details": details,
+        "details": parse_recipe_details(raw) if raw is not None else None,
     }
-
-
-async def async_recipe_details(
-    hass: HomeAssistant, entry: MealWishConfigEntry, recipe_id: str
-) -> dict[str, Any]:
-    """Details eines Rezepts aus dem Katalog direkt aus Mealie."""
-    data = entry.runtime_data.coordinator.data
-    slug = data.catalog.slug_of(recipe_id) if data else None
-    if not slug:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unknown_meal")
-    connection = mealie_connection(hass, entry)
-    if connection is None:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_unavailable")
-    base, token, verify_ssl = connection
-    session = async_get_clientsession(hass, verify_ssl=verify_ssl)
-    headers = {"Authorization": f"Bearer {token}"} if token else {}
-    url = f"{base}/api/recipes/{quote(slug, safe='')}"
-    try:
-        async with session.get(url, headers=headers, timeout=_TIMEOUT) as response:
-            if response.status != HTTPStatus.OK:
-                _LOGGER.debug("Mealie answered %s for %s", response.status, url)
-                raise HomeAssistantError(
-                    translation_domain=DOMAIN, translation_key="recipe_unavailable"
-                )
-            raw = await response.json()
-    except (ClientError, TimeoutError, ValueError) as err:
-        _LOGGER.debug("Could not fetch recipe (%s): %s", url, err)
-        raise HomeAssistantError(
-            translation_domain=DOMAIN, translation_key="recipe_unavailable"
-        ) from err
-    if not isinstance(raw, Mapping):
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recipe_unavailable")
-    return parse_recipe_details(raw)

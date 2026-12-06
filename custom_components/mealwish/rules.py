@@ -1,7 +1,12 @@
 """Spielregeln für Wünsche, ohne Bezug zu Home Assistant.
 
-Alle Funktionen arbeiten auf einem Entwurf des Zustands (siehe PlanningStore.async_update)
-und werfen RuleError, bevor sie etwas ändern. Damit bleibt bei einem Verstoß alles, wie es war.
+Ein Wunsch ist erfüllt, sobald sein Gericht ab dem Tag des Wunsches im Mealie-Speiseplan
+steht oder Erwachsene es ohne Tag geplant haben. Das wird live abgeleitet und nicht
+gespeichert: Wird der Eintrag in Mealie gelöscht oder das Gericht ohne Tag entfernt, ist
+der Wunsch wieder offen.
+
+Alle ändernden Funktionen arbeiten auf einem Entwurf des Zustands (siehe
+PlanningStore.async_update) und werfen RuleError, bevor sie etwas ändern.
 """
 
 from __future__ import annotations
@@ -10,8 +15,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from .catalog import Catalog, PlanEntry, last_cooked, planned_after
-from .models import Origin, PlanningState, Wish, WishStatus
+from .catalog import ENTRY_LUNCH, Catalog, PlanEntry, last_cooked, planned_after
+from .models import PlannedMeal, PlanningState, Wish
 
 
 class RuleError(Exception):
@@ -32,7 +37,7 @@ class Limits:
     max_elaborate: int
     block_days: int
     history_days: int
-    # Ein Wunschtag liegt zwischen heute und dem letzten Tag des Fensters.
+    # Ein Wunschtag liegt zwischen heute und so vielen Tagen voraus.
     window_days: int = 7
     # Höchstens so viele einfache Gerichte je Kind; None heißt: nur max_wishes zählt.
     max_quick: int | None = None
@@ -48,6 +53,56 @@ class RuleContext:
     limits: Limits
 
 
+# --- Abgeleitet: erfüllt oder offen ------------------------------------------------
+
+
+def _scheduled_on(plan: Iterable[PlanEntry], recipe_id: str, since: date) -> date | None:
+    """Erster Tag ab since, an dem das Gericht in Mealie als Mittagessen steht."""
+    days = [
+        entry.day
+        for entry in plan
+        if entry.entry_type == ENTRY_LUNCH and entry.recipe_id == recipe_id and entry.day >= since
+    ]
+    return min(days) if days else None
+
+
+def scheduled_on(wish: Wish, plan: Iterable[PlanEntry]) -> date | None:
+    """Tag, an dem der Wunsch gekocht wird oder wurde, oder None."""
+    if wish.fulfilled_on is not None:
+        return wish.fulfilled_on
+    return _scheduled_on(plan, wish.recipe_id, wish.created.date())
+
+
+def planned_meals(state: PlanningState, plan: Iterable[PlanEntry]) -> list[PlannedMeal]:
+    """Geplante Gerichte ohne Tag, die noch keinen Tag in Mealie bekommen haben."""
+    entries = list(plan)
+    return [
+        meal
+        for meal in state.planned
+        if _scheduled_on(entries, meal.recipe_id, meal.created.date()) is None
+    ]
+
+
+def is_open(wish: Wish, state: PlanningState, plan: Iterable[PlanEntry]) -> bool:
+    """Weder in Mealie eingeplant noch ohne Tag geplant."""
+    entries = list(plan)
+    if scheduled_on(wish, entries) is not None:
+        return False
+    return all(meal.recipe_id != wish.recipe_id for meal in planned_meals(state, entries))
+
+
+def open_wishes(state: PlanningState, ctx: RuleContext, person: str | None = None) -> list[Wish]:
+    """Offene Wünsche, die ältesten zuerst; mit person nur die eines Kindes."""
+    return sorted(
+        (
+            wish
+            for wish in state.wishes
+            if (person is None or wish.person == person) and is_open(wish, state, ctx.plan)
+        ),
+        key=lambda wish: wish.created,
+    )
+
+
 def blocked_until(ctx: RuleContext, recipe_id: str) -> date | None:
     """Letzter Tag der Sperre nach dem Kochen, oder None, wenn nicht gesperrt."""
     cooked = last_cooked(ctx.plan, ctx.today).get(recipe_id)
@@ -57,15 +112,7 @@ def blocked_until(ctx: RuleContext, recipe_id: str) -> date | None:
     return until if until > ctx.today else None
 
 
-def _open_wishes(state: PlanningState, person: str) -> list[Wish]:
-    return [w for w in state.wishes if w.person == person and w.status is WishStatus.OPEN]
-
-
-def _find(state: PlanningState, uid: str) -> Wish:
-    for wish in state.wishes:
-        if wish.uid == uid:
-            return wish
-    raise RuleError("wish_not_found")
+# --- Wünsche ------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,13 +125,13 @@ class WishBudget:
     elaborate_free: int
 
 
-def wish_budget(state: PlanningState, catalog: Catalog, limits: Limits, person: str) -> WishBudget:
+def wish_budget(state: PlanningState, ctx: RuleContext, person: str) -> WishBudget:
     """Freie Wünsche insgesamt und je Art; die Arten sind durch „insgesamt“ gedeckelt."""
-    own = _open_wishes(state, person)
-    quick = sum(1 for w in own if (d := catalog.meals.get(w.recipe_id)) is not None and d.quick)
-    elaborate = sum(
-        1 for w in own if (d := catalog.meals.get(w.recipe_id)) is not None and not d.quick
-    )
+    own = open_wishes(state, ctx, person)
+    meals = ctx.catalog.meals
+    quick = sum(1 for w in own if (d := meals.get(w.recipe_id)) is not None and d.quick)
+    elaborate = sum(1 for w in own if (d := meals.get(w.recipe_id)) is not None and not d.quick)
+    limits = ctx.limits
     free = max(limits.max_wishes - len(own), 0)
     max_quick = limits.max_wishes if limits.max_quick is None else limits.max_quick
     return WishBudget(
@@ -95,17 +142,24 @@ def wish_budget(state: PlanningState, catalog: Catalog, limits: Limits, person: 
     )
 
 
-def check_removable(state: PlanningState, uid: str, *, person: str | None = None) -> Wish:
-    """Darf dieser Wunsch zurückgenommen (oder ersetzt) werden?
+def _find(state: PlanningState, uid: str) -> Wish:
+    for wish in state.wishes:
+        if wish.uid == uid:
+            return wish
+    raise RuleError("wish_not_found")
 
-    Ein offener Wunsch geht immer, auch wenn er schon als Vorschlag bei den geplanten
-    Gerichten steht; fest wird er erst, wenn ein Erwachsener ihn bestätigt (dann ist er erfüllt).
+
+def check_removable(
+    state: PlanningState, ctx: RuleContext, uid: str, *, person: str | None = None
+) -> Wish:
+    """Darf dieser Wunsch zurückgenommen (oder ersetzt) werden? Nur, solange er offen ist.
+
     person: wenn gesetzt, muss der Wunsch diesem Kind gehören.
     """
     wish = _find(state, uid)
     if person is not None and wish.person != person:
         raise RuleError("not_own_wish")
-    if wish.status is not WishStatus.OPEN:
+    if not is_open(wish, state, ctx.plan):
         raise RuleError("wish_fulfilled")
     return wish
 
@@ -124,10 +178,10 @@ def add_wish(
 ) -> Wish:
     """Wunsch prüfen und eintragen; optional einen offenen Wunsch dabei ersetzen.
 
-    day ist der Wunschtag. Jedes Kind kann einen Tag mit höchstens einem Wunsch belegen;
-    andere Kinder dürfen denselben Tag wählen.
+    Ein Kind hat nie mehr offene Wünsche als erlaubt. day ist der Wunschtag; jedes Kind
+    kann einen Tag mit höchstens einem Wunsch belegen.
     """
-    replaced = check_removable(state, replaces, person=person) if replaces else None
+    replaced = check_removable(state, ctx, replaces, person=person) if replaces else None
 
     meal = ctx.catalog.meals.get(recipe_id)
     if meal is None:
@@ -135,24 +189,21 @@ def add_wish(
     if any(side_id not in meal.side_ids for side_id in side_ids):
         raise RuleError("invalid_side", meal=meal.name)
 
-    others = [w for w in _open_wishes(state, person) if replaced is None or w.uid != replaced.uid]
+    others = [
+        w for w in open_wishes(state, ctx, person) if replaced is None or w.uid != replaced.uid
+    ]
     if any(w.recipe_id == recipe_id for w in others):
         raise RuleError("already_wished", meal=meal.name)
     if len(others) >= ctx.limits.max_wishes:
         raise RuleError("too_many_wishes", max=str(ctx.limits.max_wishes))
+    meals = ctx.catalog.meals
     if meal.quick and ctx.limits.max_quick is not None:
-        quick = sum(
-            1
-            for w in others
-            if (other := ctx.catalog.meals.get(w.recipe_id)) is not None and other.quick
-        )
+        quick = sum(1 for w in others if (o := meals.get(w.recipe_id)) is not None and o.quick)
         if quick >= ctx.limits.max_quick:
             raise RuleError("too_many_quick", max=str(ctx.limits.max_quick))
     if not meal.quick:
         elaborate = sum(
-            1
-            for w in others
-            if (other := ctx.catalog.meals.get(w.recipe_id)) is not None and not other.quick
+            1 for w in others if (o := meals.get(w.recipe_id)) is not None and not o.quick
         )
         if elaborate >= ctx.limits.max_elaborate:
             raise RuleError("too_many_elaborate", max=str(ctx.limits.max_elaborate))
@@ -168,7 +219,7 @@ def add_wish(
         raise RuleError("recently_cooked", meal=meal.name, until=until.isoformat())
     if planned := planned_after(ctx.plan, ctx.today).get(recipe_id):
         raise RuleError("already_planned", meal=meal.name, day=planned.isoformat())
-    if any(e.origin is Origin.FIXED and e.recipe_id == recipe_id for e in state.window):
+    if any(p.recipe_id == recipe_id for p in planned_meals(state, ctx.plan)):
         raise RuleError("already_fixed", meal=meal.name)
 
     if replaced is not None:
@@ -177,36 +228,49 @@ def add_wish(
         uid=uid, person=person, recipe_id=recipe_id, side_ids=side_ids, created=now, day=day
     )
     state.wishes.append(wish)
-    # Die Wartezeit beginnt mit dem ersten Wunsch und bleibt beim Zurücknehmen erhalten.
-    state.wait_start.setdefault(person, now)
     return wish
 
 
-def remove_wishes(state: PlanningState, uids: Iterable[str], *, person: str | None) -> None:
+def remove_wishes(
+    state: PlanningState, ctx: RuleContext, uids: Iterable[str], *, person: str | None
+) -> None:
     """Offene Wünsche zurücknehmen; alle oder keiner."""
-    wishes = [check_removable(state, uid, person=person) for uid in uids]
+    wishes = [check_removable(state, ctx, uid, person=person) for uid in uids]
     for wish in wishes:
         state.wishes.remove(wish)
 
 
-def clean_up(state: PlanningState, now: datetime, history_days: int) -> bool:
-    """Alte erfüllte Wünsche und abgelaufene Streichungen entfernen; True, wenn sich etwas tat."""
-    limit = now - timedelta(days=history_days)
-    keep = [
-        w
-        for w in state.wishes
-        if w.status is WishStatus.OPEN or (w.fulfilled_at or w.created) >= limit
-    ]
-    removed = {w.uid for w in state.wishes} - {w.uid for w in keep}
-    suppressions = [s for s in state.suppressions if s.until >= now.date()]
-    changed = bool(removed) or len(suppressions) != len(state.suppressions)
-    # Ein vergangener Wunschtag ist als Hinweis wertlos; der Wunsch selbst bleibt.
-    for wish in keep:
-        if wish.status is WishStatus.OPEN and wish.day is not None and wish.day < now.date():
+# --- Nächtliches Aufräumen -----------------------------------------------------------
+
+
+def clean_up(state: PlanningState, plan: list[PlanEntry], today: date, history_days: int) -> bool:
+    """Nachts: was vorbei ist, festhalten oder entfernen; True, wenn sich etwas tat.
+
+    * Ein Wunsch, dessen Gericht an einem vergangenen Tag gekocht wurde, bekommt diesen Tag
+      fest; so bleibt er für „Beliebt“ erfüllt, auch wenn der Tag aus dem abgerufenen
+      Zeitraum fällt.
+    * Erfüllte Wünsche älter als der Verlaufszeitraum werden gelöscht.
+    * Ein vergangener Wunschtag ist als Hinweis wertlos; der Wunsch selbst bleibt.
+    * Ein Gericht ohne Tag, das in Mealie an einem vergangenen Tag stand, ist erledigt.
+    """
+    changed = False
+    for wish in state.wishes:
+        if wish.fulfilled_on is None:
+            day = _scheduled_on(plan, wish.recipe_id, wish.created.date())
+            if day is not None and day < today:
+                wish.fulfilled_on = day
+                changed = True
+        if wish.day is not None and wish.day < today and wish.fulfilled_on is None:
             wish.day = None
             changed = True
+    limit = today - timedelta(days=history_days)
+    keep = [w for w in state.wishes if w.fulfilled_on is None or w.fulfilled_on >= limit]
+    planned = [
+        meal
+        for meal in state.planned
+        if (day := _scheduled_on(plan, meal.recipe_id, meal.created.date())) is None or day >= today
+    ]
+    changed |= len(keep) != len(state.wishes) or len(planned) != len(state.planned)
     state.wishes = keep
-    state.suppressions = suppressions
-    for link in state.plan_links:
-        link.wish_uids = [uid for uid in link.wish_uids if uid not in removed]
+    state.planned = planned
     return changed

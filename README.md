@@ -1,7 +1,7 @@
 # MealWish for Mealie – meal planning for Home Assistant
 
-Kids wish for meals from Mealie, adults decide and cook. Fair about waiting times, with a
-rolling meal plan for the next days and pictures from Mealie.
+Kids wish for meals from Mealie, adults take over wishes and cook. MealWish only manages the
+wishes; the meal plan itself lives in Mealie and is read from there, with pictures.
 
 ## What's included
 
@@ -16,9 +16,14 @@ rolling meal plan for the next days and pictures from Mealie.
     (picture, servings, times, ingredients and instructions of a recipe)
   - Device triggers “Meal added to the planned meals”, “Wish fulfilled”, “Cooked today”
   - Pictures and recipes from Mealie passed through Home Assistant
+  - A wish is fulfilled as soon as its meal is in the Mealie meal plan on a day (from the day
+    of the wish on) or in the planned meals without a day, no matter whether this happened in
+    MealWish or directly in Mealie. If the meal is removed again, the wish is open again.
+    Nothing is planned automatically, and a kid never has more open wishes than allowed.
+  - MealWish stores only the wishes (with wish day and, for “Popular”, the day they were
+    cooked) and the planned meals without a day; everything else comes from Mealie.
   - After a restart, even after days without Home Assistant, the integration syncs with Mealie
-    right away: whatever was entered in Mealie during the break fulfils matching wishes, and
-    past wish days are cleared.
+    right away and clears past wish days.
 - **Cards** that the integration registers in the frontend itself:
   - `custom:mealwish-card` with `mode: kids` (wishing) or `mode: adults` (deciding and cooking)
   - `custom:mealwish-plan-card`: the meal plan for the next days; `days: 10` (1–14) sets how
@@ -81,15 +86,23 @@ Under “Configure” you can change:
 - Persons, absence helpers, internal Mealie address for pictures (how Home Assistant reaches
   Mealie), external Mealie address for the “Open in Mealie” link (empty: the address of the
   Mealie integration)
-- Period of the planned meals, open wishes per kid, of which at most easy and elaborate
+- How many days ahead a wish day may be, open wishes per kid, of which at most easy and elaborate
 - How an easy meal is recognised: by its duration (maximum in minutes), by a tag or by both;
   at least one must be chosen, with both, both must match. The duration is the total time in
   Mealie, otherwise preparation plus cooking time; recipes without a readable duration count
   as elaborate.
 - Block after cooking and period for “Popular” (default 180 days)
-- Sync with Mealie: how often the meal plan is fetched (default every 15 minutes) and the times
-  for the nightly jobs: fetching the recipe catalog (03:00), replanning (00:05) and cleaning up
-  (03:15). `mealwish.refresh_catalog` fetches the catalog at any time.
+- Sync with Mealie: MealWish reads Mealie live instead of polling where it can. Cards get the
+  recipe catalog (at most once a minute) and the meal plan live when they open, and every
+  action gets the meal plan live first. The catalog is never polled. When the meal plan or an
+  action contains a recipe MealWish does not know yet, e.g. one just added in Mealie, only
+  that recipe is fetched (`mealie.get_recipe`); the recipe card gets its details the same way.
+  `mealwish.refresh_catalog` fetches the whole catalog at any time. Live reads never change
+  stored data and never fire events. Only the meal plan is polled (default every 15 minutes) so
+  that to-do lists, sensors and the “Wish fulfilled” trigger notice changes made directly in
+  Mealie. Time of the nightly clean-up (default 03:15): it keeps the cooking day of fulfilled
+  wishes, deletes those older than the “Popular” period, clears past wish days and removes
+  planned meals that were cooked. If Mealie does not answer, the last known state stays.
 - Tags for side dishes: recipes with the tag `Beilage` are side dishes; a meal with the tag
   `Beilage: <name of the side dish>` offers that side dish (both configurable)
 

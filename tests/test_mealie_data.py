@@ -13,11 +13,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_capture_events,
+    async_fire_time_changed,
+)
 
 from custom_components.mealwish.const import (
-    CONF_CATALOG_TIME,
     CONF_UPDATE_MINUTES,
     DOMAIN,
     ISSUE_MEALIE_UNAVAILABLE,
@@ -25,7 +27,18 @@ from custom_components.mealwish.const import (
     ISSUE_UNKNOWN_SIDE_TAGS,
 )
 
-from .conftest import NUDELN, POMMES, REIS, SCHNITZEL, SUPPE, FakeMealie, default_recipes
+from .conftest import (
+    KID_1,
+    NUDELN,
+    POMMES,
+    REIS,
+    SCHNITZEL,
+    SUPPE,
+    FakeMealie,
+    default_recipes,
+    plan_item,
+    recipe,
+)
 
 
 def _sensor_id(hass: HomeAssistant, entry: MockConfigEntry) -> str:
@@ -150,34 +163,6 @@ async def test_remove_deletes_issues(hass: HomeAssistant, loaded_entry: MockConf
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_UNKNOWN_SIDE_TAGS) is None
 
 
-async def test_catalog_fetched_daily(
-    hass: HomeAssistant,
-    loaded_entry: MockConfigEntry,
-    fake_mealie: FakeMealie,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    """Der Plan kommt alle 15 Minuten, der Katalog einmal täglich um 03:00."""
-
-    def count(name: str) -> int:
-        return sum(1 for call, _ in fake_mealie.calls if call == name)
-
-    recipes, plans = count("get_recipes"), count("get_mealplan")
-    freezer.tick(timedelta(minutes=16))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert count("get_recipes") == recipes
-    assert count("get_mealplan") > plans
-
-    now = dt_util.now()
-    three = now.replace(hour=3, minute=0, second=0, microsecond=0)
-    if three <= now:
-        three += timedelta(days=1)
-    freezer.move_to(three)
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert count("get_recipes") == recipes + 1
-
-
 async def test_refresh_catalog(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
 ) -> None:
@@ -193,7 +178,7 @@ async def test_refresh_catalog(
     await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
     await hass.async_block_till_done()
 
-    assert [name for name, _ in fake_mealie.calls[calls:]][:2] == ["get_recipes", "get_mealplan"]
+    assert [name for name, _ in fake_mealie.calls[calls:]][:2] == ["get_mealplan", "get_recipes"]
     after = {m.recipe_id for m in loaded_entry.runtime_data.coordinator.data.catalog.meals.values()}
     assert after > before
     assert NUDELN in after - before
@@ -208,16 +193,51 @@ async def test_refresh_catalog_fails(
         await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
 
 
+async def test_get_catalog_live(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """Die Karte bekommt den Katalog live aus Mealie, höchstens einmal pro Minute."""
+    coordinator = loaded_entry.runtime_data.coordinator
+
+    async def ids() -> set[str]:
+        response = await hass.services.async_call(
+            DOMAIN, "get_catalog", blocking=True, return_response=True
+        )
+        return {meal["id"] for meal in response["meals"]}
+
+    def recipe_calls() -> int:
+        return sum(1 for call, _ in fake_mealie.calls if call == "get_recipes")
+
+    fake_mealie.recipes = [r for r in fake_mealie.recipes if r["recipe_id"] != NUDELN]
+    coordinator._catalog_at = None
+    assert NUDELN not in await ids()
+
+    # Innerhalb der Minute fragt die Karte Mealie nicht erneut.
+    fake_mealie.recipes = default_recipes()
+    calls = recipe_calls()
+    assert NUDELN not in await ids()
+    assert recipe_calls() == calls
+
+    # Danach steht das neue Rezept sofort in der Karte.
+    coordinator._catalog_at -= 61
+    assert NUDELN in await ids()
+    assert recipe_calls() == calls + 1
+
+    # Antwortet Mealie nicht, bleibt der letzte Stand.
+    fake_mealie.error = "boom"
+    coordinator._catalog_at -= 61
+    assert NUDELN in await ids()
+
+
 async def test_custom_schedule(
     hass: HomeAssistant,
     loaded_entry: MockConfigEntry,
     fake_mealie: FakeMealie,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Abstand des Abgleichs und Uhrzeit des Katalogs kommen aus den Optionen."""
+    """Der Abstand des Abgleichs kommt aus den Optionen; der Katalog wird nicht abgefragt."""
     hass.config_entries.async_update_entry(
-        loaded_entry,
-        options={**loaded_entry.options, CONF_UPDATE_MINUTES: 60, CONF_CATALOG_TIME: "01:30:00"},
+        loaded_entry, options={**loaded_entry.options, CONF_UPDATE_MINUTES: 60}
     )
     await hass.async_block_till_done()
 
@@ -234,14 +254,45 @@ async def test_custom_schedule(
     await hass.async_block_till_done()
     assert count("get_mealplan") > plans
 
-    now = dt_util.now()
-    at = now.replace(hour=1, minute=30, second=0, microsecond=0)
-    if at <= now:
-        at += timedelta(days=1)
-    freezer.move_to(at)
+    freezer.tick(timedelta(days=1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert count("get_recipes") == recipes + 1
+    assert count("get_recipes") == recipes
+
+
+async def test_unknown_recipe_in_plan(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Steht ein neues Rezept im Mealie-Plan, kommt nur dieses Rezept; ein fehlendes nur einmal."""
+    coordinator = loaded_entry.runtime_data.coordinator
+
+    def count(name: str) -> int:
+        return sum(1 for call, _ in fake_mealie.calls if call == name)
+
+    fake_mealie.recipes = [*default_recipes(), recipe("neu", "Neues Gericht")]
+    fake_mealie.plan = [plan_item(900, today, "lunch", "neu", "Neues Gericht")]
+    catalogs, singles = count("get_recipes"), count("get_recipe")
+    await coordinator.async_refresh()
+    assert count("get_recipe") == singles + 1
+    assert count("get_recipes") == catalogs
+    assert coordinator.data.catalog.knows("neu")
+    assert coordinator.data.catalog.knows(NUDELN)
+
+    # Ein Rezept, das es in Mealie nicht gibt, wird nur einmal gesucht.
+    fake_mealie.plan.append(plan_item(901, today, "side", "weg", "Gelöscht"))
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    assert count("get_recipe") == singles + 2
+    assert count("get_recipes") == catalogs
+
+
+async def test_plan_new_recipe(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """Ein Rezept, das erst nach dem letzten Abruf in Mealie angelegt wurde, lässt sich planen."""
+    fake_mealie.recipes = [*default_recipes(), recipe("neu", "Neues Gericht")]
+    await hass.services.async_call(DOMAIN, "plan_meal", {"recipe_id": "neu"}, blocking=True)
+    assert loaded_entry.runtime_data.coordinator.data.catalog.knows("neu")
 
 
 async def test_get_catalog(hass: HomeAssistant, loaded_entry: MockConfigEntry, today: date) -> None:
@@ -281,3 +332,47 @@ async def test_get_catalog_not_loaded(hass: HomeAssistant, loaded_entry: MockCon
     with pytest.raises(ServiceValidationError) as err:
         await hass.services.async_call(DOMAIN, "get_catalog", blocking=True, return_response=True)
     assert err.value.translation_key == "not_loaded"
+
+
+async def test_action_reads_plan_live(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Aktionen holen den Plan vorher live; was eben erst in Mealie geplant wurde, zählt."""
+    coordinator = loaded_entry.runtime_data.coordinator
+    fake_mealie.plan = [plan_item(900, today, "lunch", SCHNITZEL, "Schnitzel")]
+    coordinator._plan_at = None
+    await hass.services.async_call(DOMAIN, "clear_day", {"date": today.isoformat()}, blocking=True)
+    assert fake_mealie.plan == []
+
+
+async def test_live_read_changes_nothing(
+    hass: HomeAssistant,
+    loaded_entry: MockConfigEntry,
+    fake_mealie: FakeMealie,
+    hass_storage: dict,
+    today: date,
+) -> None:
+    """Das Öffnen der Karte liest nur: keine Ereignisse, nichts gespeichert."""
+    coordinator = loaded_entry.runtime_data.coordinator
+    fake_mealie.plan = []
+    await coordinator.async_refresh()
+    await hass.services.async_call(
+        DOMAIN,
+        "wish",
+        {"person": KID_1, "recipe_id": SCHNITZEL},
+        blocking=True,
+        return_response=True,
+    )
+    await hass.async_block_till_done()
+    saved = hass_storage[DOMAIN]["data"]
+    events = async_capture_events(hass, "mealwish_event")
+    coordinator._catalog_at = coordinator._plan_at = None
+    fake_mealie.plan = [plan_item(900, today, "lunch", SCHNITZEL, "Schnitzel")]
+    await hass.services.async_call(DOMAIN, "get_catalog", blocking=True, return_response=True)
+    await hass.async_block_till_done()
+    assert events == []
+    assert hass_storage[DOMAIN]["data"] == saved
+
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert [e.data["type"] for e in events] == ["wish_fulfilled"]

@@ -1,4 +1,4 @@
-"""Lage für die Karte: Kinder, Wünsche, Fenster und die nächsten Tage.
+"""Lage für die Karte: Kinder, Wünsche, geplante Gerichte ohne Tag und die nächsten Tage.
 
 Die Karte bekommt alles mit einer Antwort von mealwish.get_catalog,
 damit sie nichts selbst nachrechnen muss, was die Regeln schon wissen.
@@ -23,8 +23,8 @@ from .const import (
     DOMAIN,
 )
 from .data import MealWishConfigEntry
-from .models import Origin, PlanningState, WindowEntry, WishStatus
-from .rules import RuleContext, wish_budget
+from .models import PlanningState
+from .rules import RuleContext, open_wishes, planned_meals, wish_budget
 from .texts import join_names
 
 
@@ -53,13 +53,6 @@ def popularity(
     return counts, favourite
 
 
-def _entry_sides(item: WindowEntry) -> list[str]:
-    """Feste Beilagen, sonst alle gewünschten Beilagen ohne Doppelte."""
-    if item.fixed_side_ids:
-        return list(item.fixed_side_ids)
-    return list(dict.fromkeys(side for wish in item.sides for side in wish.side_ids))
-
-
 def build_situation(
     hass: HomeAssistant,
     entry: MealWishConfigEntry,
@@ -71,15 +64,13 @@ def build_situation(
     state = runtime.store.state
     manager = runtime.manager
     today = ctx.today
-    catalog = ctx.catalog
     counts, favourite = popularity(state)
 
     kids: list[dict[str, Any]] = []
     for person in entry.options.get(CONF_KIDS, []):
         person_state = hass.states.get(person)
-        own = [w for w in state.wishes if w.person == person and w.status is WishStatus.OPEN]
-        own.sort(key=lambda wish: wish.created)
-        budget = wish_budget(state, catalog, ctx.limits, person)
+        own = open_wishes(state, ctx, person)
+        budget = wish_budget(state, ctx, person)
         kids.append(
             {
                 "person": person,
@@ -107,20 +98,17 @@ def build_situation(
     for counter in counts.values():
         family.update(counter)
 
-    # Nur die von Erwachsenen festgelegten Gerichte; Vorschläge der Planung zeigt die Karte nicht.
+    # Gerichte, die Erwachsene ohne Tag geplant haben und die noch keinen Tag in Mealie haben.
     window = [
-        {
-            "uid": item.uid,
-            "meal": item.recipe_id,
-            "sides": _entry_sides(item),
-        }
-        for item in sorted(state.window, key=lambda e: e.created)
-        if item.origin is Origin.FIXED
+        {"uid": item.uid, "meal": item.recipe_id, "sides": list(item.side_ids)}
+        for item in sorted(planned_meals(state, ctx.plan), key=lambda e: e.created)
     ]
 
     window_list = _entity_id(hass, f"{entry.entry_id}_planned_meals", "todo")
     window_days = int(entry.options.get(CONF_WINDOW_DAYS, DEFAULT_WINDOW_DAYS))
     absent = manager.absent_days()
+
+    wished = open_wishes(state, ctx)
 
     def plan_day(day: date) -> dict[str, Any]:
         meal = lunch_on(ctx.plan, day)
@@ -133,9 +121,7 @@ def build_situation(
             "away": day in absent,
             # Hinweise der Kinder für diesen Tag, ohne Einfluss auf die Planung.
             "wish_days": [
-                {"person": w.person, "meal": w.recipe_id}
-                for w in state.wishes
-                if w.status is WishStatus.OPEN and w.day == day
+                {"person": w.person, "meal": w.recipe_id} for w in wished if w.day == day
             ],
         }
 
