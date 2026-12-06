@@ -48,7 +48,7 @@
           "absence_from": "Abwesend von",
           "absence_to": "Abwesend bis",
           "tag_quick": "Tag für einfache Gerichte",
-          "tag_side": "Tag für Beilagen",
+          "tag_side": "Kategorie für Beilagen",
           "tag_side_prefix": "Präfix für passende Beilagen",
           "max_wishes": "Offene Wünsche je Kind",
           "max_elaborate": "Davon aufwendige Gerichte",
@@ -68,7 +68,7 @@
           "absence_from": "Optional: vorhandener Datums-Helfer. Tage im Abwesenheitszeitraum zeigt die Speiseplan-Karte als „unterwegs“.",
           "absence_to": "Nur zusammen mit „Abwesend von“.",
           "tag_quick": "Nur nötig, wenn „Tag“ gewählt ist.",
-          "tag_side": "Rezepte mit diesem Tag sind Beilagen.",
+          "tag_side": "Rezepte in dieser Kategorie sind Beilagen.",
           "tag_side_prefix": "Ein Hauptgericht mit dem Tag „Präfix + Name der Beilage“ bekommt diese Beilage zur Auswahl, z. B. „Beilage: Pommes“.",
           "quick_criteria": "Mindestens eins wählen. Sind beide gewählt, müssen beide passen.",
           "quick_minutes": "Gesamtdauer laut Mealie. Rezepte ohne lesbare Dauer gelten als aufwendig.",
@@ -149,7 +149,7 @@
     },
     "unknown_side_tags": {
       "title": "Beilagen-Tags ohne Beilagen-Rezept",
-      "description": "Diese Tags nennen eine Beilage, zu der es in Mealie kein als Beilage markiertes Rezept gibt: {tags}. Bitte das Beilagen-Rezept in Mealie anlegen oder den Tag korrigieren. Geprüft wird wieder beim nächsten Katalog-Abruf (täglich um 03:00 oder beim Neuladen der Integration)."
+      "description": "Diese Tags nennen eine Beilage, zu der es in Mealie kein Rezept in der Beilagen-Kategorie gibt: {tags}. Bitte das Beilagen-Rezept in Mealie anlegen oder den Tag korrigieren. Geprüft wird wieder beim nächsten Katalog-Abruf (beim Öffnen einer Karte, mit mealwish.refresh_catalog oder beim Neuladen der Integration)."
     },
     "recipe_limit": {
       "title": "Mehr als {limit} Rezepte",

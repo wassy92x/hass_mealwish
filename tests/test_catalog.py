@@ -37,7 +37,7 @@ def _catalog(limit: int = 500):
 
 
 def test_sides_and_meals() -> None:
-    """Rezepte mit dem Beilagen-Tag sind Beilagen, alle anderen Hauptgerichte."""
+    """Rezepte der Beilagen-Kategorie sind Beilagen, alle anderen Hauptgerichte."""
     catalog = _catalog()
     assert set(catalog.sides) == {POMMES, REIS}
     assert set(catalog.meals) == {NUDELN, SCHNITZEL, SUPPE}
@@ -48,6 +48,14 @@ def test_sides_and_meals() -> None:
     assert catalog.image_of(SCHNITZEL) == "img2222"
     assert catalog.knows(REIS)
     assert not catalog.knows("unbekannt")
+
+
+def test_side_tag_alone_is_no_side() -> None:
+    """Nur die Kategorie macht ein Rezept zur Beilage, der gleichnamige Tag nicht."""
+    items = [recipe("x1", "Püree", tags=["Beilage"]), recipe("x2", "Salat", categories=["beilage"])]
+    catalog = parse_catalog({"recipes": {"items": items}}, limit=500, **TAGS)
+    assert set(catalog.meals) == {"x1"}
+    assert set(catalog.sides) == {"x2"}
 
 
 def test_side_tags_ignore_case_and_spaces() -> None:

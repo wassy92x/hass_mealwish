@@ -103,7 +103,7 @@ Under “Configure” you can change:
   Mealie. Time of the nightly clean-up (default 03:15): it keeps the cooking day of fulfilled
   wishes, deletes those older than the “Popular” period, clears past wish days and removes
   planned meals that were cooked. If Mealie does not answer, the last known state stays.
-- Tags for side dishes: recipes with the tag `Beilage` are side dishes; a meal with the tag
+- Side dishes: recipes in the category `Beilage` are side dishes; a meal with the tag
   `Beilage: <name of the side dish>` offers that side dish (both configurable)
 
 Then create the dashboard following [dashboards/ANLEITUNG.md](dashboards/ANLEITUNG.md) and

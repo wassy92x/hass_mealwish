@@ -48,7 +48,7 @@
           "absence_from": "Away from",
           "absence_to": "Away until",
           "tag_quick": "Tag for easy meals",
-          "tag_side": "Tag for side dishes",
+          "tag_side": "Category for side dishes",
           "tag_side_prefix": "Prefix for matching side dishes",
           "max_wishes": "Open wishes per kid",
           "max_elaborate": "Of which elaborate meals",
@@ -68,7 +68,7 @@
           "absence_from": "Optional: existing date helper. Days within the absence are shown as away in the meal plan card.",
           "absence_to": "Only together with “Away from”.",
           "tag_quick": "Only needed when “Tag” is picked.",
-          "tag_side": "Recipes with this tag are side dishes.",
+          "tag_side": "Recipes in this category are side dishes.",
           "tag_side_prefix": "A main meal tagged “prefix + side dish name” offers that side dish, e.g. “Beilage: Pommes”.",
           "quick_criteria": "Pick at least one. If both are picked, both must match.",
           "quick_minutes": "Total time as stored in Mealie. Recipes without a readable time count as elaborate.",
@@ -149,7 +149,7 @@
     },
     "unknown_side_tags": {
       "title": "Side dish tags without a side dish recipe",
-      "description": "These tags name a side dish for which there is no recipe tagged as a side dish in Mealie: {tags}. Please create the side dish recipe in Mealie or correct the tag. The notice is checked again with the next catalog update (daily at 03:00 or when reloading the integration)."
+      "description": "These tags name a side dish for which there is no recipe in the side dish category in Mealie: {tags}. Please create the side dish recipe in Mealie or correct the tag. The notice is checked again with the next catalog update (when a card opens, with mealwish.refresh_catalog or when reloading the integration)."
     },
     "recipe_limit": {
       "title": "More than {limit} recipes",

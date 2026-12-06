@@ -104,6 +104,7 @@ const TEXTS = {
     elaborateLower: "elaborate",
     popular: "Popular",
     notEatenLong: "Not eaten for a while",
+    byDuration: "Duration",
     hideUnavailable: "Hide unavailable",
     noMatch: "No meal matches the selection.",
     loadMore: "Loading more …",
@@ -256,6 +257,7 @@ const TEXTS = {
     elaborateLower: "elaborate",
     popular: "Beliebt",
     notEatenLong: "Lange nicht gegessen",
+    byDuration: "Dauer",
     hideUnavailable: "Nicht wählbare ausblenden",
     noMatch: "Kein Gericht passt zur Auswahl.",
     loadMore: "Weitere laden …",
@@ -811,6 +813,10 @@ class MealWishCard extends HTMLElement {
     } else if (sort === "long") {
       const key = (d) => d.last_cooked ?? "0000-00-00";
       list.sort((a, b) => key(a).localeCompare(key(b)) || byName(a, b));
+    } else if (sort === "duration") {
+      // Kürzeste zuerst; Gerichte ohne lesbare Dauer am Ende.
+      const minutes = (d) => (d.minutes > 0 ? d.minutes : Infinity);
+      list.sort((a, b) => minutes(a) - minutes(b) || byName(a, b));
     } else {
       // Beliebt: eigene Wünsche, dann die der Familie, bei Gleichstand länger nicht gegessen.
       const family = this._data.family_popular;
@@ -981,7 +987,7 @@ class MealWishCard extends HTMLElement {
     // Ohne Tag: nur „Geplante Gerichte“, die Erwachsene übernommen haben.
     const entryRow = (title, entries, icons) =>
       entries.length
-        ? `<div class="sub">${title}</div><div class="row">${entries
+        ? `<div class="sub">${title}</div><div class="grid plannedgrid">${entries
             .map((e) => {
               const tile = this._miniTile(e.meal, this._entrySides(e), "", true);
               if (!adult) {
@@ -1203,7 +1209,7 @@ class MealWishCard extends HTMLElement {
             : `<input id="search" type="search" placeholder="${t("searchMeal")}" value="${esc(search)}">`
         }
         ${haSelect("filter", [{ value: "all", label: t("all") }, { value: "easy", label: t("easy") }, { value: "elaborate", label: t("elaborate") }], filter)}
-        ${haSelect("sort", [{ value: "popular", label: t("popular") }, { value: "az", label: "A–Z" }, { value: "long", label: t("notEatenLong") }], sort)}
+        ${haSelect("sort", [{ value: "popular", label: t("popular") }, { value: "az", label: "A–Z" }, { value: "long", label: t("notEatenLong") }, { value: "duration", label: t("byDuration") }], sort)}
         ${
           customElements.get("ha-checkbox")
             ? `<ha-checkbox id="hide" ${hideBlocked ? "checked" : ""}>${t("hideUnavailable")}</ha-checkbox>`
@@ -2116,7 +2122,14 @@ const STYLE = `
   .daymeal .imgwrap, .mini .imgwrap { display: flex; }
   .dayactions.overlay { position: absolute; bottom: 6px; right: 6px; margin: 0; gap: 4px; }
   /* Geplante Gerichte: Bild 90px hoch; die Knöpfe liegen neben der Kachel, nicht in ihr. */
-  .planned .dayactions.overlay { bottom: auto; top: calc(90px - 6px - 28px); }
+  /* Gleich groß wie die Kacheln im Bildraster der Auswahl: gleiches Raster, Bild 4:3,
+     6px Innenabstand wie Rand und Polster einer .tile. */
+  .plannedgrid .planned { padding: 6px; container-type: inline-size; }
+  .plannedgrid .tilebtn { align-self: stretch; width: 100%; }
+  .plannedgrid .mini { width: 100%; }
+  .plannedgrid .miniimg { width: 100%; height: auto; aspect-ratio: 4/3; display: block; }
+  .plannedgrid .mininame { font-size: 0.95em; line-height: 1.25; }
+  .planned .dayactions.overlay { bottom: auto; top: calc(75cqw - 28px); right: 12px; }
   .dayactions.overlay ha-icon-button.iconbtn { --ha-icon-button-size: 28px; --mdc-icon-size: 18px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; }
   .dayactions.overlay ha-icon-button.iconbtn:hover { background: rgba(0,0,0,0.75); }
   .small { font-size: 0.8em; }
@@ -2162,7 +2175,7 @@ const STYLE = `
   .close { font-size: 1.3em; padding: 4px 8px; }
   .ractions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--divider-color); }
   .ractions a { color: inherit; text-decoration: none; }
-  @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; } .tilename { font-size: 1em; } }
+  @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; } .tilename, .plannedgrid .mininame { font-size: 1em; } }
 `;
 
 

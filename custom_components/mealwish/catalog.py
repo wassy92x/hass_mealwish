@@ -202,13 +202,17 @@ def parse_catalog(
 ) -> Catalog:
     """Antwort von mealie.get_recipes in Gerichte und Beilagen aufteilen.
 
+    Beilagen erkennt man an der Kategorie `tag_side` (der Name der Einstellung stammt aus
+    der Zeit, als es ein Tag war); welche Beilagen ein Gericht anbietet, steht weiter in
+    Tags mit `tag_side_prefix`.
+
     Ein Gericht ist einfach, wenn alle gewählten Kriterien passen: „dauer“ (höchstens
     `quick_minutes` Minuten; unbekannte Dauer zählt als aufwendig) und/oder „tag“.
     """
     items: list[Mapping[str, Any]] = list(response.get("recipes", {}).get("items", []))
     quick = _norm(tag_quick)
     criteria = set(quick_criteria)
-    side_tag = _norm(tag_side)
+    side_category = _norm(tag_side)
     prefix = _norm(tag_side_prefix)
 
     sides: dict[str, Side] = {}
@@ -219,7 +223,7 @@ def parse_catalog(
         if not recipe_id or not name:
             continue
         tags = _names(item.get("tags"))
-        if side_tag in {_norm(tag) for tag in tags}:
+        if side_category in {_norm(category) for category in _names(item.get("categories"))}:
             sides[str(recipe_id)] = Side(
                 str(recipe_id), str(name), item.get("image") or None, item.get("slug") or None
             )

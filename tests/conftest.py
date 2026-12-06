@@ -87,8 +87,8 @@ def default_recipes() -> list[dict[str, Any]]:
             categories=["Fleisch"],
         ),
         recipe(SUPPE, "Gemüsesuppe", categories=["Suppe", "Vegetarisch"], total_time="1 Stunde"),
-        recipe(POMMES, "Pommes", tags=["Beilage"]),
-        recipe(REIS, "Reis", tags=["Beilage"]),
+        recipe(POMMES, "Pommes", categories=["Beilage"]),
+        recipe(REIS, "Reis", categories=["Beilage"]),
     ]
 
 
