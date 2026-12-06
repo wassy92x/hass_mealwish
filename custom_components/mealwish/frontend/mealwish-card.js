@@ -572,7 +572,7 @@ class MealWishCard extends HTMLElement {
     this._watchKey = "";
     this._signed = new Map();
     this._person = null; // gewähltes Kind
-    this._ui = { tab: "", search: "", filter: "all", sort: "popular", hideBlocked: false, shown: CHUNK };
+    this._ui = { tab: "", search: "", filter: "all", sort: "popular", hideBlocked: true, shown: CHUNK };
     this._pending = null; // Kinder: {meal, sides, replace?, swap?}
     this._selected = null; // Erwachsene: {meal, side, day}
     this._busy = false;
@@ -1207,7 +1207,9 @@ class MealWishCard extends HTMLElement {
   _gridHtml() {
     const list = this._filteredMeals();
     if (!list.length) return `<div class="msg">${t("noMatch")}</div>`;
-    const shown = list.slice(0, this._ui.shown);
+    // Immer ganze Reihen zeigen, mindestens eine.
+    const cols = this._gridColumns();
+    const shown = list.slice(0, Math.max(cols, Math.ceil(this._ui.shown / cols) * cols));
     const more = list.length > shown.length ? `<div id="sentinel" class="sentinel">${t("loadMore")}</div>` : "";
     return shown.map((d) => this._tileHtml(d)).join("") + more;
   }
@@ -1335,6 +1337,12 @@ class MealWishCard extends HTMLElement {
       this._ui.shown = CHUNK;
       this._renderPart("grid", this._gridHtml());
     });
+  }
+
+  _gridColumns() {
+    const grid = this.shadowRoot?.getElementById("grid");
+    const template = grid ? getComputedStyle(grid).gridTemplateColumns : "";
+    return Math.max(1, template && template !== "none" ? template.split(" ").length : 1);
   }
 
   _observeSentinel() {
@@ -2038,7 +2046,7 @@ const STYLE = `
   .filters input[type=search], .filters .hasearch { flex: 1 1 180px; }
   .filters .hasearch { --ha-input-padding-bottom: 0; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 0.9em; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
   .tile { display: flex; flex-direction: column; gap: 4px; border-radius: 14px; padding: 4px; border: 2px solid transparent; }
   .row .tile { width: 140px; flex: none; }
   .tile.own { border-color: var(--primary-color); }
@@ -2051,7 +2059,7 @@ const STYLE = `
   .flag { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 0.7em; padding: 2px 6px; border-radius: 8px; }
   .flag.inline { position: static; }
   .flag.kind { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: 50%; --mdc-icon-size: 16px; }
-  .tilename { font-size: 0.9em; line-height: 1.2; }
+  .tilename { font-size: 0.95em; line-height: 1.25; }
   .reason, .note { font-size: 0.78em; color: var(--secondary-text-color); }
   .sentinel { grid-column: 1 / -1; text-align: center; color: var(--secondary-text-color); padding: 12px; }
   .selection { flex-direction: row; flex-wrap: wrap; }
@@ -2106,7 +2114,7 @@ const STYLE = `
   .close { font-size: 1.3em; padding: 4px 8px; }
   .ractions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--divider-color); }
   .ractions a { color: inherit; text-decoration: none; }
-  @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } }
+  @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; } .tilename { font-size: 1em; } }
 `;
 
 
