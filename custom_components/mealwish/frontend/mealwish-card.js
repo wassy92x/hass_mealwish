@@ -793,6 +793,13 @@ class MealWishCard extends HTMLElement {
     if (this._main) return;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><div id="main"></div>${dialogTag("pick")}${dialogTag("recipe")}${dialogTag("ask")}`;
     this._main = this.shadowRoot.getElementById("main");
+    // ha-dialog schließt sich per X, Escape oder Klick daneben selbst, lässt „open“ aber
+    // stehen; wie in Home Assistant setzt der Besitzer es zurück, sonst öffnet er nie wieder.
+    this.shadowRoot.querySelectorAll("ha-dialog").forEach((d) =>
+      d.addEventListener("closed", (ev) => {
+        if (ev.target === d) d.open = false;
+      }),
+    );
     const pick = this.shadowRoot.getElementById("pick");
     pick.innerHTML = `<div id="pickbody"></div>`;
     pick.addEventListener("click", (ev) => {
