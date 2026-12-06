@@ -102,6 +102,35 @@ async def test_withdraw_via_todo(hass: HomeAssistant, loaded_entry: MockConfigEn
     assert loaded_entry.runtime_data.store.state.wishes == []
 
 
+async def test_deleted_recipe_stays_until_removed(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie
+) -> None:
+    """In Mealie gelöscht: der Wunsch bleibt stehen, bis ihn jemand entfernt."""
+    uid = await _wish(hass, person=KID_1, recipe_id=SCHNITZEL)
+    fake_mealie.recipes = [r for r in fake_mealie.recipes if r["recipe_id"] != SCHNITZEL]
+    await hass.services.async_call(DOMAIN, "refresh_catalog", blocking=True)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(days=1, hours=1))
+    await hass.async_block_till_done()
+
+    (item,) = await _items(hass, LIST_1)
+    assert (item["uid"], item["summary"], item["status"]) == (
+        uid,
+        "Nicht mehr in Mealie",
+        "needs_action",
+    )
+    response = await hass.services.async_call(
+        DOMAIN, "get_catalog", {}, blocking=True, return_response=True
+    )
+    (kid,) = [k for k in response["kids"] if k["person"] == KID_1]
+    assert [w["meal"] for w in kid["wishes"]] == [SCHNITZEL]
+
+    await hass.services.async_call(
+        "todo", "remove_item", {"entity_id": LIST_1, "item": uid}, blocking=True
+    )
+    assert loaded_entry.runtime_data.store.state.wishes == []
+
+
 @pytest.fixture
 def stored_state(hass_storage: dict) -> PlanningState:
     """Ein offener, ein ohne Tag geplanter und ein gekochter Wunsch."""

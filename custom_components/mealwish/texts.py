@@ -20,6 +20,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "meal_with": "{meal} with {sides}",
         "weekdays": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
         "short_day": "{weekday} {month}/{day}",
+        "lost_meal": "No longer in Mealie",
     },
     "de": {
         "and": "und",
@@ -27,6 +28,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "meal_with": "{meal} mit {sides}",
         "weekdays": "Mo,Di,Mi,Do,Fr,Sa,So",
         "short_day": "{weekday} {day}.{month}.",
+        "lost_meal": "Nicht mehr in Mealie",
     },
 }
 

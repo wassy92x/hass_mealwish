@@ -74,7 +74,7 @@ const TEXTS = {
     fromToday: "Today",
     showPast: "Show the last {n} days",
     earlier: "Earlier",
-    unknownMeal: "Unknown meal",
+    unknownMeal: "No longer in Mealie",
     withSides: "with {sides}",
     whoWishes: "Who wants something? Tap your picture.",
     noKids: "No children have been set up yet.",
@@ -226,7 +226,7 @@ const TEXTS = {
     fromToday: "Heute",
     showPast: "Die letzten {n} Tage zeigen",
     earlier: "Früher",
-    unknownMeal: "Unbekanntes Gericht",
+    unknownMeal: "Nicht mehr in Mealie",
     withSides: "mit {sides}",
     whoWishes: "Wer wünscht sich etwas? Tippe auf dein Bild.",
     noKids: "Es sind noch keine Kinder eingerichtet.",
@@ -1110,6 +1110,8 @@ class MealWishCard extends HTMLElement {
         }
         // Hat das Kind das Gericht selbst schon gewünscht, würde ein Tipp den eigenen Wunsch zurücknehmen.
         if (kid.wishes.some((w) => w.meal === g.meal)) return inner;
+        // In Mealie gelöscht: mitwünschen geht nicht.
+        if (!this._meal(g.meal)) return inner;
         return `<button class="tilebtn" data-action="meal" data-meal="${esc(g.meal)}" title="${t("wishToo")}">${inner}</button>`;
       })
       .join("");
@@ -1412,6 +1414,11 @@ class MealWishCard extends HTMLElement {
         this._showPick(this._selectionHtml());
         break;
       case "take-wish":
+        // Rezept in Mealie gelöscht: übernehmen geht nicht mehr, nur entfernen.
+        if (!this._meal(el.dataset.meal)) {
+          this._removeLostWishes(el.dataset.meal);
+          break;
+        }
         // Der Wunschtag ist nur ein Vorschlag für das Datum; ihr könnt ihn ändern oder leeren.
         this._adultPick(el.dataset.meal, splitSides(el.dataset.sides), el.dataset.day || null);
         break;
@@ -1770,10 +1777,39 @@ class MealWishCard extends HTMLElement {
     this.shadowRoot.querySelectorAll(".tile").forEach((t) => t.classList.toggle("selected", t.dataset.meal === mealId));
   }
 
+  // Wünsche zu einem in Mealie gelöschten Rezept: bleiben stehen, bis jemand sie entfernt.
+  _removeLostWishes(mealId) {
+    const wishes = this._data.kids.flatMap((k) =>
+      k.wishes.filter((w) => w.meal === mealId).map((w) => ({ list: k.list, uid: w.uid })),
+    );
+    if (!wishes.length) return;
+    this._ask(t("removeConfirm", { name: t("unknownMeal") }), t("remove"), true).then((yes) => {
+      if (!yes) return;
+      this._run(t("removed"), async () => {
+        for (const { list, uid } of wishes) {
+          await this._hass.callService("todo", "remove_item", { item: uid }, { entity_id: list });
+        }
+      });
+    });
+  }
+
   _kidPick(mealId) {
     const kid = this._kid;
+    if (!kid) return;
     const meal = this._meal(mealId);
-    if (!kid || !meal) return;
+    if (!meal) {
+      // Rezept in Mealie gelöscht: den eigenen Wunsch kann das Kind trotzdem zurücknehmen.
+      const own = kid.wishes.find((w) => w.meal === mealId);
+      if (!own) return;
+      const name = t("unknownMeal");
+      this._ask(t("takeBackConfirm", { meal: name }), t("takeBackButton"), true).then((yes) => {
+        if (!yes) return;
+        this._run(t("takenBack", { meal: name }), () =>
+          this._hass.callService("todo", "remove_item", { item: own.uid }, { entity_id: kid.list }),
+        );
+      });
+      return;
+    }
     const status = this._mealStatus(meal, kid);
     if (status.own) {
       const uid = status.own.uid;

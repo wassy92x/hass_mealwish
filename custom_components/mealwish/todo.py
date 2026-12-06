@@ -100,7 +100,10 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
         def name(recipe_id: str | None) -> str | None:
             if recipe_id is None:
                 return None
-            return (catalog.name_of(recipe_id) if catalog else None) or recipe_id
+            if catalog is None:
+                return recipe_id
+            # In Mealie gelöscht: der Wunsch bleibt, bis ihn jemand entfernt.
+            return catalog.name_of(recipe_id) or text(self.hass, "lost_meal")
 
         plan = data.plan if data else []
         waiting = {meal.recipe_id for meal in planned_meals(state, plan)}
