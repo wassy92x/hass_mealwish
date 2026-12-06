@@ -954,11 +954,11 @@ class MealWishCard extends HTMLElement {
         if (day.name) {
           const sideText = this._sideNames(day.sides) || day.side_names;
           const side = sideText ? ` ${esc(t("withSides", { sides: sideText }))}` : "";
-          const inner = `${this._img(meal?.image, day.name, "dayimg")}<div class="dayname">${esc(day.name)}${side}</div>`;
-          body = `<div class="daymeal">${inner}</div>`;
-          if (adult) {
-            body += `<div class="dayactions">${haIconButton("iconbtn", `data-action="move" data-day="${day.date}"`, "mdi:calendar-arrow-right", t("move"))}${past ? "" : `${haIconButton("iconbtn", `data-action="strike" data-day="${day.date}"`, "mdi:delete-outline", t("strike"))}`}</div>`;
-          }
+          // Erwachsene: Knöpfe rechts unten auf dem Bild, wie das „i“ im Bildraster.
+          const actions = adult
+            ? `<div class="dayactions overlay">${haIconButton("iconbtn", `data-action="move" data-day="${day.date}"`, "mdi:calendar-arrow-right", t("move"))}${past ? "" : `${haIconButton("iconbtn", `data-action="strike" data-day="${day.date}"`, "mdi:delete-outline", t("strike"))}`}</div>`
+            : "";
+          body = `<div class="daymeal"><div class="imgwrap">${this._img(meal?.image, day.name, "dayimg")}${this._timeBadge(meal)}${actions}</div><div class="dayname">${esc(day.name)}${side}</div></div>`;
         } else if (past) {
           body = `<div class="dayempty">–</div>`;
         } else if (day.away) {
@@ -983,7 +983,7 @@ class MealWishCard extends HTMLElement {
       entries.length
         ? `<div class="sub">${title}</div><div class="row">${entries
             .map((e) => {
-              const tile = this._miniTile(e.meal, this._entrySides(e));
+              const tile = this._miniTile(e.meal, this._entrySides(e), "", true);
               if (!adult) {
                 return this._meal(e.meal)?.recipe
                   ? `<button class="tilebtn" data-action="recipe" data-meal="${esc(e.meal)}" title="${t("viewRecipe")}">${tile}</button>`
@@ -992,7 +992,7 @@ class MealWishCard extends HTMLElement {
               const buttons = icons
                 .map(([action, icon, label]) => haIconButton("iconbtn", `data-action="${action}" data-uid="${esc(e.uid)}"`, icon, label))
                 .join("");
-              return `<div class="planned"><button class="tilebtn" data-action="assign" data-uid="${esc(e.uid)}" title="${t("assignDay")}">${tile}</button><div class="dayactions">${buttons}</div></div>`;
+              return `<div class="planned"><button class="tilebtn" data-action="assign" data-uid="${esc(e.uid)}" title="${t("assignDay")}">${tile}</button><div class="dayactions overlay">${buttons}</div></div>`;
             })
             .join("")}</div>`
         : "";
@@ -1027,13 +1027,20 @@ class MealWishCard extends HTMLElement {
     return joinNames((sideIds ?? []).map((id) => this._side(id)?.name).filter(Boolean));
   }
 
-  _miniTile(mealId, sideIds = [], extra = "") {
+  _miniTile(mealId, sideIds = [], extra = "", withTime = false) {
     const meal = this._meal(mealId);
     const sides = this._sideNames(sideIds);
     const name = meal?.name ?? t("unknownMeal");
-    return `<div class="mini">${this._img(meal?.image, name, "miniimg")}<div class="mininame">${esc(name)}${
+    const img = this._img(meal?.image, name, "miniimg");
+    const pic = withTime ? `<div class="imgwrap">${img}${this._timeBadge(meal)}</div>` : img;
+    return `<div class="mini">${pic}<div class="mininame">${esc(name)}${
       sides ? ` <span class="muted">${esc(t("withSides", { sides }))}</span>` : ""
     }</div>${extra}</div>`;
+  }
+
+  // Dauer oben rechts auf dem Bild.
+  _timeBadge(meal) {
+    return meal?.minutes ? `<span class="time">${esc(minutesText(meal.minutes))}</span>` : "";
   }
 
   // Kinder
@@ -1225,7 +1232,7 @@ class MealWishCard extends HTMLElement {
     // Nur einfache, schnelle Gerichte bekommen ein Symbol: den Hasen.
     const easy = meal.quick ? `<span class="flag kind" title="${t("easyFlagTitle")}" aria-label="${t("easyFlagTitle")}"><ha-icon icon="mdi:rabbit"></ha-icon></span>` : "";
     const info = meal.recipe ? `<span class="info" data-action="recipe" data-meal="${esc(meal.id)}" role="button" title="${t("viewRecipe")}">i</span>` : "";
-    const time = meal.minutes ? `<span class="time">${esc(minutesText(meal.minutes))}</span>` : "";
+    const time = this._timeBadge(meal);
     const reason = status.reason
       ? `<div class="reason">${esc(status.reason)}</div>`
       : status.own?.wish_day
@@ -2069,7 +2076,13 @@ const STYLE = `
   .datefield { display: block; max-width: 280px; }
   .tilebtn { display: block; align-self: flex-start; }
   .planned { display: flex; flex-direction: column; gap: 2px; flex: none; }
-  .planned .dayactions { justify-content: flex-end; }
+  .planned { position: relative; }
+  .daymeal .imgwrap, .mini .imgwrap { display: flex; }
+  .dayactions.overlay { position: absolute; bottom: 6px; right: 6px; margin: 0; gap: 4px; }
+  /* Geplante Gerichte: Bild 90px hoch; die Knöpfe liegen neben der Kachel, nicht in ihr. */
+  .planned .dayactions.overlay { bottom: auto; top: calc(90px - 6px - 28px); }
+  .dayactions.overlay ha-icon-button.iconbtn { --ha-icon-button-size: 28px; --mdc-icon-size: 18px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; }
+  .dayactions.overlay ha-icon-button.iconbtn:hover { background: rgba(0,0,0,0.75); }
   .small { font-size: 0.8em; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   ha-label.chip { padding: 0; border: 1px solid var(--outline-color, var(--divider-color)); cursor: pointer; }
