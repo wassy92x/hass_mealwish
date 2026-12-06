@@ -37,7 +37,9 @@ rolling meal plan for the next days and pictures from Mealie.
   - `custom:mealwish-recipe-card`: one recipe with picture, description and expandable details
     (servings, times, ingredients, instructions) and a link to Mealie. Set `recipe_id`, or
     `entity` for an entity with the attribute `recipe_id`, e.g. `sensor.mealwish_meal_today`
-    for today's meal. `expanded: false` shows the details collapsed.
+    for today's meal. Optional: `show_details` and `show_instructions` (default `true`) show
+    or hide the two expandable sections, `details_expanded` (default `true`) and
+    `instructions_expanded` (default `false`) set whether they start expanded.
   - In the meal grid, easy and quick meals are marked with a rabbit.
   - Tapping the “i” of a meal or a day in the meal plan opens the recipe card in a popup, with
     a link to Mealie

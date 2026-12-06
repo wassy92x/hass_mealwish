@@ -156,11 +156,14 @@ const TEXTS = {
     recipeCardName: "MealWish recipe",
     recipeCardDescription: "A recipe from Mealie with picture, ingredients and instructions.",
     errRecipe: "Please set recipe_id or entity.",
-    errExpanded: "expanded must be true or false.",
+    errBool: "{key} must be true or false.",
     edRecipe: "Recipe",
     edRecipeEntity: "Or recipe from an entity",
     edRecipeEntityHelp: "An entity with the attribute recipe_id, e.g. the sensor for today's meal. Used when no recipe is picked.",
-    edExpanded: "Show details expanded",
+    edShowDetails: "Show details",
+    edDetailsExpanded: "Details expanded",
+    edShowInstructions: "Show instructions",
+    edInstructionsExpanded: "Instructions expanded",
     openMealie: "Open in Mealie",
     noRecipe: "There is no recipe for this meal in Mealie.",
     recipeFailed: "The recipe details could not be loaded from Mealie right now.",
@@ -305,11 +308,14 @@ const TEXTS = {
     recipeCardName: "MealWish Rezept",
     recipeCardDescription: "Ein Rezept aus Mealie mit Bild, Zutaten und Zubereitung.",
     errRecipe: "Bitte recipe_id oder entity angeben.",
-    errExpanded: "expanded muss true oder false sein.",
+    errBool: "{key} muss true oder false sein.",
     edRecipe: "Rezept",
     edRecipeEntity: "Oder Rezept aus einer Entität",
     edRecipeEntityHelp: "Eine Entität mit dem Attribut recipe_id, z. B. der Sensor für das heutige Gericht. Gilt, wenn kein Rezept gewählt ist.",
-    edExpanded: "Details aufgeklappt zeigen",
+    edShowDetails: "Details zeigen",
+    edDetailsExpanded: "Details aufgeklappt",
+    edShowInstructions: "Zubereitung zeigen",
+    edInstructionsExpanded: "Zubereitung aufgeklappt",
     openMealie: "In Mealie öffnen",
     noRecipe: "Zu diesem Gericht gibt es kein Rezept in Mealie.",
     recipeFailed: "Die Rezeptdetails ließen sich gerade nicht aus Mealie laden.",
@@ -2110,6 +2116,13 @@ const STYLE = `
 // (eine Entität mit dem Attribut recipe_id, z. B. der Sensor für das heutige Gericht);
 // im Rezept-Popup der anderen Karten eingebettet ohne eigenen Rahmen und Titel.
 const RECIPE_CARD_TAG = "mealwish-recipe-card";
+// Optionale Einstellungen der Rezept-Karte mit Standardwerten: Details offen, Zubereitung zu.
+const RECIPE_DEFAULTS = {
+  show_details: true,
+  details_expanded: true,
+  show_instructions: true,
+  instructions_expanded: false,
+};
 
 const RECIPE_STYLE = `
   :host { display: block; }
@@ -2126,9 +2139,9 @@ const RECIPE_STYLE = `
   .rchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .rchip { padding: 2px 10px; border-radius: 12px; background: var(--secondary-background-color); font-size: 0.85em; }
   .sub { font-weight: 600; margin: 4px 0 2px; }
-  ul, ol { margin: 0 0 8px; padding-left: 22px; }
+  ul, ol { margin: 0 0 4px; padding-left: 22px; }
   li { margin: 2px 0; }
-  li.rsection { list-style: none; margin: 8px 0 2px -22px; font-weight: 600; }
+  .rsection { margin: 6px 0 2px; font-weight: 600; }
   .actions { display: flex; justify-content: flex-end; }
   .actions a { color: inherit; text-decoration: none; }
   .msg { color: var(--secondary-text-color); padding: 8px 0; }
@@ -2168,7 +2181,9 @@ class MealWishRecipeCard extends HTMLElement {
 
   setConfig(config) {
     if (!config?.recipe_id && !config?.entity) throw new Error(t("errRecipe"));
-    if (config.expanded !== undefined && typeof config.expanded !== "boolean") throw new Error(t("errExpanded"));
+    for (const key of Object.keys(RECIPE_DEFAULTS)) {
+      if (config[key] !== undefined && typeof config[key] !== "boolean") throw new Error(t("errBool", { key }));
+    }
     this._config = { ...config };
     this._recipeId = null;
     if (this._hass) this._update();
@@ -2258,10 +2273,15 @@ class MealWishRecipeCard extends HTMLElement {
       const head = this.embedded
         ? ""
         : `<div><div class="rtitle">${esc(meal.name)}</div>${meta ? `<div class="muted">${esc(meta)}</div>` : ""}</div>`;
-      const open = this._config.expanded === false ? "" : " open";
+      const option = (key) => this._config[key] ?? RECIPE_DEFAULTS[key];
+      const section = (show, expanded, title, content) =>
+        option(show) && content
+          ? `<details class="rdetails"${option(expanded) ? " open" : ""}><summary>${title}</summary><div class="rcontent">${content}</div></details>`
+          : "";
+      const parts = this._recipe?.details ? this._detailsHtml(this._recipe.details) : null;
       const details = this._recipe
-        ? this._recipe.details
-          ? this._detailsHtml(this._recipe.details)
+        ? parts
+          ? parts.details
           : `<div class="msg">${t("recipeFailed")}</div>`
         : `<div class="msg">${this._error ? esc(this._error) : t("recipeLoading")}</div>`;
       const mealie =
@@ -2272,7 +2292,8 @@ class MealWishRecipeCard extends HTMLElement {
         ${image ? `<img class="rhero" data-src="${esc(image)}" alt="${esc(meal.name)}">` : ""}
         ${head}
         ${meal.description ? `<div class="rdesc">${esc(meal.description)}</div>` : ""}
-        <details class="rdetails"${open}><summary>${t("details")}</summary><div class="rcontent">${details}</div></details>
+        ${section("show_details", "details_expanded", t("details"), details)}
+        ${section("show_instructions", "instructions_expanded", t("instructions"), parts?.steps)}
         ${mealie}`;
     }
     const wrap = `<div class="wrap">${body}</div>`;
@@ -2296,21 +2317,47 @@ class MealWishRecipeCard extends HTMLElement {
       .map(([label, value]) => `<span class="rchip">${esc(label)}: ${esc(value)}</span>`)
       .join("");
     const lines = (text) => esc(text).replace(/\n/g, "<br>");
-    const list = (items, tag) =>
-      `<${tag}>${items
-        .map(
-          (item) =>
-            `${item.section ? `<li class="rsection">${esc(item.section)}</li>` : ""}${item.text ? `<li>${lines(item.text)}</li>` : ""}`,
-        )
-        .join("")}</${tag}>`;
+    // Abschnittstitel stehen zwischen den Listen, damit die Schritte durchgehend zählen.
+    const list = (items, tag) => {
+      let html = "";
+      let open = false;
+      let count = 0;
+      for (const item of items) {
+        if (item.section) {
+          if (open) html += `</${tag}>`;
+          html += `<div class="rsection">${esc(item.section)}</div>`;
+          open = false;
+        }
+        if (!item.text) continue;
+        if (!open) {
+          html += tag === "ol" && count ? `<ol start="${count + 1}">` : `<${tag}>`;
+          open = true;
+        }
+        html += `<li>${lines(item.text)}</li>`;
+        count += 1;
+      }
+      return open ? `${html}</${tag}>` : html;
+    };
     const ingredients = details.ingredients?.length ? `<div class="sub">${t("ingredients")}</div>${list(details.ingredients, "ul")}` : "";
-    const steps = details.instructions?.length ? `<div class="sub">${t("instructions")}</div>${list(details.instructions, "ol")}` : "";
-    const html = `${chips ? `<div class="rchips">${chips}</div>` : ""}${ingredients}${steps}`;
-    return html || `<div class="msg">${t("noDetails")}</div>`;
+    // Ein Abschnitt, der nur „Zubereitung“ heißt, wiederholt die Überschrift des Bereichs.
+    const heading = new Set(Object.values(TEXTS).map((texts) => texts.instructions?.toLowerCase()));
+    const instructions = (details.instructions ?? []).map((item) =>
+      item.section && heading.has(item.section.trim().toLowerCase()) ? { ...item, section: null } : item,
+    );
+    const steps = instructions.length ? list(instructions, "ol") : "";
+    const html = `${chips ? `<div class="rchips">${chips}</div>` : ""}${ingredients}`;
+    return { details: html || `<div class="msg">${t("noDetails")}</div>`, steps };
   }
 }
 
-const RECIPE_EDITOR_LABELS = { recipe_id: "edRecipe", entity: "edRecipeEntity", expanded: "edExpanded" };
+const RECIPE_EDITOR_LABELS = {
+  recipe_id: "edRecipe",
+  entity: "edRecipeEntity",
+  show_details: "edShowDetails",
+  details_expanded: "edDetailsExpanded",
+  show_instructions: "edShowInstructions",
+  instructions_expanded: "edInstructionsExpanded",
+};
 const RECIPE_EDITOR_HELP = { entity: "edRecipeEntityHelp" };
 
 class MealWishRecipeCardEditor extends HTMLElement {
@@ -2344,7 +2391,7 @@ class MealWishRecipeCardEditor extends HTMLElement {
     return [
       { name: "recipe_id", selector: { select: { mode: "dropdown", custom_value: true, options: this._options ?? [] } } },
       { name: "entity", selector: { entity: { domain: "sensor" } } },
-      { name: "expanded", default: true, selector: { boolean: {} } },
+      ...Object.entries(RECIPE_DEFAULTS).map(([name, value]) => ({ name, default: value, selector: { boolean: {} } })),
     ];
   }
 
@@ -2359,13 +2406,14 @@ class MealWishRecipeCardEditor extends HTMLElement {
     }
     this._form.schema = this._schema();
     if (this._hass) this._form.hass = this._hass;
-    this._form.data = { expanded: true, ...this._config };
+    this._form.data = { ...RECIPE_DEFAULTS, ...this._config };
   }
 
   _update(value) {
     const config = { ...value };
     for (const key of ["recipe_id", "entity"]) if (!config[key]) delete config[key];
-    if (config.expanded === true) delete config.expanded;
+    // Nur Abweichungen vom Standard landen in der Konfiguration.
+    for (const [key, value] of Object.entries(RECIPE_DEFAULTS)) if (config[key] === value) delete config[key];
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
