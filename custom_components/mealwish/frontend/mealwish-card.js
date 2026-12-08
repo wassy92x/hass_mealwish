@@ -940,9 +940,14 @@ class MealWishCard extends HTMLElement {
     if (!strip) return;
     // Nach dem Wechsel Früher/Heute an den passenden Rand, sonst den alten Stand halten.
     if (this._stripJump) {
-      strip.scrollLeft = this._stripJump === "end" ? strip.scrollWidth : 0;
+      const toEnd = this._stripJump === "end";
+      const place = () => {
+        strip.scrollLeft = toEnd ? strip.scrollWidth : 0;
+        this._stripScroll = strip.scrollLeft;
+      };
+      place();
+      requestAnimationFrame(place);
       this._stripJump = undefined;
-      this._stripScroll = strip.scrollLeft;
     } else if (this._stripScroll !== undefined) {
       strip.scrollLeft = this._stripScroll;
     }
@@ -1029,7 +1034,7 @@ class MealWishCard extends HTMLElement {
     // Vergangenheit rechts nach den Tagen („Heute“).
     if (showPast) {
       const back = `<button class="pasttoggle" data-action="past" title="${t("hidePast")}" aria-label="${t("hidePast")}"><ha-icon icon="mdi:chevron-right"></ha-icon><span>${t("fromToday")}</span></button>`;
-      return `<div class="days pastview" style="grid-template-columns: repeat(${pastShown.length}, minmax(120px, 1fr)) 44px">${days}${back}</div>${plannedRow}`;
+      return `<div class="days pastview" style="grid-template-columns: repeat(${pastShown.length}, var(--daycol)) 44px">${days}${back}</div>${plannedRow}`;
     }
     const toggle = pastShown.length
       ? `<button class="pasttoggle" data-action="past" title="${t("showPast", { n: pastShown.length })}" aria-label="${t("showPast", { n: pastShown.length })}"><ha-icon icon="mdi:chevron-left"></ha-icon><span>${t("earlier")}</span></button>`
@@ -2091,7 +2096,9 @@ const STYLE = `
   /* Symbol genau mittig, Text darunter, ohne das Symbol zu verschieben. */
   .pasttoggle span { position: absolute; top: calc(50% + 16px); left: 2px; right: 2px; }
   .pasttoggle:hover { color: var(--primary-color); border-color: var(--primary-color); }
-  .days { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  /* Breite einer Tageskachel; in der mobilen Ansicht fest und etwas größer. */
+  :host { --daycol: minmax(120px, 1fr); }
+  .days { display: grid; grid-auto-flow: column; grid-auto-columns: var(--daycol); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
   .day { border-radius: 12px; background: var(--secondary-background-color, #f3f3f3); padding: 6px; display: flex; flex-direction: column; gap: 4px; min-height: 120px; }
   .day.today { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .daylabel { font-size: 0.85em; font-weight: 600; }
@@ -2233,6 +2240,15 @@ const STYLE = `
   .ractions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--divider-color); }
   .ractions a { color: inherit; text-decoration: none; }
   @media (max-width: 600px) { .controls { position: static; } .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; } .tilename, .plannedgrid .mininame { font-size: 1em; } }
+  /* Mobil: Tageskacheln etwas größer; die geplanten Gerichte als Zeile in derselben Größe,
+     die Knöpfe auf den Bildern näher am Rand. */
+  @media (max-width: 600px) {
+    :host { --daycol: 150px; }
+    .plannedgrid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: var(--daycol); gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .plannedgrid .mininame { font-size: 0.85em; line-height: 1.2; }
+    .dayactions.overlay { bottom: 3px; right: 3px; gap: 2px; }
+    .planned .dayactions.overlay { top: calc(75cqw - 25px); right: 9px; }
+  }
 `;
 
 
