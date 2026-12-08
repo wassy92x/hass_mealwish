@@ -1261,7 +1261,7 @@ class MealWishCard extends HTMLElement {
     const badges = status.wishedBy.map(({ kid: k }) => this._avatar(k, "badge")).join("");
     // Nur einfache, schnelle Gerichte bekommen ein Symbol: den Hasen.
     const easy = meal.quick ? `<span class="flag kind" title="${t("easyFlagTitle")}" aria-label="${t("easyFlagTitle")}"><ha-icon icon="mdi:rabbit"></ha-icon></span>` : "";
-    const info = meal.recipe ? `<span class="info" data-action="recipe" data-meal="${esc(meal.id)}" role="button" title="${t("viewRecipe")}">i</span>` : "";
+    const info = this._infoBadge(meal);
     const time = this._timeBadge(meal);
     const reason = status.reason
       ? `<div class="reason">${esc(status.reason)}</div>`
@@ -1304,9 +1304,9 @@ class MealWishCard extends HTMLElement {
       ? `<div class="row">${sides}<button class="sidetile ${sel.sides.length ? "" : "active"}" data-action="adult-side" data-side=""><div class="noimg sideimg">–</div><span>${t("none")}</span></button></div>`
       : "";
     return `<div class="panel selection">
-      ${this._img(meal.image_large, meal.name, "bigimg")}
+      <div class="imgbox">${this._img(meal.image_large, meal.name, "bigimg")}${this._infoBadge(meal)}</div>
       <div class="selbody">
-        <div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
+        <div class="paneltitle">${esc(meal.name)}</div>
         ${sideRow}
         ${this._dayChoiceHtml(sel.to, { open: true, cooked: true })}
         <div class="actions">
@@ -1632,10 +1632,9 @@ class MealWishCard extends HTMLElement {
     return `<div class="panel">
       <div class="paneltitle">${esc(t(entry ? "assignTitle" : "moveTitle", { meal: name + side }))}</div>
       <div class="muted">${esc(t("soFar", { since }))}</div>
-      ${meal ? `<div class="moveimg">${this._img(meal.image, name, "bigimg")}</div>` : ""}
+      ${meal ? `<div class="moveimg imgbox">${this._img(meal.image, name, "bigimg")}${this._infoBadge(meal)}</div>` : ""}
       ${this._dayChoiceHtml(move.to, { exclude: move.from, open: !entry, cooked: Boolean(entry) })}
       <div class="actions">
-        ${meal ? this._recipeButton(meal) : ""}
         ${this._confirmButton(move.to, entry ? "plan" : "move", move.from)}
         ${haButton("secondary", `data-action="cancel"`, t("cancel"))}
       </div></div>`;
@@ -1648,7 +1647,7 @@ class MealWishCard extends HTMLElement {
     if (!dialog || !html) return;
     const place = () => {
       // „Rezept ansehen“ links in die Fußleiste, gegenüber den Knöpfen: braucht keine eigene Zeile.
-      const recipe = body.querySelector('[data-action="recipe"]');
+      const recipe = body.querySelector(".reclink");
       const actions = body.querySelector(".actions");
       if (recipe && actions) actions.prepend(recipe);
     };
@@ -1835,6 +1834,11 @@ class MealWishCard extends HTMLElement {
       this._pending = null;
       this._selected = null;
     }
+  }
+
+  // „i“ unten rechts auf dem Bild öffnet das Rezept, wie bei den Kacheln im Bildraster.
+  _infoBadge(meal) {
+    return meal?.recipe ? `<span class="info" data-action="recipe" data-meal="${esc(meal.id)}" role="button" tabindex="0" title="${t("viewRecipe")}">i</span>` : "";
   }
 
   _recipeButton(meal) {
@@ -2277,6 +2281,9 @@ const STYLE = `
   .iconbtn { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
   .iconbtn:hover, .iconbtn:focus-visible { background: var(--divider-color); color: var(--primary-text-color); }
   .moveimg .bigimg { width: 160px; }
+  .imgbox { position: relative; width: fit-content; max-width: 100%; align-self: flex-start; }
+  .imgbox .bigimg { display: block; }
+  .imgbox .info { cursor: pointer; }
   .day.clickable { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .day.clickable:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .info { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; font: italic 600 15px/26px serif; text-align: center; }
