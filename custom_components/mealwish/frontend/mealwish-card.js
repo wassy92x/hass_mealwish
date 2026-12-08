@@ -1311,7 +1311,7 @@ class MealWishCard extends HTMLElement {
       <div class="selbody">
         <div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
         ${sideRow}
-        ${this._dayChoiceHtml(sel.to, { open: true, cooked: true })}
+        ${this._dayChoiceHtml(sel.to, { open: true, cooked: sel.fromWish })}
         <div class="actions">
           ${this._confirmButton(sel.to, "plan")}
           ${haButton("secondary", `data-action="unselect"`, t("cancel"))}
@@ -1472,7 +1472,7 @@ class MealWishCard extends HTMLElement {
           break;
         }
         // Der Wunschtag ist nur ein Vorschlag für das Datum; ihr könnt ihn ändern oder leeren.
-        this._adultPick(el.dataset.meal, splitSides(el.dataset.sides), el.dataset.day || null);
+        this._adultPick(el.dataset.meal, splitSides(el.dataset.sides), el.dataset.day || null, true);
         break;
       case "unselect":
         this._closePick();
@@ -1901,11 +1901,12 @@ class MealWishCard extends HTMLElement {
     return data;
   }
 
-  _adultPick(mealId, sideIds = [], day = null) {
+  // fromWish: aus den offenen Wünschen übernommen; nur dann gibt es „Gab es schon“.
+  _adultPick(mealId, sideIds = [], day = null, fromWish = false) {
     if (this._data.me.role !== "adult") return;
     // Der Wunschtag ist ein Vorschlag, sofern er noch frei ist; sonst ohne Tag.
     const free = this._data.days.some((d) => d.date === day && !d.name);
-    this._selected = { meal: mealId, sides: [...sideIds], to: free ? day : "" };
+    this._selected = { meal: mealId, sides: [...sideIds], to: free ? day : "", fromWish };
     this._showPick(this._selectionHtml());
     this.shadowRoot.querySelectorAll(".tile").forEach((t) => t.classList.toggle("selected", t.dataset.meal === mealId));
   }
