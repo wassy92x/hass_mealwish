@@ -73,6 +73,44 @@ def scheduled_on(wish: Wish, plan: Iterable[PlanEntry]) -> date | None:
     return _scheduled_on(plan, wish.recipe_id, wish.created.date())
 
 
+def wishes_served_by(
+    state: PlanningState, plan: Iterable[PlanEntry], recipe_id: str, day: date | None
+) -> list[Wish]:
+    """Wünsche, die gerade der Eintrag an day erfüllt; mit None die ohne Tag im Essensplan.
+
+    Ohne Tag heißt: noch offen oder nur über die geplanten Gerichte erfüllt.
+    """
+    entries = list(plan)
+    return [
+        wish
+        for wish in state.wishes
+        if wish.recipe_id == recipe_id and scheduled_on(wish, entries) == day
+    ]
+
+
+def set_cooked_day(wishes: Iterable[Wish], day: date | None, today: date) -> None:
+    """Kochtag nach dem Verschieben neu festlegen.
+
+    Vergangene Tage werden festgehalten: Der Essensplan allein reicht dort nicht, weil ein
+    Wunsch nur ab seinem eigenen Tag als erfüllt gilt. Ab heute leitet sich der Tag wieder
+    aus dem Essensplan ab.
+    """
+    for wish in wishes:
+        wish.fulfilled_on = day if day is not None and day < today else None
+
+
+def mark_cooked(state: PlanningState, ctx: RuleContext, recipe_id: str) -> None:
+    """„Gab es schon“: gekocht, ohne einen Tag einzutragen.
+
+    Alle Wünsche zu dem Gericht, die keinen Tag im Essensplan haben, gelten mit heute als
+    Kochtag als erfüllt; das Gericht verlässt die geplanten Gerichte. Die Sperre nach dem
+    Kochen kommt aus Mealie und greift deshalb nicht.
+    """
+    for wish in wishes_served_by(state, ctx.plan, recipe_id, None):
+        wish.fulfilled_on = ctx.today
+    state.planned = [meal for meal in state.planned if meal.recipe_id != recipe_id]
+
+
 def planned_meals(state: PlanningState, plan: Iterable[PlanEntry]) -> list[PlannedMeal]:
     """Geplante Gerichte ohne Tag, die noch keinen Tag in Mealie bekommen haben."""
     entries = list(plan)

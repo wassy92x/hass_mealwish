@@ -313,7 +313,7 @@
         },
         "date": {
           "name": "Datum",
-          "description": "Optional: Tag im Essensplan; leer heißt „Fest ohne Tag“."
+          "description": "Optional: Tag im Essensplan, auch ein vergangener (dann gab es das Gericht an dem Tag); leer heißt ohne Tag bei den geplanten Gerichten."
         }
       }
     },
@@ -328,6 +328,16 @@
         "side_ids": {
           "name": "Beilagen-ID",
           "description": "Optional: ID einer Beilage in Mealie oder eine Liste von IDs, beliebig viele."
+        }
+      }
+    },
+    "mark_cooked": {
+      "name": "Gab es schon",
+      "description": "Das Gericht wurde gekocht, ohne einen Tag einzutragen. Die Wünsche dazu gelten mit heute als erfüllt, und es verlässt die geplanten Gerichte; in Mealie wird nichts eingetragen. Nur für Erwachsene.",
+      "fields": {
+        "recipe_id": {
+          "name": "Rezept-ID",
+          "description": "ID des Gerichts in Mealie."
         }
       }
     },
@@ -351,7 +361,7 @@
         },
         "new_date": {
           "name": "Neuer Tag",
-          "description": "Leer lassen, damit das Gericht ohne Tag sicher kommt."
+          "description": "Optional: neuer Tag, auch ein vergangener; leer verschiebt das Gericht zu den geplanten Gerichten ohne Tag."
         }
       }
     }

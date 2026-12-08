@@ -24,6 +24,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .access import as_service_error, resolve_actor, rule_context
 from .const import CONF_KIDS, DOMAIN, WINDOW_ENTITY_ID
@@ -106,6 +107,7 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
             return catalog.name_of(recipe_id) or text(self.hass, "lost_meal")
 
         plan = data.plan if data else []
+        today = dt_util.now().date()
         waiting = {meal.recipe_id for meal in planned_meals(state, plan)}
         own = [wish for wish in state.wishes if wish.person == self._kid]
         day_of = {wish.uid: scheduled_on(wish, plan) for wish in own}
@@ -128,6 +130,10 @@ class WishListEntity(CoordinatorEntity[MealieCoordinator], TodoListEntity):
                 else TodoItemStatus.NEEDS_ACTION,
                 # Der Wunschtag erscheint in HA als Fälligkeit; nur ein Hinweis.
                 due=wish.day if wish.uid not in done else None,
+                # Erledigt am Kochtag; erst eingeplant (später oder ohne Tag) heißt noch nicht.
+                completed=dt_util.start_of_local_day(day)
+                if (day := day_of[wish.uid]) is not None and day <= today
+                else None,
             )
             for wish in (*open_, *closed)
         ]

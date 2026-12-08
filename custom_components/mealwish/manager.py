@@ -37,7 +37,15 @@ from .planned import (
     lunch_days,
     remove_planned,
 )
-from .rules import RuleContext, RuleError, is_open, planned_meals
+from .rules import (
+    RuleContext,
+    RuleError,
+    is_open,
+    mark_cooked,
+    planned_meals,
+    set_cooked_day,
+    wishes_served_by,
+)
 from .texts import join_names, text
 
 _LOGGER = logging.getLogger(__name__)
@@ -228,8 +236,13 @@ class PlanningManager:
 
         async def change(draft: PlanningState, ctx: RuleContext) -> bool:
             check_planned_day(ctx, recipe_id, side_ids, day)
+            # Wünsche ohne Tag im Essensplan (offen oder ohne Tag geplant) hängen danach an
+            # diesem Tag; ein vergangener Tag wird festgehalten.
+            served = wishes_served_by(draft, ctx.plan, recipe_id, None)
             await self._set_meal(day, recipe_id, side_ids)
             drop_planned(draft, recipe_id)
+            if day < ctx.today:
+                set_cooked_day(served, day, ctx.today)
             return day == ctx.today
 
         if await self._run(change):
@@ -267,9 +280,8 @@ class PlanningManager:
         self.require_adult(actor)
 
         async def change(draft: PlanningState, ctx: RuleContext) -> str | None:
-            # Ein vergangener Tag darf Quelle sein (es gab es doch nicht), aber nie Ziel.
-            if to_day is not None and to_day < ctx.today:
-                raise RuleError("past_day")
+            # Vergangene Tage dürfen Quelle (es gab es doch nicht) und Ziel (es gab es an
+            # einem anderen Tag) sein; die Wünsche ziehen mit.
             lunch = next(
                 (
                     e
@@ -287,11 +299,13 @@ class PlanningManager:
                 for e in ctx.plan
                 if e.day == day and e.entry_type == ENTRY_SIDE and e.recipe_id
             ]
+            served = wishes_served_by(draft, ctx.plan, lunch.recipe_id, day)
             if to_day is None:
                 if any(m.recipe_id == lunch.recipe_id for m in planned_meals(draft, ctx.plan)):
                     name = ctx.catalog.name_of(lunch.recipe_id) or lunch.recipe_id
                     raise RuleError("already_fixed", meal=name)
                 await self._delete_day(draft, ctx, day)
+                set_cooked_day(served, None, ctx.today)
                 draft.planned.append(
                     PlannedMeal(_new_uid(), lunch.recipe_id, dt_util.now(), side_ids)
                 )
@@ -302,10 +316,16 @@ class PlanningManager:
             # Erst neu eintragen, dann den alten Tag leeren: scheitert Mealie, bleibt das Alte.
             await self._set_meal(to_day, lunch.recipe_id, side_ids)
             await self._delete_day(draft, ctx, day)
+            set_cooked_day(served, to_day, ctx.today)
             return lunch.recipe_id if to_day == ctx.today else None
 
         if cooked := await self._run(change):
             self._fire(TYPE_COOKED, cooked)
+
+    async def async_mark_cooked(self, actor: Actor, recipe_id: str) -> None:
+        """„Gab es schon“: gekocht, ohne einen Tag in Mealie einzutragen."""
+        self.require_adult(actor)
+        await self._run(lambda draft, ctx: mark_cooked(draft, ctx, recipe_id))
 
     async def async_remove_entries(self, actor: Actor, uids: list[str]) -> None:
         """Gerichte ohne Tag streichen; Wünsche dazu sind wieder offen."""

@@ -313,7 +313,7 @@
         },
         "date": {
           "name": "Date",
-          "description": "Optional: day in the meal plan; empty means “fixed without day”."
+          "description": "Optional: day in the meal plan, also a past day (it was cooked then); empty means planned without a day."
         }
       }
     },
@@ -328,6 +328,16 @@
         "side_ids": {
           "name": "Side dish ID",
           "description": "Optional: ID of a side dish in Mealie or a list of IDs, as many as you like."
+        }
+      }
+    },
+    "mark_cooked": {
+      "name": "Mark as cooked",
+      "description": "“Already had it”: the meal was cooked without entering a day. Its wishes count as fulfilled today and it leaves the planned meals; nothing is entered in Mealie. Adults only.",
+      "fields": {
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "ID of the meal in Mealie."
         }
       }
     },
@@ -351,7 +361,7 @@
         },
         "new_date": {
           "name": "New day",
-          "description": "Leave empty to keep the meal without a day."
+          "description": "Optional: new day, also a past day; empty moves the meal to the planned meals without a day."
         }
       }
     }

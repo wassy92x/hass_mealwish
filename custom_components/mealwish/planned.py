@@ -28,10 +28,11 @@ def check_meal(ctx: RuleContext, recipe_id: str, side_ids: list[str]) -> None:
 
 
 def check_planned_day(ctx: RuleContext, recipe_id: str, side_ids: list[str], day: date) -> None:
-    """Planen mit Tag oder heute kochen: Tag frei, nicht in der Vergangenheit."""
+    """Planen mit Tag oder heute kochen: Tag frei.
+
+    Ein vergangener Tag heißt: An dem Tag wurde es gekocht, nur nicht eingetragen.
+    """
     check_meal(ctx, recipe_id, side_ids)
-    if day < ctx.today:
-        raise RuleError("past_day")
     if day in lunch_days(ctx.plan):
         key = "today_taken" if day == ctx.today else "day_taken"
         raise RuleError(key, day=day.isoformat())

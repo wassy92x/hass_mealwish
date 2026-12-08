@@ -16,6 +16,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -26,7 +27,8 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.mealwish import device_trigger
 from custom_components.mealwish.const import CONF_ABSENCE_FROM, CONF_ABSENCE_TO, DOMAIN
 from custom_components.mealwish.manager import EVENT_TYPE
-from custom_components.mealwish.rules import is_open
+from custom_components.mealwish.models import Wish
+from custom_components.mealwish.rules import is_open, scheduled_on
 
 from .conftest import (
     ADULT_1,
@@ -263,17 +265,13 @@ async def test_move_to_other_day_and_back_to_list(
     assert sorted(_lunches(fake_mealie)) == [(target, "lunch", SCHNITZEL), (target, "side", POMMES)]
     assert not _open(loaded_entry, uid)
 
-    # Ziel belegt, leerer Tag, Vergangenheit
+    # Ziel belegt, leerer Tag
     fake_mealie.plan.append(plan_item(50, day, "lunch", SUPPE, "Gemüsesuppe"))
     await loaded_entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
     for data, key in (
         ({"date": target.isoformat(), "new_date": day.isoformat()}, "day_taken"),
         ({"date": (today + timedelta(days=5)).isoformat()}, "nothing_planned"),
-        (
-            {"date": target.isoformat(), "new_date": (today - timedelta(days=1)).isoformat()},
-            "past_day",
-        ),
     ):
         with pytest.raises(ServiceValidationError) as err:
             await _call(hass, f"{DOMAIN}.move_meal", **data)
@@ -366,6 +364,54 @@ async def test_move_from_past_day(
     await hass.async_block_till_done()
     assert all(i[2] != SCHNITZEL for i in _lunches(fake_mealie))
     assert [m.recipe_id for m in loaded_entry.runtime_data.store.state.planned] == [SCHNITZEL]
+
+
+async def test_move_past_day_recomputes_cooked_day(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Verschiebt man einen vergangenen Tag, gilt der gemerkte Kochtag nicht mehr."""
+    yesterday = today - timedelta(days=1)
+    store = loaded_entry.runtime_data.store
+    # Wunsch von vor fünf Tagen; das nächtliche Aufräumen hat gestern als Kochtag gemerkt.
+    wish = Wish(
+        "w-old",
+        KID_1,
+        SUPPE,
+        [],
+        dt_util.now() - timedelta(days=5),
+        fulfilled_on=yesterday,
+    )
+    await store.async_update(lambda draft: draft.wishes.append(wish))
+    fake_mealie.plan.append(plan_item(70, yesterday, "lunch", SUPPE, "Gemüsesuppe"))
+    await loaded_entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    # Erledigt in der To-do-Liste, mit dem Kochtag als Zeitpunkt.
+    items = await _call_items(hass, LIST_1)
+    assert items[0]["status"] == "completed"
+    assert items[0]["completed"] == dt_util.start_of_local_day(yesterday).isoformat()
+
+    target = today + timedelta(days=2)
+    await _call(
+        hass, f"{DOMAIN}.move_meal", date=yesterday.isoformat(), new_date=target.isoformat()
+    )
+    await hass.async_block_till_done()
+
+    (stored,) = store.state.wishes
+    assert stored.fulfilled_on is None
+    plan = loaded_entry.runtime_data.coordinator.data.plan
+    assert scheduled_on(stored, plan) == target
+    # Weiter erledigt, weil eingeplant, aber noch nicht gekocht: kein Zeitpunkt.
+    items = await _call_items(hass, LIST_1)
+    assert items[0]["status"] == "completed"
+    assert items[0].get("completed") is None
+
+
+async def _call_items(hass: HomeAssistant, entity_id: str) -> list[dict]:
+    response = await hass.services.async_call(
+        "todo", "get_items", {"entity_id": entity_id}, blocking=True, return_response=True
+    )
+    return response[entity_id]["items"]
 
 
 async def test_planned_gets_a_day(
@@ -490,3 +536,90 @@ async def test_day_set_in_mealie_then_struck_or_moved(
             (item,) = await _planned(hass)
             assert item["summary"] == "Schnitzel"
             assert len(loaded_entry.runtime_data.store.state.planned) == 1
+
+
+def _store(entry: MockConfigEntry):
+    return entry.runtime_data.store.state
+
+
+async def test_move_to_past_day_keeps_wish(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Vorgezogen und gestern gekocht: der Wunsch bleibt erfüllt, auch vor seinem eigenen Tag."""
+    uid = await _wish(hass, KID_1, SCHNITZEL)
+    later = today + timedelta(days=3)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SCHNITZEL, date=later.isoformat())
+    await hass.async_block_till_done()
+    # Das Geplante zählt für alle Kinder.
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "6"
+
+    yesterday = today - timedelta(days=1)
+    await _call(hass, f"{DOMAIN}.move_meal", date=later.isoformat(), new_date=yesterday.isoformat())
+    await hass.async_block_till_done()
+    assert _lunches(fake_mealie) == [(yesterday, "lunch", SCHNITZEL)]
+    (wish,) = _store(loaded_entry).wishes
+    assert wish.uid == uid
+    assert wish.fulfilled_on == yesterday
+    assert not _open(loaded_entry, uid)
+    # Gegessen: es zählt nicht mehr als geplant, aber als erfüllt.
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "7"
+    assert hass.states.get("sensor.wishes_fulfilled_kind_eins").state == "1"
+
+    # Ein belegter vergangener Tag wird abgelehnt.
+    fake_mealie.plan.append(plan_item(80, today + timedelta(days=2), "lunch", SUPPE, "Gemüsesuppe"))
+    await loaded_entry.runtime_data.coordinator.async_refresh()
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(
+            hass,
+            f"{DOMAIN}.move_meal",
+            date=(today + timedelta(days=2)).isoformat(),
+            new_date=yesterday.isoformat(),
+        )
+    assert err.value.translation_key == "day_taken"
+
+
+async def test_planned_meal_cooked_on_past_day(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """Ein geplantes Gericht ohne Tag gab es vor zwei Tagen: nachtragen."""
+    uid = await _wish(hass, KID_1, SUPPE)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "6"
+
+    day = today - timedelta(days=2)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE, date=day.isoformat())
+    await hass.async_block_till_done()
+    assert _lunches(fake_mealie) == [(day, "lunch", SUPPE)]
+    assert _store(loaded_entry).planned == []
+    assert await _planned(hass) == []
+    (wish,) = _store(loaded_entry).wishes
+    assert (wish.uid, wish.fulfilled_on) == (uid, day)
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "7"
+
+
+async def test_mark_cooked_without_day(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, fake_mealie: FakeMealie, today: date
+) -> None:
+    """„Gab es schon“: Wünsche erfüllt, aus den geplanten Gerichten, nichts in Mealie."""
+    one = await _wish(hass, KID_1, SUPPE)
+    two = await _wish(hass, KID_2, SUPPE)
+    other = await _wish(hass, KID_1, NUDELN)
+    await _call(hass, f"{DOMAIN}.plan_meal", recipe_id=SUPPE)
+    await hass.async_block_till_done()
+
+    kitchen = await hass.auth.async_create_user("Küche")
+    with pytest.raises(ServiceValidationError):
+        await _call(hass, f"{DOMAIN}.mark_cooked", Context(user_id=kitchen.id), recipe_id=SUPPE)
+
+    await _call(hass, f"{DOMAIN}.mark_cooked", recipe_id=SUPPE)
+    await hass.async_block_till_done()
+    assert _lunches(fake_mealie) == []
+    assert _store(loaded_entry).planned == []
+    fulfilled = {w.uid: w.fulfilled_on for w in _store(loaded_entry).wishes}
+    assert fulfilled == {one: today, two: today, other: None}
+    assert not _open(loaded_entry, one)
+    assert _open(loaded_entry, other)
+    # Nichts mehr geplant: die freien Wünsche zählen nur noch die eigenen offenen.
+    assert hass.states.get("sensor.wishes_left_kind_zwei").state == "7"
+    assert hass.states.get("sensor.wishes_fulfilled_kind_zwei").state == "1"

@@ -50,6 +50,12 @@ cook_today:
       selector:
         text:
           multiple: true
+mark_cooked:
+  fields:
+    recipe_id:
+      required: true
+      selector:
+        text:
 clear_day:
   fields:
     date:

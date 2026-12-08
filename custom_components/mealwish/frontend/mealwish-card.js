@@ -120,11 +120,17 @@ const TEXTS = {
     moreMeals: "More meals",
     wishAs: "Wish as {name}",
     adultsOnly: "Fixing and cooking is for adults only. Here you see the overview.",
-    day: "Day",
-    emptyNoDay: "empty = no day",
-    suggestedByWishDay: " · suggested by the wish day",
-    addFixed: "Plan",
-    cookToday: "Cook today",
+    otherDate: "Other date",
+    cookedChip: "Already had it",
+    planFor: "Plan for {day}",
+    planToday: "Add for today",
+    planOpen: "Plan without a day",
+    cookedOn: "Mark as cooked on {day}",
+    markCooked: "Mark as cooked",
+    chooseDay: "Choose a day",
+    pastNote: "In the past: counts as cooked on that day.",
+    cookedNote: "Open wishes for this meal count as fulfilled today.",
+    cookedDone: "Marked as cooked",
     fixedDone: "Fixed",
     cookDone: "Added for today",
     fixedFor: "Fixed for {day}",
@@ -138,18 +144,14 @@ const TEXTS = {
     removed: "Removed",
     youAreAway: "You are away",
     targetOpen: "without a day to the planned meals",
-    targetFor: "for {day}",
     targetTo: "to {day}",
     sinceOpen: "planned, day still open",
     assignTitle: "Assign {meal} to a day",
     moveTitle: "Move {meal}",
     soFar: "So far: {since}",
     freeDay: "To a free day",
-    later: "Later",
     orNoDay: "Or without a day",
     openChip: "Planned meals, day still open",
-    moveNote: "Fulfilled wishes stay fulfilled; the side dishes move along.",
-    fixButton: "Fix",
     moveButton: "Move",
     close: "Close",
     recipeLoading: "Loading recipe …",
@@ -280,11 +282,17 @@ const TEXTS = {
     moreMeals: "Weitere Gerichte",
     wishAs: "Als {name} wünschen",
     adultsOnly: "Festlegen und Kochen ist nur für Erwachsene. Ihr seht hier die Übersicht.",
-    day: "Tag",
-    emptyNoDay: "leer = ohne Tag",
-    suggestedByWishDay: " · vorgeschlagen vom Wunschtag",
-    addFixed: "Planen",
-    cookToday: "Heute kochen",
+    otherDate: "Anderes Datum",
+    cookedChip: "Gab es schon",
+    planFor: "Für {day} einplanen",
+    planToday: "Für heute eintragen",
+    planOpen: "Ohne Tag einplanen",
+    cookedOn: "Als gekocht am {day} eintragen",
+    markCooked: "Als gekocht markieren",
+    chooseDay: "Tag wählen",
+    pastNote: "Liegt in der Vergangenheit: zählt als an diesem Tag gekocht.",
+    cookedNote: "Offene Wünsche zu diesem Gericht gelten als heute erfüllt.",
+    cookedDone: "Als gekocht markiert",
     fixedDone: "Festgelegt",
     cookDone: "Für heute eingetragen",
     fixedFor: "Festgelegt für {day}",
@@ -298,18 +306,14 @@ const TEXTS = {
     removed: "Entfernt",
     youAreAway: "Ihr seid unterwegs",
     targetOpen: "ohne Tag zu den geplanten Gerichten",
-    targetFor: "für {day}",
     targetTo: "auf {day}",
     sinceOpen: "geplant, Tag noch offen",
     assignTitle: "{meal} einem Tag zuordnen",
     moveTitle: "{meal} verschieben",
     soFar: "Bisher: {since}",
     freeDay: "Auf einen freien Tag",
-    later: "Später",
     orNoDay: "Oder ohne Tag",
     openChip: "Geplante Gerichte, Tag noch offen",
-    moveNote: "Erfüllte Wünsche bleiben erfüllt; die Beilagen ziehen mit.",
-    fixButton: "Festlegen",
     moveButton: "Verschieben",
     close: "Schließen",
     recipeLoading: "Rezept wird geladen …",
@@ -590,7 +594,7 @@ class MealWishCard extends HTMLElement {
     this._person = null; // gewähltes Kind
     this._ui = { tab: "", search: "", filter: "all", sort: "popular", hideBlocked: true, shown: CHUNK };
     this._pending = null; // Kinder: {meal, sides, replace?, swap?}
-    this._selected = null; // Erwachsene: {meal, side, day}
+    this._selected = null; // Erwachsene: {meal, sides, to}
     this._busy = false;
   }
 
@@ -865,18 +869,6 @@ class MealWishCard extends HTMLElement {
     pick.addEventListener("click", (ev) => {
       if (ev.target === pick && !isHaDialog(pick)) pick.close();
       else this._onClick(ev);
-    });
-    // Datumsfeld des Browsers meldet „change“, das von Home Assistant „value-changed“.
-    const onDate = (id, value) => {
-      if (id === "day" && this._selected) this._selected.day = value || null;
-      if (id === "movedate" && this._move) {
-        this._move.to = value || null;
-        this._showPick(this._moveHtml());
-      }
-    };
-    pick.addEventListener("change", (ev) => onDate(ev.target.id, ev.target.value));
-    pick.addEventListener("value-changed", (ev) => {
-      if (ev.target.localName === "ha-date-input") onDate(ev.target.id, ev.detail?.value);
     });
     const onPickClosed = (ev) => {
       if (ev.target !== pick) return;
@@ -1316,10 +1308,9 @@ class MealWishCard extends HTMLElement {
       <div class="selbody">
         <div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
         ${sideRow}
-        <div class="daypick">${this._dateField("day", t("day"), sel.day, true)} <span class="muted">${t("emptyNoDay")}${sel.day ? t("suggestedByWishDay") : ""}</span></div>
+        ${this._dayChoiceHtml(sel.to, { open: true, cooked: true })}
         <div class="actions">
-          ${haButton("primary", `data-action="fix" ${this._busy ? "disabled" : ""}`, t("addFixed"))}
-          ${haButton("primary", `data-action="cook" ${this._busy ? "disabled" : ""}`, t("cookToday"))}
+          ${this._confirmButton(sel.to, "plan")}
           ${haButton("secondary", `data-action="unselect"`, t("cancel"))}
         </div>
       </div></div>`;
@@ -1483,48 +1474,24 @@ class MealWishCard extends HTMLElement {
       case "unselect":
         this._closePick();
         break;
-      case "fix":
-        this._run(
-          t("fixedDone"),
-          () => this._hass.callService(DOMAIN, "plan_meal", this._serviceData(this._selected.day)),
-          () => this._closePick(),
-        );
+      case "other-date":
+        this._openOtherDate();
         break;
-      case "cook":
-        this._run(
-          t("cookDone"),
-          () => this._hass.callService(DOMAIN, "cook_today", this._serviceData(null)),
-          () => this._closePick(),
-        );
+      case "confirm-day":
+        this._confirmDay();
         break;
       case "move":
         this._move = { from: el.dataset.day, to: null };
         this._showPick(this._moveHtml());
         break;
       case "move-to":
-        this._move.to = el.dataset.day;
-        this._showPick(this._moveHtml());
+        this._chooseDay(el.dataset.day);
         break;
       case "assign":
         // Geplantes Gericht ohne Tag einem Tag zuordnen.
         this._move = { entry: el.dataset.uid, to: null };
         this._showPick(this._moveHtml());
         break;
-      case "confirm-move": {
-        const entry = this._move.entry && this._data.window.find((e) => e.uid === this._move.entry);
-        if (entry) {
-          const fix = { recipe_id: entry.meal, date: this._move.to };
-          const sides = this._entrySides(entry);
-          if (sides.length) fix.side_ids = sides;
-          this._run(t("fixedFor", { day: shortDay(this._move.to) }), () => this._hass.callService(DOMAIN, "plan_meal", fix), () => this._closePick());
-          break;
-        }
-        const data = { date: this._move.from };
-        if (this._move.to) data.new_date = this._move.to;
-        const done = this._move.to ? t("movedTo", { day: shortDay(this._move.to) }) : t("movedOpen");
-        this._run(done, () => this._hass.callService(DOMAIN, "move_meal", data), () => this._closePick());
-        break;
-      }
       case "past":
         this._showPast = !this._showPast;
         // Vergangenheit: ganz nach rechts bis gestern; zurück: wieder ab heute.
@@ -1661,36 +1628,15 @@ class MealWishCard extends HTMLElement {
     const name = from?.name ?? meal?.name ?? t("meal");
     const sideName = entry ? this._sideNames(this._entrySides(entry)) : this._sideNames(from?.sides) || from?.side_names;
     const side = sideName ? ` ${t("withSides", { sides: sideName })}` : "";
-    const chips = this._data.days
-      .filter((d) => d.date !== move.from)
-      .map((d) => {
-        const label = d.date === this._data.today ? t("today") : shortDay(d.date);
-        const title = d.name ? t("alreadyTaken", { name: d.name }) : d.away ? t("youAreAway") : "";
-        return haChip(move.to === d.date, Boolean(d.name), `data-action="move-to" data-day="${d.date}"`, `${label}${d.away && !d.name ? " ✈" : ""}`, title);
-      })
-      .join("");
-    const inChips = this._data.days.some((d) => d.date === move.to);
-    const later = move.to && !inChips ? move.to : "";
-    const target =
-      move.to === null
-        ? ""
-        : move.to === ""
-          ? t("targetOpen")
-          : t(entry ? "targetFor" : "targetTo", { day: shortDay(move.to) });
     const since = entry ? t("sinceOpen") : from ? (from.date === this._data.today ? t("todayLower") : shortDay(from.date)) : "";
     return `<div class="panel">
       <div class="paneltitle">${esc(t(entry ? "assignTitle" : "moveTitle", { meal: name + side }))}</div>
       <div class="muted">${esc(t("soFar", { since }))}</div>
       ${meal ? `<div class="moveimg">${this._img(meal.image, name, "bigimg")}</div>` : ""}
-      ${meal ? this._recipeButton(meal) : ""}
-      <div class="sub">${t("freeDay")}</div>
-      <div class="chips">${chips}</div>
-      <div class="daypick">${this._dateField("movedate", t("later"), later)}</div>
-      ${entry ? "" : `<div class="sub">${t("orNoDay")}</div>
-      <div class="chips">${haChip(move.to === "", false, `data-action="move-to" data-day=""`, t("openChip"))}</div>`}
-      <div class="muted">${t("moveNote")}</div>
+      ${this._dayChoiceHtml(move.to, { exclude: move.from, open: !entry, cooked: Boolean(entry) })}
       <div class="actions">
-        ${haButton("primary", `data-action="confirm-move" ${move.to === null || this._busy ? "disabled" : ""}`, `${entry ? t("fixButton") : t("moveButton")}${target ? ` ${esc(target)}` : ""}`)}
+        ${meal ? this._recipeButton(meal) : ""}
+        ${this._confirmButton(move.to, entry ? "plan" : "move", move.from)}
         ${haButton("secondary", `data-action="cancel"`, t("cancel"))}
       </div></div>`;
   }
@@ -1700,49 +1646,163 @@ class MealWishCard extends HTMLElement {
     const dialog = this.shadowRoot.getElementById("pick");
     const body = this.shadowRoot.getElementById("pickbody");
     if (!dialog || !html) return;
+    const place = () => {
+      // „Rezept ansehen“ links in die Fußleiste, gegenüber den Knöpfen: braucht keine eigene Zeile.
+      const recipe = body.querySelector('[data-action="recipe"]');
+      const actions = body.querySelector(".actions");
+      if (recipe && actions) actions.prepend(recipe);
+    };
     if (isHaDialog(dialog)) {
       body.innerHTML = html;
+      place();
       slotInto(dialog, body, ".paneltitle", "headerTitle");
-      // „Rezept ansehen“ aus dem Titel als Augen-Symbol rechts im Kopf.
-      dialog.querySelectorAll(':scope > [slot="headerActionItems"]').forEach((el) => el.remove());
-      const recipe = dialog.querySelector('[slot="headerTitle"] [data-action="recipe"]');
-      if (recipe) {
-        recipe.remove();
-        dialog.insertAdjacentHTML(
-          "beforeend",
-          haIconButton("recipeicon", `slot="headerActionItems" data-action="recipe" data-meal="${esc(recipe.dataset.meal)}"`, "mdi:eye-outline", t("viewRecipe")),
-        );
-      }
       slotInto(dialog, body, ".actions", "footer");
     } else {
       body.innerHTML = `${haIconButton("close pickclose", `data-action="cancel"`, "mdi:close", t("close"))}${html}`;
+      place();
     }
     this._hydrateImages(dialog);
-    this._hydrateDates(dialog);
     openDialog(dialog);
   }
 
-  // Datumsfeld wie sonst in Home Assistant; bis es geladen ist, das des Browsers.
-  _dateField(id, label, value, clearable = false) {
-    if (customElements.get("ha-date-input")) {
-      return `<ha-date-input id="${id}" class="datefield" data-label="${esc(label)}" data-value="${esc(value ?? "")}"${clearable ? " data-clear" : ""}></ha-date-input>`;
-    }
-    loadDateInput(this._hass).then((loaded) => {
-      if (!loaded || !this.shadowRoot.getElementById("pick")?.open) return;
-      if (this._move) this._showPick(this._moveHtml());
-      else if (this._selected) this._showPick(this._selectionHtml());
-    });
-    return `<label class="daypick">${esc(label)} <input id="${id}" type="date" min="${this._data.today}" value="${esc(value ?? "")}"></label>`;
+  // Tagesauswahl in allen Popups: freie Tage als Chips, „Anderes Datum“ öffnet den
+  // Kalender, darunter „ohne Tag“ und „Gab es schon“.
+  // to: null = nichts gewählt, "" = ohne Tag, "cooked" = gab es schon, sonst das Datum.
+  _dayChoiceHtml(to, { exclude = null, open = false, cooked = false } = {}) {
+    const days = this._data.days.filter((d) => d.date !== exclude);
+    const chips = days
+      .map((d) => {
+        const label = d.date === this._data.today ? t("today") : shortDay(d.date);
+        const title = d.name ? t("alreadyTaken", { name: d.name }) : d.away ? t("youAreAway") : "";
+        return haChip(to === d.date, Boolean(d.name), `data-action="move-to" data-day="${d.date}"`, `${label}${d.away && !d.name ? " ✈" : ""}`, title);
+      })
+      .join("");
+    const isDate = Boolean(to) && to !== "cooked";
+    const other = isDate && !days.some((d) => d.date === to);
+    const otherChip = haChip(other, false, `data-action="other-date"`, `<ha-icon slot="icon" icon="mdi:calendar"></ha-icon>${other ? shortDay(to) : t("otherDate")}`);
+    const noDay = [
+      open ? haChip(to === "", false, `data-action="move-to" data-day=""`, t("openChip")) : "",
+      cooked ? haChip(to === "cooked", false, `data-action="move-to" data-day="cooked"`, t("cookedChip")) : "",
+    ].join("");
+    const taken = other ? this._takenBy(to, exclude) : null;
+    const note = taken
+      ? t("alreadyTaken", { name: taken })
+      : isDate && to < this._data.today
+        ? t("pastNote")
+        : to === "cooked"
+          ? t("cookedNote")
+          : "";
+    return `
+      <div class="sub">${t("freeDay")}</div>
+      <div class="chips">${chips}${otherChip}</div>
+      ${noDay ? `<div class="sub">${t("orNoDay")}</div><div class="chips">${noDay}</div>` : ""}
+      ${note ? `<div class="muted">${esc(note)}</div>` : ""}`;
   }
 
-  _hydrateDates(root) {
-    root.querySelectorAll("ha-date-input").forEach((el) => {
+  // Gericht an einem Tag, auch weiter zurück als die Chips reichen (sofern bekannt).
+  _takenBy(iso, exclude) {
+    if (iso === exclude) return null;
+    return this._findDay(iso)?.name ?? null;
+  }
+
+  // Hauptknopf: sagt, was passiert. kind: "plan" (Gericht einplanen) oder "move".
+  _confirmButton(to, kind, from = null) {
+    const isDate = Boolean(to) && to !== "cooked";
+    let label;
+    if (to === null) label = t("chooseDay");
+    else if (to === "cooked") label = t("markCooked");
+    else if (to === "") label = kind === "move" ? `${t("moveButton")} ${t("targetOpen")}` : t("planOpen");
+    else if (kind === "move") label = `${t("moveButton")} ${t("targetTo", { day: shortDay(to) })}`;
+    else if (to < this._data.today) label = t("cookedOn", { day: shortDay(to) });
+    else if (to === this._data.today) label = t("planToday");
+    else label = t("planFor", { day: shortDay(to) });
+    const blocked = to === null || this._busy || (isDate && (to === from || Boolean(this._takenBy(to, from))));
+    return haButton("primary", `data-action="confirm-day" ${blocked ? "disabled" : ""}`, esc(label));
+  }
+
+  _chooseDay(to) {
+    if (this._move) {
+      this._move.to = to;
+      this._showPick(this._moveHtml());
+    } else if (this._selected) {
+      this._selected.to = to;
+      this._showPick(this._selectionHtml());
+    }
+  }
+
+  // „Anderes Datum“: ein verstecktes Datumsfeld von Home Assistant, dessen Eingabe ein
+  // simulierter Klick öffnet; so erscheint direkt der Kalender. Ohne ha-date-input das
+  // Datumsfeld des Browsers.
+  _openOtherDate() {
+    const current = this._move?.to ?? this._selected?.to;
+    const value = current && current !== "cooked" ? current : "";
+    const root = this.shadowRoot;
+    const onValue = (iso) => {
+      if (iso) this._chooseDay(iso);
+    };
+    if (customElements.get("ha-date-input")) {
+      let el = root.getElementById("otherdate");
+      if (el?.localName !== "ha-date-input") {
+        el?.remove();
+        el = document.createElement("ha-date-input");
+        el.id = "otherdate";
+        el.className = "hiddendate";
+        el.addEventListener("value-changed", (ev) => onValue(ev.detail?.value));
+        root.appendChild(el);
+      }
       el.locale = this._hass?.locale;
-      el.min = this._data.today;
-      el.label = el.dataset.label;
-      el.value = el.dataset.value || undefined;
-      el.canClear = "clear" in el.dataset;
-    });
+      el.label = t("otherDate");
+      el.value = value || undefined;
+      el.updateComplete.then(() => el.shadowRoot?.querySelector("ha-input")?.click());
+      return;
+    }
+    loadDateInput(this._hass);
+    let el = root.getElementById("otherdate");
+    if (!el) {
+      el = document.createElement("input");
+      el.type = "date";
+      el.id = "otherdate";
+      el.className = "hiddendate";
+      el.addEventListener("change", () => onValue(el.value));
+      root.appendChild(el);
+    }
+    el.value = value;
+    try {
+      el.showPicker();
+    } catch {
+      el.click();
+    }
+  }
+
+  _confirmDay() {
+    const move = this._move;
+    if (move) {
+      const entry = move.entry && this._data.window.find((e) => e.uid === move.entry);
+      if (entry) {
+        if (move.to === "cooked") {
+          this._run(t("cookedDone"), () => this._hass.callService(DOMAIN, "mark_cooked", { recipe_id: entry.meal }), () => this._closePick());
+          return;
+        }
+        const fix = { recipe_id: entry.meal, date: move.to };
+        const sides = this._entrySides(entry);
+        if (sides.length) fix.side_ids = sides;
+        this._run(t("fixedFor", { day: shortDay(move.to) }), () => this._hass.callService(DOMAIN, "plan_meal", fix), () => this._closePick());
+        return;
+      }
+      const data = { date: move.from };
+      if (move.to) data.new_date = move.to;
+      const done = move.to ? t("movedTo", { day: shortDay(move.to) }) : t("movedOpen");
+      this._run(done, () => this._hass.callService(DOMAIN, "move_meal", data), () => this._closePick());
+      return;
+    }
+    const sel = this._selected;
+    if (!sel || sel.to === null) return;
+    if (sel.to === "cooked") {
+      this._run(t("cookedDone"), () => this._hass.callService(DOMAIN, "mark_cooked", { recipe_id: sel.meal }), () => this._closePick());
+      return;
+    }
+    const done = !sel.to ? t("fixedDone") : sel.to === this._data.today ? t("cookDone") : t("fixedFor", { day: shortDay(sel.to) });
+    this._run(done, () => this._hass.callService(DOMAIN, "plan_meal", this._serviceData(sel.to || null)), () => this._closePick());
   }
 
   // Rückfrage als Dialog wie in Home Assistant; ohne ha-dialog die des Browsers.
@@ -1830,7 +1890,9 @@ class MealWishCard extends HTMLElement {
 
   _adultPick(mealId, sideIds = [], day = null) {
     if (this._data.me.role !== "adult") return;
-    this._selected = { meal: mealId, sides: [...sideIds], day: day && day >= this._data.today ? day : null };
+    // Der Wunschtag ist ein Vorschlag, sofern er noch frei ist; sonst ohne Tag.
+    const free = this._data.days.some((d) => d.date === day && !d.name);
+    this._selected = { meal: mealId, sides: [...sideIds], to: free ? day : "" };
     this._showPick(this._selectionHtml());
     this.shadowRoot.querySelectorAll(".tile").forEach((t) => t.classList.toggle("selected", t.dataset.meal === mealId));
   }
@@ -2142,6 +2204,7 @@ const STYLE = `
   .secondary { border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 14px; }
   ha-button.habtn { border: none; padding: 0; background: none; border-radius: 0; color: inherit; font-weight: inherit; }
   ha-button.habtn[disabled] { opacity: 1; }
+  .actions > .reclink { margin-inline-end: auto; }
   .haselect { min-width: 160px; }
   /* Leere Bereiche (z. B. keine Vorschläge) sollen keinen zusätzlichen Abstand bringen. */
   ha-card > section:empty { display: none; }
@@ -2177,9 +2240,7 @@ const STYLE = `
   .selection { flex-direction: row; flex-wrap: wrap; }
   .bigimg { width: 220px; max-width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 12px; }
   .selbody { flex: 1 1 260px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .daypick input { padding: 6px; border-radius: 8px; border: 1px solid var(--divider-color); font: inherit; }
-  .daypick { display: flex; flex-direction: column; gap: 4px; }
-  .datefield { display: block; max-width: 280px; }
+  .hiddendate { position: fixed; left: 50%; top: 50%; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
   .tilebtn { display: block; align-self: flex-start; }
   .planned { display: flex; flex-direction: column; gap: 2px; flex: none; }
   .planned { position: relative; }

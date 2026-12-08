@@ -34,6 +34,7 @@ ATTR_DATE = "date"
 ATTR_WISH_DAY = "wish_day"
 SERVICE_PLAN_MEAL = "plan_meal"
 SERVICE_COOK_TODAY = "cook_today"
+SERVICE_MARK_COOKED = "mark_cooked"
 SERVICE_CLEAR_DAY = "clear_day"
 SERVICE_MOVE_MEAL = "move_meal"
 SERVICE_REFRESH_CATALOG = "refresh_catalog"
@@ -56,6 +57,7 @@ COOK_TODAY_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SIDES): SIDES,
     }
 )
+MARK_COOKED_SCHEMA = vol.Schema({vol.Required(ATTR_RECIPE): cv.string})
 CLEAR_DAY_SCHEMA = vol.Schema({vol.Required(ATTR_DATE): cv.date})
 # Ohne „new_date“ kommt das Gericht zu den geplanten Gerichten ohne Tag.
 MOVE_MEAL_SCHEMA = vol.Schema(
@@ -219,6 +221,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
             side_list(call.data.get(ATTR_SIDES)),
         )
 
+    async def mark_cooked(call: ServiceCall) -> None:
+        entry = _loaded_entry(call.hass)
+        await _live(entry, call)
+        await entry.runtime_data.manager.async_mark_cooked(
+            resolve_actor(call.hass, entry, call.context), call.data[ATTR_RECIPE]
+        )
+
     async def clear_day(call: ServiceCall) -> None:
         entry = _loaded_entry(call.hass)
         day = as_date(call.data[ATTR_DATE])
@@ -258,6 +267,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(DOMAIN, SERVICE_PLAN_MEAL, plan_meal, schema=PLAN_MEAL_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_COOK_TODAY, cook_today, schema=COOK_TODAY_SCHEMA)
+    hass.services.async_register(
+        DOMAIN, SERVICE_MARK_COOKED, mark_cooked, schema=MARK_COOKED_SCHEMA
+    )
     hass.services.async_register(DOMAIN, SERVICE_CLEAR_DAY, clear_day, schema=CLEAR_DAY_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_MOVE_MEAL, move_meal, schema=MOVE_MEAL_SCHEMA)
 

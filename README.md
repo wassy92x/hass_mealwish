@@ -47,7 +47,9 @@ wishes; the meal plan itself lives in Mealie and is read from there, with pictur
     attributes `wished` (out of how many) and `days`. It is a measurement with long-term
     statistics, e.g. to compare the kids over months in a statistics graph.
   - Sensors and to-do lists show the icon `mdi:food-fork-drink`
-  - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `clear_day`, `move_meal`, `get_catalog`,
+  - Actions `mealwish.wish`, `plan_meal`, `cook_today`, `mark_cooked` (“Already had it”: open
+    wishes for the meal count as fulfilled today, the planned meal without a day is removed),
+    `clear_day`, `move_meal`, `get_catalog`,
     `refresh_catalog` (fetches recipes and the meal plan from Mealie right away), `get_recipe`
     (picture, servings, times, ingredients and instructions of a recipe)
   - Device triggers “Meal added to the planned meals”, “Wish fulfilled”, “Cooked today”
@@ -64,10 +66,13 @@ wishes; the meal plan itself lives in Mealie and is read from there, with pictur
     free day or, without a day, to the planned meals, or remove it. The strip starts with
     today; the “Earlier” button on the left switches to the same number of past days
     (scrolled to yesterday), and “Today” on the right switches back. Adults can still move
-    past meals. `show_past: false` hides the “Earlier” button, the strip then always starts
+    past meals. `plan_meal` and `move_meal` also accept a past day: the meal then counts as
+    cooked on that day (the day must be free). `show_past: false` hides the “Earlier” button, the strip then always starts
     with today (default: shown). Below are the planned meals without a day, as large as the
-    tiles of the meal grid: a tap assigns a meal to a day, the buttons on the picture mark it
-    as cooked today or remove it. With `view: read_only` (“View only” in the card settings)
+    tiles of the meal grid: a tap assigns a meal to a day or marks it as “Already had it”, the
+    buttons on the picture mark it as cooked today or remove it. All day choices use the same
+    chips: the free days, “Other date” (opens the calendar, past days allowed) and, without a
+    day, “Planned meals, day still open” or “Already had it”. With `view: read_only` (“View only” in the card settings)
     the card shows no buttons for changes, not even to adults; the default is `edit`.
     `title` sets a heading (default: none).
   - `custom:mealwish-recipe-card`: one recipe with picture, description and expandable details
