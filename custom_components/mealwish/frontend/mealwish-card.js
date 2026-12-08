@@ -465,6 +465,9 @@ const haButton = (kind, attrs, label) => {
 };
 
 // Symbolknopf wie in Home Assistant (ha-icon-button); fehlt es, ein schlichter Knopf.
+const INFO_PATH =
+  "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z";
+
 const haIconButton = (cls, attrs, icon, label) =>
   customElements.get("ha-icon-button")
     ? `<ha-icon-button class="${cls}" ${attrs} label="${label}"><ha-icon icon="${icon}"></ha-icon></ha-icon-button>`
@@ -1304,9 +1307,9 @@ class MealWishCard extends HTMLElement {
       ? `<div class="row">${sides}<button class="sidetile ${sel.sides.length ? "" : "active"}" data-action="adult-side" data-side=""><div class="noimg sideimg">–</div><span>${t("none")}</span></button></div>`
       : "";
     return `<div class="panel selection">
-      <div class="imgbox">${this._img(meal.image_large, meal.name, "bigimg")}${this._infoBadge(meal)}</div>
+      ${this._img(meal.image_large, meal.name, "bigimg")}
       <div class="selbody">
-        <div class="paneltitle">${esc(meal.name)}</div>
+        <div class="paneltitle">${esc(meal.name)} ${this._recipeButton(meal)}</div>
         ${sideRow}
         ${this._dayChoiceHtml(sel.to, { open: true, cooked: true })}
         <div class="actions">
@@ -1632,7 +1635,7 @@ class MealWishCard extends HTMLElement {
     return `<div class="panel">
       <div class="paneltitle">${esc(t(entry ? "assignTitle" : "moveTitle", { meal: name + side }))}</div>
       <div class="muted">${esc(t("soFar", { since }))}</div>
-      ${meal ? `<div class="moveimg imgbox">${this._img(meal.image, name, "bigimg")}${this._infoBadge(meal)}</div>` : ""}
+      ${meal ? `<div class="moveimg">${this._img(meal.image, name, "bigimg")}${this._recipeButton(meal)}</div>` : ""}
       ${this._dayChoiceHtml(move.to, { exclude: move.from, open: !entry, cooked: Boolean(entry) })}
       <div class="actions">
         ${this._confirmButton(move.to, entry ? "plan" : "move", move.from)}
@@ -1646,7 +1649,7 @@ class MealWishCard extends HTMLElement {
     const body = this.shadowRoot.getElementById("pickbody");
     if (!dialog || !html) return;
     const place = () => {
-      // „Rezept ansehen“ links in die Fußleiste, gegenüber den Knöpfen: braucht keine eigene Zeile.
+      // Rezept-Symbol links in die Fußleiste, gegenüber den Knöpfen: braucht keine eigene Zeile.
       const recipe = body.querySelector(".reclink");
       const actions = body.querySelector(".actions");
       if (recipe && actions) actions.prepend(recipe);
@@ -1846,9 +1849,12 @@ class MealWishCard extends HTMLElement {
 
   _recipeButton(meal) {
     if (!meal.recipe) return "";
-    return customElements.get("ha-button")
-      ? `<ha-button class="habtn reclink" size="small" appearance="plain" variant="brand" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</ha-button>`
-      : `<button class="link" data-action="recipe" data-meal="${esc(meal.id)}">${t("viewRecipe")}</button>`;
+    // Symbolknopf; _showPick setzt ihn links in die Fußleiste neben die Aktionsknöpfe.
+    const attrs = `class="reclink" data-action="recipe" data-meal="${esc(meal.id)}"`;
+    // Symbol als SVG-Pfad (mdi:information-outline): erscheint sofort, ohne Nachladen.
+    return customElements.get("ha-icon-button")
+      ? `<ha-icon-button ${attrs} label="${t("viewRecipe")}" path="${INFO_PATH}"></ha-icon-button>`
+      : `<button ${attrs} title="${t("viewRecipe")}" aria-label="${t("viewRecipe")}"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
   }
 
   // Rezept-Popup: zeigt die Rezept-Karte (mealwish-recipe-card) im Dialog, unten nur der
@@ -2211,7 +2217,7 @@ const STYLE = `
   .secondary { border: 1px solid var(--divider-color); border-radius: 10px; padding: 8px 14px; }
   ha-button.habtn { border: none; padding: 0; background: none; border-radius: 0; color: inherit; font-weight: inherit; }
   ha-button.habtn[disabled] { opacity: 1; }
-  .actions > .reclink { margin-inline-end: auto; }
+  .actions > .reclink { margin-inline-end: auto; align-self: center; color: var(--secondary-text-color); }
   .haselect { min-width: 160px; }
   /* Leere Bereiche (z. B. keine Vorschläge) sollen keinen zusätzlichen Abstand bringen. */
   ha-card > section:empty { display: none; }
@@ -2284,9 +2290,6 @@ const STYLE = `
   .iconbtn { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--secondary-text-color); --mdc-icon-size: 20px; }
   .iconbtn:hover, .iconbtn:focus-visible { background: var(--divider-color); color: var(--primary-text-color); }
   .moveimg .bigimg { width: 160px; }
-  .imgbox { position: relative; width: fit-content; max-width: 100%; align-self: flex-start; }
-  .imgbox .bigimg { display: block; }
-  .imgbox .info { cursor: pointer; }
   .day.clickable { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .day.clickable:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .info { position: absolute; right: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; font: italic 600 15px/26px serif; text-align: center; }
