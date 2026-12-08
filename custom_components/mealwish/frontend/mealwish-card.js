@@ -1661,6 +1661,8 @@ class MealWishCard extends HTMLElement {
       place();
     }
     this._hydrateImages(dialog);
+    // Kalender für „Anderes Datum“ schon vorladen, damit er beim Tippen sofort da ist.
+    loadDateInput(this._hass);
     openDialog(dialog);
   }
 
@@ -1730,16 +1732,17 @@ class MealWishCard extends HTMLElement {
   }
 
   // „Anderes Datum“: ein verstecktes Datumsfeld von Home Assistant, dessen Eingabe ein
-  // simulierter Klick öffnet; so erscheint direkt der Kalender. Ohne ha-date-input das
-  // Datumsfeld des Browsers.
-  _openOtherDate() {
+  // simulierter Klick öffnet; so erscheint direkt der Kalender. Home Assistant lädt
+  // ha-date-input erst bei Bedarf: darauf warten; nur wenn es nicht kommt, das Datumsfeld
+  // des Browsers.
+  async _openOtherDate() {
     const current = this._move?.to ?? this._selected?.to;
     const value = current && current !== "cooked" ? current : "";
     const root = this.shadowRoot;
     const onValue = (iso) => {
       if (iso) this._chooseDay(iso);
     };
-    if (customElements.get("ha-date-input")) {
+    if (await loadDateInput(this._hass)) {
       let el = root.getElementById("otherdate");
       if (el?.localName !== "ha-date-input") {
         el?.remove();
@@ -1752,10 +1755,10 @@ class MealWishCard extends HTMLElement {
       el.locale = this._hass?.locale;
       el.label = t("otherDate");
       el.value = value || undefined;
-      el.updateComplete.then(() => el.shadowRoot?.querySelector("ha-input")?.click());
+      await el.updateComplete;
+      el.shadowRoot?.querySelector("ha-input")?.click();
       return;
     }
-    loadDateInput(this._hass);
     let el = root.getElementById("otherdate");
     if (!el) {
       el = document.createElement("input");
